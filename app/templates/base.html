@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}zayonflow{% endblock %}</title>
-  <link rel="icon" href="/static/favicon.svg?v=7" type="image/svg+xml" />
-  <link rel="icon" href="/static/favicon-32.png?v=7" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/favicon.png?v=7" type="image/png" sizes="64x64" />
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=7" />
+  <link rel="icon" href="/static/favicon.svg?v=6" type="image/svg+xml" />
+  <link rel="icon" href="/static/favicon-32.png?v=6" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/favicon.png?v=6" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=91" />
+  <link rel="stylesheet" href="/static/style.css?v=90" />
   <link rel="stylesheet" href="/static/dashboard.css?v=62" />
   {% block head %}{% endblock %}
 </head>
@@ -44,7 +44,7 @@
         <div class="sidebar-brand">
           <div class="brand-mark">
             <span class="brand-icon brand-icon--star" aria-hidden="true">
-              {% with mark_uid='sidebar', width=30, extra_class='brand-logo' %}{% include "partials/zayonflow_star_graphic.html" %}{% endwith %}
+              <img src="/static/logo-star.svg?v=1" alt="" class="brand-logo" width="30" height="30">
             </span>
             <span class="brand-text">zayonflow</span>
           </div>

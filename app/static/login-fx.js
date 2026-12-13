@@ -1,14 +1,24 @@
-/* Partículas no fundo + halo — estrela central é SVG da logo (auth_hero_star) */
+/* viralyze — estrela pontilhada (halftone) no centro */
 (function () {
   const canvas = document.getElementById("auth-orbit");
   const dustCanvas = document.getElementById("auth-dust");
   const visual = document.querySelector(".auth-visual");
   const halo = document.getElementById("auth-halo");
-  if (!visual) return;
+  if (!canvas) return;
+
+  const ctx = canvas.getContext("2d", { alpha: true });
+  if (!ctx) return;
 
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const mobile = window.matchMedia("(max-width: 900px)").matches;
+
+  let W = 0;
+  let H = 0;
+  let t = 0;
+  let last = performance.now();
+  let dots = [];
+  let starPath = null;
 
   let dustCtx = null;
   let dustW = 0;
@@ -16,10 +26,67 @@
   const stars = [];
   const mouse = { x: -9999, y: -9999, active: false };
   let dustUnbind = null;
-  let t = 0;
-  let last = performance.now();
+
+  /** Estrela de 4 pontas com lados côncavos — proporção da referência */
+  function buildStarPath(cx, cy, size) {
+    const s = size;
+    // pontas N/E/S/W; controle das curvas = “cintura” da estrela
+    const tip = s * 0.48;
+    const mid = s * 0.17;
+    const path = new Path2D();
+    path.moveTo(cx, cy - tip);
+    path.bezierCurveTo(cx + mid * 0.35, cy - mid, cx + mid, cy - mid * 0.35, cx + tip, cy);
+    path.bezierCurveTo(cx + mid, cy + mid * 0.35, cx + mid * 0.35, cy + mid, cx, cy + tip);
+    path.bezierCurveTo(cx - mid * 0.35, cy + mid, cx - mid, cy + mid * 0.35, cx - tip, cy);
+    path.bezierCurveTo(cx - mid, cy - mid * 0.35, cx - mid * 0.35, cy - mid, cx, cy - tip);
+    path.closePath();
+    return path;
+  }
+
+  function rebuildDots() {
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const size = Math.min(W, H) * 0.92;
+    starPath = buildStarPath(cx, cy, size);
+
+    const step = mobile ? 4.2 : 3.15;
+    const hit = document.createElement("canvas").getContext("2d");
+    dots = [];
+    if (!hit) return;
+
+    for (let y = cy - size * 0.5; y <= cy + size * 0.5; y += step) {
+      for (let x = cx - size * 0.5; x <= cx + size * 0.5; x += step) {
+        // offset hexagonal leve pra parecer malha impressa
+        const ox = ((Math.floor(y / step) % 2) * step) * 0.5;
+        const px = x + ox;
+        const py = y;
+        if (!hit.isPointInPath(starPath, px, py)) continue;
+
+        // luz vinda do alto-esquerda (como na arte)
+        const nx = (px - cx) / (size * 0.5);
+        const ny = (py - cy) / (size * 0.5);
+        const lit = Math.max(0, (-nx * 0.55 - ny * 0.75 + 0.35));
+        const edge =
+          1 -
+          Math.min(
+            1,
+            Math.hypot(nx, ny) * 0.55 +
+              Math.abs(Math.abs(nx) - Math.abs(ny)) * 0.15
+          );
+
+        dots.push({
+          x: px,
+          y: py,
+          base: 0.22 + lit * 0.55 + edge * 0.2,
+          r: 0.75 + lit * 0.85,
+          phase: (px * 0.07 + py * 0.05) % (Math.PI * 2),
+        });
+      }
+    }
+  }
 
   function spawnStar() {
+    // Preferir áreas pretas (fora do centro da estrela grande)
     const edge = Math.random() > 0.35;
     let x = Math.random() * dustW;
     let y = Math.random() * dustH;
@@ -93,7 +160,7 @@
   function initDust() {
     if (!dustCanvas || reduce) return;
     dustCtx = dustCanvas.getContext("2d", { alpha: true });
-    if (!dustCtx) return;
+    if (!dustCtx || !visual) return;
     const rect = visual.getBoundingClientRect();
     dustW = Math.max(320, Math.floor(rect.width));
     dustH = Math.max(320, Math.floor(rect.height));
@@ -128,6 +195,20 @@
         visual.removeEventListener("pointerleave", onLeave);
       };
     }
+  }
+
+  function resize() {
+    const stage = canvas.parentElement;
+    const css = Math.max(240, Math.min(stage ? stage.clientWidth : 480, 480));
+    W = css;
+    H = css;
+    canvas.style.width = css + "px";
+    canvas.style.height = css + "px";
+    canvas.width = Math.floor(css * dpr);
+    canvas.height = Math.floor(css * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    rebuildDots();
+    initDust();
   }
 
   function drawDust() {
@@ -171,11 +252,7 @@
     }
   }
 
-  function resize() {
-    initDust();
-  }
-
-  function loop(now) {
+  function draw(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (!reduce) t += dt;
@@ -183,13 +260,34 @@
     const pulse = reduce ? 1 : 0.92 + 0.08 * Math.sin(t * 0.65);
     if (halo) halo.style.opacity = String(0.7 + pulse * 0.3);
 
-    if (!reduce) drawDust();
-    requestAnimationFrame(loop);
-  }
+    ctx.clearRect(0, 0, W, H);
 
-  if (canvas) return;
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, W * 0.48);
+    g.addColorStop(0, "rgba(255,255,255," + 0.1 * pulse + ")");
+    g.addColorStop(0.45, "rgba(255,255,255," + 0.03 * pulse + ")");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < dots.length; i++) {
+      const d = dots[i];
+      const shimmer = reduce
+        ? 1
+        : 0.88 + 0.12 * Math.sin(t * 1.1 + d.phase);
+      const a = Math.min(1, d.base * pulse * shimmer);
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(255,255,255," + a + ")";
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!reduce) drawDust();
+    requestAnimationFrame(draw);
+  }
 
   resize();
   window.addEventListener("resize", resize);
-  requestAnimationFrame(loop);
+  requestAnimationFrame(draw);
 })();

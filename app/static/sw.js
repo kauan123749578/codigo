@@ -19,8 +19,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "zayonflow", {
       body: data.body || "",
-      icon: "/static/favicon.png?v=7",
-      badge: "/static/favicon.png?v=7",
+      icon: "/static/favicon.png?v=6",
+      badge: "/static/favicon.png?v=6",
       tag: tag,
       renotify: true,
       requireInteraction: false,

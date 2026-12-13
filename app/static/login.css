@@ -173,28 +173,13 @@ html, body {
   display: grid;
   place-items: center;
   pointer-events: none;
+  filter: drop-shadow(0 0 28px rgba(255, 255, 255, 0.08));
 }
 
-.auth-hero-star {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.auth-orbit {
   width: 100%;
   height: 100%;
-}
-
-.auth-hero-star__svg {
-  width: min(68%, 280px) !important;
-  height: auto !important;
-  max-width: 280px;
-  overflow: visible;
-  filter: drop-shadow(0 0 42px rgba(255, 255, 255, 0.38));
-  animation: auth-hero-star-breathe 6s ease-in-out infinite;
-}
-
-@keyframes auth-hero-star-breathe {
-  0%, 100% { opacity: 0.92; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.03); }
+  display: block;
 }
 
 .auth-dust {
@@ -553,8 +538,7 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .auth-visual__halo,
   .auth-visual__base::before,
-  .auth-visual__base::after,
-  .auth-hero-star__svg {
+  .auth-visual__base::after {
     animation: none !important;
   }
 }
