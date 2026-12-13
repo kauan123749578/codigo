@@ -1004,7 +1004,7 @@ def home(
     user: User | None = Depends(maybe_effective_user),
 ):
     if user is None:
-        return RedirectResponse("/login", status_code=303)
+        return templates.TemplateResponse("landing.html", {"request": request})
 
     chart_days = _parse_chart_days(days)
     ctx = _dashboard_context(db, user, chart_days)
