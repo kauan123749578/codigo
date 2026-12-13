@@ -279,23 +279,74 @@ main,
 
 .lp-hero__visual {
   position: relative;
-  min-height: 460px;
+  min-height: min(72vh, 560px);
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  overflow: visible;
+}
+
+.lp-hero__beam {
+  position: absolute;
+  right: 6%;
+  top: -8%;
+  width: min(18vw, 110px);
+  height: 118%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.26) 14%,
+    rgba(255, 255, 255, 0.14) 48%,
+    rgba(255, 255, 255, 0.06) 78%,
+    transparent 100%
+  );
+  filter: blur(0.35px);
+  opacity: 0.9;
+  mask-image: linear-gradient(180deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+.lp-hero__star-deco {
+  position: absolute;
+  right: -4%;
+  top: 50%;
+  z-index: 0;
+  width: min(92%, 420px);
+  max-width: 420px;
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.lp-hero__star-deco-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 60px rgba(255, 255, 255, 0.12));
+  animation: lp-hero-star-float 7s ease-in-out infinite;
+}
+
+@keyframes lp-hero-star-float {
+  0%, 100% { opacity: 0.94; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.02); }
 }
 
 .lp-hero__glow {
   position: absolute;
-  inset: 5% 0 5% 15%;
-  background: radial-gradient(ellipse at 60% 50%, rgba(255,255,255,0.1), transparent 65%);
+  inset: 0 0 0 10%;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse 55% 50% at 58% 42%, rgba(255, 255, 255, 0.14), transparent 68%),
+    radial-gradient(ellipse 40% 35% at 70% 55%, rgba(255, 255, 255, 0.06), transparent 70%);
   pointer-events: none;
 }
 
 .lp-mock {
   position: relative;
-  z-index: 2;
-  width: min(100%, 460px);
+  z-index: 3;
+  width: min(100%, 500px);
+  transform: perspective(900px) rotateY(-6deg) translateX(-8px);
   display: grid;
   grid-template-columns: 48px 1fr;
   border-radius: 18px;
@@ -974,7 +1025,14 @@ body.lp-modal-open { overflow: hidden; }
     grid-template-columns: 1fr;
     padding-top: 36px;
   }
-  .lp-hero__visual { min-height: 320px; order: -1; justify-content: center; }
+  .lp-hero__visual { min-height: 340px; order: -1; justify-content: center; }
+  .lp-hero__star-deco {
+    right: 50%;
+    width: min(88vw, 320px);
+    transform: translate(50%, -52%);
+    opacity: 0.85;
+  }
+  .lp-hero__beam { right: 38%; height: 105%; opacity: 0.65; }
   .lp-mock { width: min(100%, 400px); transform: none; }
 
   .lp-steps,
