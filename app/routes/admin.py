@@ -182,7 +182,7 @@ def impersonate_user(
     if not target.is_active:
         return RedirectResponse("/admin?error=view_as_inactive", status_code=status.HTTP_303_SEE_OTHER)
     request.session["view_as_user_id"] = target.id
-    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/stop-view-as")
@@ -193,7 +193,7 @@ def stop_view_as(
     request.session.pop("view_as_user_id", None)
     if getattr(user, "is_admin", False):
         return RedirectResponse("/admin", status_code=status.HTTP_303_SEE_OTHER)
-    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
 def _public_login_url(request: Request) -> str:

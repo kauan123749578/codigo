@@ -8,7 +8,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "zayonflow", body: "Nova notificação", url: "/" };
+  let data = { title: "zayonflow", body: "Nova notificação", url: "/dashboard" };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch (_) {}

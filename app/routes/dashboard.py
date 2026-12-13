@@ -997,14 +997,20 @@ def _dashboard_heavy_context(db: Session, user: User, chart_days: int) -> dict:
 
 
 @router.get("/")
-def home(
+def home(request: Request):
+    """Landing pública — sempre (painel fica em /dashboard)."""
+    return templates.TemplateResponse("landing.html", {"request": request})
+
+
+@router.get("/dashboard")
+def dashboard_page(
     request: Request,
     days: int = 7,
     db: Session = Depends(get_db),
     user: User | None = Depends(maybe_effective_user),
 ):
     if user is None:
-        return templates.TemplateResponse("landing.html", {"request": request})
+        return RedirectResponse("/login", status_code=303)
 
     chart_days = _parse_chart_days(days)
     ctx = _dashboard_context(db, user, chart_days)

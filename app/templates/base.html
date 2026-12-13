@@ -79,7 +79,7 @@
       <div class="sidebar-scroll">
         <nav class="nav">
           <div class="nav-section-label">Principal</div>
-          <a href="/" class="nav-link" data-nav="/">
+          <a href="/dashboard" class="nav-link" data-nav="/dashboard">
             <i data-lucide="layout-dashboard" class="nav-icon"></i>
             <span class="nav-text">Dashboard</span>
           </a>
@@ -215,7 +215,7 @@
   </div>
 
   <nav class="bottom-tabs" id="bottom-tabs">
-    <a href="/" class="bottom-tab" data-nav="/"><i data-lucide="layout-dashboard"></i><span>Home</span></a>
+    <a href="/dashboard" class="bottom-tab" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Home</span></a>
     <a href="/accounts/connected" class="bottom-tab" data-nav="/accounts/connected"><i data-lucide="instagram"></i><span>Contas</span></a>
     <a href="/automations" class="bottom-tab" data-nav="/automations"><i data-lucide="refresh-cw"></i><span>Fluxos</span></a>
     <button type="button" class="bottom-tab" id="drawer-open"><i data-lucide="menu"></i><span>Menu</span></button>
@@ -242,7 +242,7 @@
       </div>
       <nav class="drawer-nav">
         <div class="drawer-section-label">Principal</div>
-        <a href="/" data-nav="/"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+        <a href="/dashboard" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
         <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="instagram"></i><span>Contas conectadas</span></a>
         <a href="/accounts" data-nav="/accounts"><i data-lucide="user-plus"></i><span>Adicionar conta</span></a>
         {% if not request.state.view_as_active %}

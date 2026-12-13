@@ -148,7 +148,7 @@ def login_page(request: Request, db: Session = Depends(get_db)):
                 except (TypeError, ValueError):
                     ok_ver = -1
                 if ok_ver == db_ver or _allows_multi_session(user):
-                    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+                    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
         except Exception as exc:
             log.warning("login_page: sessão presente mas DB falhou — limpando cookie: %s", exc)
             try:
@@ -246,7 +246,7 @@ async def login(
         )
 
     _issue_exclusive_session(request, db, user)
-    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/login/2fa")
@@ -275,7 +275,7 @@ async def login_2fa(
     clear_login_rate_limit(request, user.username)
     _clear_pending_login(request)
     _issue_exclusive_session(request, db, user)
-    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/register")
