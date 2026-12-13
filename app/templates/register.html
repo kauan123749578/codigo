@@ -1,15 +1,15 @@
-ï»¿<!doctype html>
+<!doctype html>
 <html lang="pt-br">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Criar conta Â· zayonflow</title>
-  <link rel="icon" href="/static/favicon-32.png?v=8" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/favicon.png?v=8" type="image/png" sizes="64x64" />
+  <title>Criar conta · zayonflow</title>
+  <link rel="icon" href="/static/favicon-32.png?v=9" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/favicon.png?v=9" type="image/png" sizes="64x64" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/login.css?v=20" />
+  <link rel="stylesheet" href="/static/login.css?v=21" />
   <meta name="csrf-token" content="{{ csrf_token or request.session.get('csrf_token', '') }}" />
   <meta name="theme-color" content="#000000" />
 </head>
@@ -38,12 +38,12 @@
           <h1>Pedido enviado</h1>
           <p>Quando for aprovado, avisamos em <strong>{{ submitted_email }}</strong>.</p>
         </header>
-        <div class="auth-alert" role="status">UsuÃ¡rio <strong>@{{ submitted_username }}</strong> aguardando aprovaÃ§Ã£o.</div>
-        <p class="auth-footer">JÃ¡ liberaram? <a href="/login">Entrar</a></p>
+        <div class="auth-alert" role="status">Usuário <strong>@{{ submitted_username }}</strong> aguardando aprovação.</div>
+        <p class="auth-footer">Já liberaram? <a href="/login">Entrar</a></p>
         {% else %}
         <header class="auth-header">
           <h1>Criar conta</h1>
-          <p>Envie seu pedido. O admin aprova e vocÃª recebe e-mail para entrar.</p>
+          <p>Envie seu pedido. O admin aprova e você recebe e-mail para entrar.</p>
         </header>
 
         {% if error %}<div class="auth-alert" role="alert">{{ error }}</div>{% endif %}
@@ -57,13 +57,13 @@
           </label>
 
           <label class="auth-field">
-            <span class="auth-field__label">UsuÃ¡rio</span>
-            <input type="text" name="username" required minlength="3" autocomplete="username" placeholder="escolha um usuÃ¡rio">
+            <span class="auth-field__label">Usuário</span>
+            <input type="text" name="username" required minlength="3" autocomplete="username" placeholder="escolha um usuário">
           </label>
 
           <label class="auth-field">
             <span class="auth-field__label">Senha</span>
-            <input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="mÃ­n. 8 caracteres">
+            <input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="mín. 8 caracteres">
           </label>
 
           <label class="auth-field">
@@ -73,11 +73,11 @@
 
           <button type="submit" class="auth-submit">
             Enviar pedido
-            <span aria-hidden="true">â†’</span>
+            <span aria-hidden="true">?</span>
           </button>
         </form>
 
-        <p class="auth-footer">JÃ¡ tem uma conta? <a href="/login">Entrar</a></p>
+        <p class="auth-footer">Já tem uma conta? <a href="/login">Entrar</a></p>
         {% endif %}
       </div>
     </main>

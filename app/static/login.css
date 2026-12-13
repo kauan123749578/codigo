@@ -204,19 +204,20 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 42px;
+  height: 42px;
   flex-shrink: 0;
-  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.5));
+  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.65));
 }
 
 .auth-mark__sparkle,
 .auth-mark__img {
   display: block;
-  width: 34px;
-  height: 34px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
   overflow: visible;
+  image-rendering: -webkit-optimize-contrast;
 }
 
 .auth-visual__tagline {
