@@ -999,7 +999,11 @@ def _dashboard_heavy_context(db: Session, user: User, chart_days: int) -> dict:
 @router.get("/")
 def home(request: Request):
     """Landing pública — sempre (painel fica em /dashboard)."""
-    return templates.TemplateResponse("landing.html", {"request": request})
+    return templates.TemplateResponse(
+        "landing.html",
+        {"request": request},
+        headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},
+    )
 
 
 @router.get("/dashboard")
