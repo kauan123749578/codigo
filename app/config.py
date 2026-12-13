@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     bootstrap_admin_is_admin: bool = True
     # Se true, reseta a senha do usuário bootstrap já existente (recuperação de acesso).
     bootstrap_admin_reset: bool = False
+    # Sócio / segundo admin (ex.: caue) — cria ou promove is_admin, nunca is_owner.
+    bootstrap_partner_admin_username: str = ""
+    bootstrap_partner_admin_password: str = ""
+    bootstrap_partner_admin_reset: bool = False
     # Username do dono da plataforma (único com painel Owner no /admin).
     # Deve ser EXATAMENTE o @ de login (ex.: kauawqi). Errado = você vira só Admin.
     owner_username: str = "kauawqi"

@@ -1,4 +1,4 @@
-"""Bootstrap inicial em produção (primeiro admin)."""
+"""Bootstrap inicial em produção (owner + admin sócio)."""
 from __future__ import annotations
 
 import logging
@@ -48,35 +48,45 @@ def sync_owner() -> None:
             log.info("Usuário '%s' marcado como owner da plataforma.", owner)
 
 
-def bootstrap_admin() -> None:
-    """Cria usuário admin se BOOTSTRAP_ADMIN_* estiver definido e não existir ninguém.
-
-    Tolera corrida entre múltiplos workers (o segundo que tentar inserir apenas
-    encontra o admin já criado).
-    """
-    username = (settings.bootstrap_admin_username or "").strip().lower()
-    password = settings.bootstrap_admin_password or ""
+def _ensure_bootstrap_user(
+    *,
+    username: str,
+    password: str,
+    is_admin: bool,
+    is_owner: bool,
+    reset: bool,
+    label: str,
+) -> None:
+    username = (username or "").strip().lower()
+    password = password or ""
     if not username or not password:
-        sync_owner()
         return
 
     with session_scope() as db:
         existing = db.scalar(select(User).where(User.username == username))
         if existing:
-            if settings.bootstrap_admin_is_admin and not existing.is_admin:
+            changed = False
+            if is_admin and not existing.is_admin:
                 existing.is_admin = True
-            if username == _owner_username() and not getattr(existing, "is_owner", False):
+                changed = True
+            if is_owner and not getattr(existing, "is_owner", False):
                 existing.is_owner = True
                 existing.is_admin = True
-            if settings.bootstrap_admin_reset:
+                changed = True
+            if not is_owner and getattr(existing, "is_owner", False) and username != _owner_username():
+                existing.is_owner = False
+                changed = True
+            if reset:
                 existing.password_hash = hash_password(password)
                 existing.is_active = True
+                changed = True
                 log.warning(
-                    "Senha do usuário '%s' foi RESETADA via BOOTSTRAP_ADMIN_RESET. "
-                    "Desligue essa variável após recuperar o acesso.",
+                    "Senha do %s '%s' foi RESETADA. Desligue a flag *_RESET após o login.",
+                    label,
                     username,
                 )
-            sync_owner()
+            if changed:
+                log.info("%s '%s' atualizado no bootstrap.", label.capitalize(), username)
             return
 
         db.add(
@@ -84,8 +94,8 @@ def bootstrap_admin() -> None:
                 username=username,
                 password_hash=hash_password(password),
                 display_name=username,
-                is_admin=settings.bootstrap_admin_is_admin,
-                is_owner=(username == _owner_username()),
+                is_admin=is_admin or is_owner,
+                is_owner=is_owner,
                 account_limit=None,
             )
         )
@@ -93,8 +103,44 @@ def bootstrap_admin() -> None:
             db.commit()
         except IntegrityError:
             db.rollback()
-            log.info("Admin já criado por outro worker; seguindo.")
-            sync_owner()
+            log.info("%s '%s' já criado por outro worker; seguindo.", label.capitalize(), username)
             return
-        log.info("Usuário bootstrap criado: %s", username)
+        log.info("%s bootstrap criado: %s", label.capitalize(), username)
+
+
+def bootstrap_admin() -> None:
+    """Cria/atualiza owner (BOOTSTRAP_ADMIN_*) e admin sócio (BOOTSTRAP_PARTNER_ADMIN_*)."""
+    owner = _owner_username()
+    username = (settings.bootstrap_admin_username or "").strip().lower()
+    password = settings.bootstrap_admin_password or ""
+
+    if username and password:
+        _ensure_bootstrap_user(
+            username=username,
+            password=password,
+            is_admin=settings.bootstrap_admin_is_admin or (username == owner),
+            is_owner=(username == owner),
+            reset=settings.bootstrap_admin_reset,
+            label="owner" if username == owner else "admin",
+        )
+
+    partner = (settings.bootstrap_partner_admin_username or "").strip().lower()
+    partner_password = settings.bootstrap_partner_admin_password or ""
+    if partner and partner_password:
+        if partner == owner:
+            log.warning(
+                "BOOTSTRAP_PARTNER_ADMIN_USERNAME='%s' é o mesmo do OWNER — "
+                "sócio deve ser outro usuário (ex.: caue).",
+                partner,
+            )
+        else:
+            _ensure_bootstrap_user(
+                username=partner,
+                password=partner_password,
+                is_admin=True,
+                is_owner=False,
+                reset=settings.bootstrap_partner_admin_reset,
+                label="sócio admin",
+            )
+
     sync_owner()
