@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/landing.css?v=2" />
+  <link rel="stylesheet" href="/static/landing.css?v=3" />
   <meta name="theme-color" content="#000000" />
 </head>
 <body class="lp-body">
@@ -65,51 +65,19 @@
         </div>
       </div>
 
-      <div class="lp-hero__visual" aria-hidden="true">
-        <div class="lp-hero__beam"></div>
-        <div class="lp-mock">
-          <aside class="lp-mock__side">
-            <div class="lp-mock__dot"></div>
-            <div class="lp-mock__rail"></div>
-            <div class="lp-mock__rail"></div>
-            <div class="lp-mock__rail"></div>
-            <div class="lp-mock__rail lp-mock__rail--active"></div>
-            <div class="lp-mock__rail"></div>
-          </aside>
-          <div class="lp-mock__main">
-            <div class="lp-mock__top">
-              <span>Painel</span>
-              <span class="lp-mock__pill">BRT · Hoje</span>
-            </div>
-            <div class="lp-mock__cal">
-              <span></span><span></span><span></span><span class="is-on"></span><span></span><span></span><span></span>
-            </div>
-            <div class="lp-mock__grid">
-              <div class="lp-mock__thumb"></div>
-              <div class="lp-mock__thumb"></div>
-              <div class="lp-mock__thumb"></div>
-              <div class="lp-mock__thumb"></div>
-              <div class="lp-mock__thumb"></div>
-              <div class="lp-mock__thumb"></div>
-            </div>
-            <div class="lp-mock__chart">
-              <div class="lp-mock__chart-head">
-                <span>Desempenho</span>
-                <strong>+128%</strong>
-              </div>
-              <svg class="lp-mock__spark" viewBox="0 0 240 72" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#fff" stop-opacity="0.28"/>
-                    <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <path d="M0 58 C28 54 40 42 60 40 C88 36 100 52 128 34 C156 16 180 22 210 12 L240 8 L240 72 L0 72 Z" fill="url(#sparkFill)"/>
-                <path d="M0 58 C28 54 40 42 60 40 C88 36 100 52 128 34 C156 16 180 22 210 12 L240 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
-              </svg>
-            </div>
-          </div>
-        </div>
+      <div class="lp-hero__visual">
+        <div class="lp-hero__beam" aria-hidden="true"></div>
+        <div class="lp-hero__stardust" aria-hidden="true"></div>
+        <figure class="lp-hero__shot">
+          <img
+            src="/static/landing/hero-dashboard-ref.jpg?v=1"
+            width="960"
+            height="1200"
+            alt="Prévia do painel ZayonFlow com grade de Reels, calendário e gráfico de desempenho"
+            loading="eager"
+            decoding="async"
+          />
+        </figure>
       </div>
     </section>
 
@@ -193,8 +161,8 @@
         </article>
 
         <article class="lp-glass lp-plan lp-plan--featured" data-plan="pro">
-          <span class="lp-plan__badge">Mais escolhido</span>
-          <h3>Zayon Pro</h3>
+          <span class="lp-plan__badge">MAIS ESCOLHIDO</span>
+          <h3>Zayon Pro <span class="lp-plan__reco">Recomendado</span></h3>
           <p class="lp-plan__tag">O equilíbrio ideal para crescer</p>
           <div class="lp-plan__price">
             <span class="lp-plan__currency">R$</span>
@@ -324,6 +292,6 @@
     </div>
   </div>
 
-  <script src="/static/landing.js?v=2" defer></script>
+  <script src="/static/landing.js?v=3" defer></script>
 </body>
 </html>
