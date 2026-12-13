@@ -181,32 +181,40 @@ html, body {
   gap: 11px;
 }
 
-/* Só o nome ao lado da estrela (não mexe na tagline nem no formulário) */
+/* Nome ao lado da estrela sparkle */
 .auth-visual__brand-text {
-  font-family: "Sora", "Outfit", system-ui, sans-serif;
-  font-weight: 600;
-  font-size: 15px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(245, 245, 245, 0.94);
+  font-family: "Plus Jakarta Sans", "Inter", "Outfit", system-ui, sans-serif;
+  font-size: 17px;
+  letter-spacing: -0.03em;
   line-height: 1;
   transform: translateY(0.5px);
+  white-space: nowrap;
+}
+
+.auth-brand__zayon {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.auth-brand__flow {
+  font-weight: 300;
+  color: #a1a1aa;
 }
 
 .auth-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
-  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35));
+  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.45));
 }
 
-.auth-mark__star {
+.auth-mark__sparkle {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   overflow: visible;
 }
 
