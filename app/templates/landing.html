@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ZayonFlow — Seu conteúdo no automático</title>
   <meta name="description" content="Automatize Reels e vídeos 24/7. Conecte contas, programe em lote e publique no automático com a ZayonFlow." />
-  <link rel="icon" href="/static/favicon-32.png?v=6" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/favicon.png?v=6" type="image/png" sizes="64x64" />
+  <link rel="icon" href="/static/favicon.svg?v=7" type="image/svg+xml" />
+  <link rel="icon" href="/static/favicon-32.png?v=7" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/favicon.png?v=7" type="image/png" sizes="64x64" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/landing.css?v=4" />
+  <link rel="stylesheet" href="/static/landing.css?v=5" />
   <meta name="theme-color" content="#000000" />
 </head>
 <body class="lp-body">
@@ -65,19 +66,56 @@
         </div>
       </div>
 
-      <div class="lp-hero__visual">
-        <div class="lp-hero__beam" aria-hidden="true"></div>
-        <div class="lp-hero__stardust" aria-hidden="true"></div>
-        <figure class="lp-hero__shot">
-          <img
-            src="/static/landing/hero-dashboard-ref.jpg?v=1"
-            width="960"
-            height="1200"
-            alt="Prévia do painel ZayonFlow com grade de Reels, calendário e gráfico de desempenho"
-            loading="eager"
-            decoding="async"
-          />
-        </figure>
+      <div class="lp-hero__visual" aria-hidden="true">
+        <div class="lp-hero__glow"></div>
+        <div class="lp-mock">
+          <aside class="lp-mock__side">
+            <div class="lp-mock__dot"></div>
+            <div class="lp-mock__rail lp-mock__rail--active" title=""></div>
+            <div class="lp-mock__rail"></div>
+            <div class="lp-mock__rail"></div>
+            <div class="lp-mock__rail"></div>
+            <div class="lp-mock__rail"></div>
+          </aside>
+          <div class="lp-mock__main">
+            <div class="lp-mock__top">
+              <span>Conteúdo</span>
+              <span class="lp-mock__pill">BRT · Hoje</span>
+            </div>
+            <div class="lp-mock__layout">
+              <div class="lp-mock__cal-card">
+                <span class="lp-mock__cal-title">DEZ</span>
+                <div class="lp-mock__cal-days">
+                  <span>10</span><span>11</span><span class="is-on">12</span><span>13</span>
+                </div>
+              </div>
+              <div class="lp-mock__grid">
+                <div class="lp-mock__thumb lp-mock__thumb--a"></div>
+                <div class="lp-mock__thumb lp-mock__thumb--b"></div>
+                <div class="lp-mock__thumb lp-mock__thumb--c"></div>
+                <div class="lp-mock__thumb lp-mock__thumb--d"></div>
+                <div class="lp-mock__thumb lp-mock__thumb--e"></div>
+                <div class="lp-mock__thumb lp-mock__thumb--f"></div>
+              </div>
+            </div>
+            <div class="lp-mock__chart">
+              <div class="lp-mock__chart-head">
+                <span>Desempenho</span>
+                <strong class="lp-mock__up">+128%</strong>
+              </div>
+              <svg class="lp-mock__spark" viewBox="0 0 240 72" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="lpSparkFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fff" stop-opacity="0.25"/>
+                    <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0 58 C28 54 40 42 60 40 C88 36 100 52 128 34 C156 16 180 22 210 12 L240 8 L240 72 L0 72 Z" fill="url(#lpSparkFill)"/>
+                <path d="M0 58 C28 54 40 42 60 40 C88 36 100 52 128 34 C156 16 180 22 210 12 L240 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 

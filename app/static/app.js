@@ -596,8 +596,8 @@
       if (reg && "showNotification" in reg) {
         await reg.showNotification(title, {
           body,
-          icon: "/static/favicon.png?v=6",
-          badge: "/static/favicon.png?v=6",
+          icon: "/static/favicon.png?v=7",
+          badge: "/static/favicon.png?v=7",
           tag: "viralyze-local",
           data: { url: url || "/perfil" },
         });
@@ -605,7 +605,7 @@
       }
     } catch (_) {}
     if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(title, { body, icon: "/static/favicon.png?v=6" });
+      new Notification(title, { body, icon: "/static/favicon.png?v=7" });
     }
   }
 
