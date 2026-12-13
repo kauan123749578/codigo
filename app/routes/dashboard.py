@@ -997,13 +997,14 @@ def _dashboard_heavy_context(db: Session, user: User, chart_days: int) -> dict:
 
 
 @router.get("/")
-def home(request: Request):
-    """Landing pública — sempre (painel fica em /dashboard)."""
-    return templates.TemplateResponse(
-        "landing.html",
-        {"request": request},
-        headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},
-    )
+def home(
+    request: Request,
+    user: User | None = Depends(maybe_effective_user),
+):
+    """Raiz → login (ou painel se já autenticado)."""
+    if user is not None:
+        return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse("/login", status_code=303)
 
 
 @router.get("/dashboard")
