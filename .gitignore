@@ -73,6 +73,8 @@ PROJETO_PLATAFORMA_BOT_VENDAS_TELEGRAM.md
 *.mov
 # Brand assets do painel (exceção)
 !app/static/logo-ghost.png
+!app/static/logo-star.png
+!app/static/logo-star-256.png
 !app/static/favicon.png
 !app/static/favicon-32.png
 !app/static/apple-touch-icon.png

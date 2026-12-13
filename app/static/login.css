@@ -210,10 +210,12 @@ html, body {
   filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.5));
 }
 
-.auth-mark__sparkle {
+.auth-mark__sparkle,
+.auth-mark__img {
   display: block;
   width: 34px;
   height: 34px;
+  object-fit: contain;
   overflow: visible;
 }
 
