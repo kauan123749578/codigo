@@ -178,16 +178,15 @@ html, body {
   z-index: 4;
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
 }
 
 /* Nome ao lado da estrela sparkle */
 .auth-visual__brand-text {
   font-family: "Plus Jakarta Sans", "Inter", "Outfit", system-ui, sans-serif;
-  font-size: 17px;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  transform: translateY(0.5px);
+  font-size: 18px;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
   white-space: nowrap;
 }
 
@@ -197,24 +196,24 @@ html, body {
 }
 
 .auth-brand__flow {
-  font-weight: 300;
-  color: #a1a1aa;
+  font-weight: 400;
+  color: #d4d4d8;
 }
 
 .auth-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
-  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.45));
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35));
 }
 
 .auth-mark__sparkle {
   display: block;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   overflow: visible;
 }
 
@@ -223,15 +222,13 @@ html, body {
   z-index: 4;
   margin: 0;
   max-width: 14ch;
-  font-family: "Syne", "Outfit", sans-serif;
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   font-weight: 800;
   font-size: clamp(2.35rem, 4.8vw, 3.9rem);
   line-height: 0.98;
-  letter-spacing: -0.045em;
-  color: transparent;
-  background-image: radial-gradient(circle, #f2f2f2 0.85px, transparent 0.95px);
-  background-size: 3px 3px;
-  background-color: #6e6e6e;
+  letter-spacing: -0.04em;
+  color: #e4e4e7;
+  background: linear-gradient(165deg, #ffffff 8%, #f4f4f5 42%, #d4d4d8 78%, #a1a1aa 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
