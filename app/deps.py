@@ -72,11 +72,14 @@ def get_auth_user(
 
     if is_panel_blocked(user) and request.method in ("POST", "PUT", "PATCH", "DELETE"):
         path = (request.url.path or "/").rstrip("/") or "/"
-        if path != "/logout":
+        # Checkout PIX precisa funcionar mesmo com painel travado.
+        if path not in ("/logout", "/billing/checkout") and not path.startswith(
+            "/billing/status/"
+        ):
             accept = request.headers.get("accept", "")
             msg = (
-                "Painel bloqueado: fale com o suporte para pagar a mensalidade "
-                "e liberar o acesso."
+                "Painel bloqueado: pague a mensalidade em /billing/checkout "
+                "ou fale com o suporte."
             )
             if "application/json" in accept or "fetch" in (
                 request.headers.get("x-requested-with") or ""

@@ -75,6 +75,8 @@ PROJETO_PLATAFORMA_BOT_VENDAS_TELEGRAM.md
 !app/static/logo-ghost.png
 !app/static/logo-star.png
 !app/static/logo-star-256.png
+!app/static/logo.png
+!app/static/landing/*
 !app/static/favicon.png
 !app/static/favicon-32.png
 !app/static/apple-touch-icon.png

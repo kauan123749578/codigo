@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pagar plano — ZayonFlow</title>
+  <link rel="icon" href="/static/favicon.png?v=9" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bd: rgba(255,255,255,0.12);
+      --mut: #9a9a9a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #000;
+      color: #fff;
+      font-family: "Outfit", system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      border: 1px solid var(--bd);
+      border-radius: 16px;
+      padding: 28px 24px;
+      background: rgba(255,255,255,0.03);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.45rem; letter-spacing: -0.02em; }
+    .sub { margin: 0 0 22px; color: var(--mut); font-size: 14px; line-height: 1.5; }
+    .price {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 18px;
+    }
+    .price small { font-size: 0.9rem; font-weight: 500; color: var(--mut); }
+    .err {
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.35);
+      color: #fecaca;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 12px;
+      border: 0;
+      background: #fff;
+      color: #000;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--bd);
+      color: #fff;
+      margin-top: 10px;
+    }
+    .qr {
+      display: block;
+      width: min(240px, 100%);
+      margin: 0 auto 16px;
+      border-radius: 12px;
+      background: #fff;
+      padding: 10px;
+    }
+    .pix-box {
+      word-break: break-all;
+      font-size: 11px;
+      line-height: 1.45;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--bd);
+      background: rgba(0,0,0,0.35);
+      color: #d4d4d8;
+      margin-bottom: 12px;
+      max-height: 96px;
+      overflow: auto;
+    }
+    .wait {
+      text-align: center;
+      color: var(--mut);
+      font-size: 13px;
+      margin-top: 14px;
+    }
+    .wait.is-ok { color: #a3e635; font-weight: 600; }
+    .meta { font-size: 12px; color: var(--mut); margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Plano {{ plan.name }}</h1>
+    <p class="sub">{{ plan.tagline }} · pagamento via PIX (TichuPay)</p>
+    <div class="price">
+      R$ {{ "%.2f"|format(amount) }}
+      <small>{% if cycle == 'a' %}/ano{% else %}/mês{% endif %}</small>
+    </div>
+
+    {% if error %}
+    <div class="err">{{ error }}</div>
+    {% endif %}
+
+    {% if payment and payment.pix_copia_cola %}
+      {% if payment.qr_code_base64 %}
+      <img class="qr" src="{{ payment.qr_code_base64 }}" alt="QR Code PIX" />
+      {% endif %}
+      <p class="meta">Escaneie o QR ou copie o código abaixo no app do banco.</p>
+      <div class="pix-box" id="pix-code">{{ payment.pix_copia_cola }}</div>
+      <button type="button" class="btn" id="copy-pix">Copiar código PIX</button>
+      <p class="wait" id="pay-wait">Aguardando confirmação do pagamento…</p>
+      <a class="btn btn-ghost" href="/dashboard">Ir ao painel</a>
+      <script>
+        (function () {
+          const externalId = {{ payment.external_id|tojson }};
+          const wait = document.getElementById("pay-wait");
+          const copyBtn = document.getElementById("copy-pix");
+          const code = document.getElementById("pix-code");
+          if (copyBtn && code) {
+            copyBtn.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(code.textContent || "");
+                copyBtn.textContent = "Copiado!";
+                setTimeout(() => { copyBtn.textContent = "Copiar código PIX"; }, 1600);
+              } catch (_) {
+                copyBtn.textContent = "Selecione e copie manualmente";
+              }
+            });
+          }
+          let tries = 0;
+          async function poll() {
+            tries += 1;
+            try {
+              const r = await fetch("/billing/status/" + encodeURIComponent(externalId), {
+                headers: { "Accept": "application/json" },
+                credentials: "same-origin",
+              });
+              const j = await r.json();
+              if (j && j.paid) {
+                wait.textContent = "Pagamento confirmado! Liberando painel…";
+                wait.classList.add("is-ok");
+                setTimeout(() => { location.href = "/dashboard"; }, 900);
+                return;
+              }
+            } catch (_) {}
+            if (tries < 90) setTimeout(poll, 3000);
+            else wait.textContent = "Ainda não detectamos o pagamento. Atualize a página em instantes.";
+          }
+          setTimeout(poll, 2500);
+        })();
+      </script>
+    {% else %}
+      <form method="post" action="/billing/checkout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <input type="hidden" name="plan" value="{{ plan.id }}" />
+        <input type="hidden" name="cycle" value="{{ cycle }}" />
+        <button type="submit" class="btn" {% if not gateway_ok %}disabled{% endif %}>
+          Gerar PIX
+        </button>
+      </form>
+      <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
+    {% endif %}
+  </div>
+</body>
+</html>

@@ -1001,10 +1001,14 @@ def home(
     request: Request,
     user: User | None = Depends(maybe_effective_user),
 ):
-    """Raiz → login (ou painel se já autenticado)."""
+    """Landing pública; logado → painel."""
     if user is not None:
         return RedirectResponse("/dashboard", status_code=303)
-    return RedirectResponse("/login", status_code=303)
+    return templates.TemplateResponse(
+        "landing.html",
+        {"request": request},
+        headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},
+    )
 
 
 @router.get("/dashboard")

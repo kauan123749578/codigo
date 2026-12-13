@@ -31,6 +31,7 @@ from app.routes import (
     auth,
     authenticator,
     automations,
+    billing,
     chat,
     camuflagem,
     dashboard,
@@ -295,6 +296,7 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
     app.include_router(auth.router)
+    app.include_router(billing.router)
     app.include_router(dashboard.router)
     app.include_router(logs.router)
     app.include_router(accounts.router)

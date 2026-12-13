@@ -125,6 +125,11 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_use_tls: bool = True
 
+    # TichuPay (PIX) — https://tichupay.com/docs
+    tichupay_api_key: str = ""
+    tichupay_webhook_secret: str = ""
+    tichupay_base_url: str = "https://tichupay.com"
+
     @field_validator("app_env", mode="before")
     @classmethod
     def _strip_app_env(cls, v: object) -> object:

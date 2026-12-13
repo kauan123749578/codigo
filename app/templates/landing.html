@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ZayonFlow — Seu conteúdo no automático</title>
+  <meta name="description" content="Agende, gerencie e publique seus vídeos 24/7 com a ZayonFlow." />
+  <link rel="icon" href="/static/favicon-32.png?v=9" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/favicon.png?v=9" type="image/png" sizes="64x64" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/landing.css?v=21" />
+  <meta name="theme-color" content="#000000" />
+</head>
+<body class="lp-body">
+  <div id="lp-sky" aria-hidden="true"></div>
+
+  <div class="lp-nav-wrap">
+    <nav class="lp-nav" aria-label="Principal">
+      <a class="lp-nav__brand" href="#top">
+        <img class="lp-nav__logo" src="/static/logo.png?v=4" alt="" width="44" height="44" />
+        <span class="lp-nav__name"><strong>Zayon</strong><span>Flow</span></span>
+      </a>
+      <div class="lp-nav__links">
+        <a href="#como">Como funciona</a>
+        <a href="#planos">Planos</a>
+        <a href="#faq">FAQ</a>
+      </div>
+      <div class="lp-nav__actions">
+        <a class="lp-nav__enter" href="/login">Entrar</a>
+        <a class="lp-nav__cta" href="/register">Começar agora</a>
+      </div>
+      <button type="button" class="lp-nav__toggle" id="lp-nav-toggle" aria-label="Abrir menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="lp-drawer" id="lp-drawer" hidden>
+    <a href="#como">Como funciona</a>
+    <a href="#planos">Planos</a>
+    <a href="#faq">FAQ</a>
+    <a href="/login">Entrar</a>
+    <a class="lp-nav__cta" href="/register">Começar agora</a>
+  </div>
+
+  <header class="lp-hero" id="top">
+    <div class="lp-hero__grid">
+      <div class="lp-hero__copy">
+        <h1 class="lp-hero__title">
+          <span class="lp-hero__line">Seu</span>
+          <span class="lp-hero__line">conteúdo</span>
+          <span class="lp-hero__line">no</span>
+          <span class="lp-hero__line">automático.</span>
+        </h1>
+        <p class="lp-hero__sub">
+          Crie contas, conecte e publique Reels 24/7. O criador e a automação trabalham
+          enquanto você foca em criar.
+        </p>
+        <div class="lp-cta">
+          <a href="#planos">Ver Planos →</a>
+          <a href="#como">Conhecer Recursos</a>
+        </div>
+        <p class="lp-trustline">✦ Cancele quando quiser · Pagamento seguro · Ativação imediata</p>
+      </div>
+
+      <div class="lp-hero__stage" aria-hidden="true">
+        <div class="lp-hero__glow"></div>
+        <div class="lp-hero__ring lp-hero__ring--outer"></div>
+        <div class="lp-hero__ring lp-hero__ring--inner"></div>
+        <img class="lp-hero__star" src="/static/logo.png?v=3" alt="" />
+      </div>
+    </div>
+  </header>
+
+  <section class="lp-section" id="como">
+    <div class="lp-w">
+      <h2>Como funciona</h2>
+      <div class="lp-how">
+        <article class="lp-step">
+          <i class="lp-step__num">01</i>
+          <div>
+            <h3>Crie contas</h3>
+            <p>Use o criador de contas da ZayonFlow e monte perfis prontos para publicar.</p>
+          </div>
+        </article>
+        <article class="lp-step">
+          <i class="lp-step__num">02</i>
+          <div>
+            <h3>Conecte e agende</h3>
+            <p>Vincule as contas e programe vários Reels de uma vez, no melhor horário.</p>
+          </div>
+        </article>
+        <article class="lp-step">
+          <i class="lp-step__num">03</i>
+          <div>
+            <h3>Publique no automático</h3>
+            <p>A automação entrega o conteúdo 24/7 enquanto você cria.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section lp-plans-sec" id="planos">
+    <div class="lp-w">
+      <h2>Planos pensados para o seu crescimento</h2>
+      <div class="lp-tog" id="lp-billing" role="group" aria-label="Ciclo de cobrança">
+        <button type="button" class="is-on" data-k="m">Mensal</button>
+        <button type="button" data-k="a">Anual (20% OFF)</button>
+      </div>
+      <div class="lp-plans-grid" id="lp-plans-grid"></div>
+      <div class="lp-trust">
+        <span>✦ Cancele a qualquer momento</span>
+        <span>✦ Pagamento seguro</span>
+        <span>✦ Ativação imediata</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="faq">
+    <div class="lp-w">
+      <h2>Perguntas frequentes</h2>
+      <div class="lp-faq">
+        <details>
+          <summary>O que é o ZayonFlow?</summary>
+          <p>Uma plataforma com criador de contas Instagram, agendamento e publicação automática de vídeos e Reels 24/7.</p>
+        </details>
+        <details>
+          <summary>Tem criador de contas?</summary>
+          <p>Sim. Você cria contas pelo fluxo da plataforma e já deixa tudo pronto para conectar e publicar.</p>
+        </details>
+        <details>
+          <summary>Posso cancelar quando quiser?</summary>
+          <p>Sim. Não há fidelidade, você cancela a qualquer momento.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <footer class="lp-footer">
+    <img src="/static/logo.png?v=4" alt="" width="32" height="32" />
+    <span class="lp-footer__brand">ZayonFlow</span>
+    <nav class="lp-footer__links" aria-label="Rodapé">
+      <a href="#como">Como funciona</a>
+      <a href="#planos">Planos</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <span>© ZayonFlow. Todos os direitos reservados.</span>
+  </footer>
+
+  <script src="/static/landing.js?v=4" defer></script>
+</body>
+</html>

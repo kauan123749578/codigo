@@ -148,7 +148,9 @@ def login_page(request: Request, db: Session = Depends(get_db)):
                 except (TypeError, ValueError):
                     ok_ver = -1
                 if ok_ver == db_ver or _allows_multi_session(user):
-                    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+                    qnext = (request.query_params.get("next") or "").strip()
+                    dest = qnext if qnext.startswith("/billing/") else "/dashboard"
+                    return RedirectResponse(dest, status_code=status.HTTP_303_SEE_OTHER)
         except Exception as exc:
             log.warning("login_page: sessão presente mas DB falhou — limpando cookie: %s", exc)
             try:
@@ -162,6 +164,10 @@ def login_page(request: Request, db: Session = Depends(get_db)):
             "login.html",
             _login_2fa_ctx(request, db),
         )
+
+    qnext = (request.query_params.get("next") or "").strip()
+    if qnext.startswith("/billing/"):
+        request.session["post_login_next"] = qnext
 
     error = None
     if (request.query_params.get("reason") or "").strip().lower() == "session":
@@ -246,7 +252,13 @@ async def login(
         )
 
     _issue_exclusive_session(request, db, user)
-    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    from app.routes.billing import consume_post_login_next
+
+    nxt = consume_post_login_next(request)
+    qnext = (request.query_params.get("next") or "").strip()
+    if not nxt and qnext.startswith("/billing/"):
+        nxt = qnext
+    return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/login/2fa")
@@ -275,7 +287,10 @@ async def login_2fa(
     clear_login_rate_limit(request, user.username)
     _clear_pending_login(request)
     _issue_exclusive_session(request, db, user)
-    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    from app.routes.billing import consume_post_login_next
+
+    nxt = consume_post_login_next(request)
+    return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/register")

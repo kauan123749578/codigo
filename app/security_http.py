@@ -26,6 +26,7 @@ _CSRF_EXEMPT_PREFIXES = (
     "/accounts/meta/data-deletion",
     "/accounts/meta/deauthorize",
     "/api/extension/",
+    "/webhooks/tichupay",
 )
 
 # Login/registro: form clássico; atrás de proxy a sessão às vezes não volta no 1º POST.

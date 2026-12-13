@@ -56,6 +56,11 @@ class User(Base):
     backspace_password_enc: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # Cobrança: trava o painel (popup) até o suporte liberar. Não é ban (ainda entra).
     billing_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Plano ativo via TichuPay (starter|pro|agency) e validade do período pago.
+    plan_id: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    plan_paid_until: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Incrementa no login e na troca de senha — 1 sessão ativa por conta.
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -84,6 +89,9 @@ class User(Base):
         back_populates="user", cascade="all, delete-orphan"
     )
     proxy_orders: Mapped[List["ProxyOrder"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    plan_payments: Mapped[List["PlanPayment"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
     meta_apps: Mapped[List["UserMetaApp"]] = relationship(
@@ -473,6 +481,41 @@ class AppNotification(Base):
     )
 
     user: Mapped["User"] = relationship()
+
+
+class PlanPayment(Base):
+    """Cobrança PIX de plano via TichuPay."""
+
+    __tablename__ = "plan_payments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    external_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    provider_tx_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    plan_id: Mapped[str] = mapped_column(String(32))
+    cycle: Mapped[str] = mapped_column(String(8), default="m")  # m | a
+    amount: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    pix_copia_cola: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    qr_code_base64: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    paid_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    response_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    user: Mapped["User"] = relationship(back_populates="plan_payments")
 
 
 class ProxyOrder(Base):
