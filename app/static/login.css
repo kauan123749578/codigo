@@ -105,29 +105,10 @@ html, body {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.28;
+  opacity: 0.35;
   background-image: radial-gradient(rgba(255, 255, 255, 0.18) 0.55px, transparent 0.65px);
   background-size: 3.2px 3.2px;
   mix-blend-mode: soft-light;
-  /* Não cobrir logo (topo) nem headline (base) — evita texto “pontilhado” */
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    transparent 0%,
-    transparent 12%,
-    #000 22%,
-    #000 72%,
-    transparent 86%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    180deg,
-    transparent 0%,
-    transparent 12%,
-    #000 22%,
-    #000 72%,
-    transparent 86%,
-    transparent 100%
-  );
 }
 
 .auth-visual__vignette {
@@ -238,19 +219,21 @@ html, body {
 
 .auth-visual__tagline {
   position: relative;
-  z-index: 5;
+  z-index: 4;
   margin: 0;
   max-width: 14ch;
-  font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  font-family: "Syne", "Outfit", sans-serif;
   font-weight: 800;
   font-size: clamp(2.35rem, 4.8vw, 3.9rem);
   line-height: 0.98;
-  letter-spacing: -0.04em;
-  /* Texto sólido — sem halftone / clip / fill transparente */
-  color: #f4f4f5;
-  background: none;
-  -webkit-text-fill-color: #f4f4f5;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+  letter-spacing: -0.045em;
+  color: transparent;
+  background-image: radial-gradient(circle, #f2f2f2 0.85px, transparent 0.95px);
+  background-size: 3px 3px;
+  background-color: #6e6e6e;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 @keyframes auth-halo-pulse {
