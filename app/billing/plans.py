@@ -59,6 +59,17 @@ def get_plan(plan_id: str) -> Plan | None:
     return PLANS.get(key)
 
 
+def plan_label(plan_id: str | None) -> str:
+    """Nome amigável do plano atual (inclui Free)."""
+    key = (plan_id or "").strip().lower()
+    if key in ("", "free"):
+        return "Free (trial)"
+    plan = get_plan(key)
+    if plan:
+        return plan.name
+    return key.capitalize() if key else "Sem plano"
+
+
 def charge_amount(plan: Plan, cycle: str) -> float:
     """Valor cobrado no PIX: mensal = 1 mês; anual = 12 × preço/mês anual."""
     c = (cycle or "m").strip().lower()

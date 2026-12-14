@@ -11,6 +11,19 @@
 {% set prefs = notification_prefs %}
 <div class="dash-grid-2 profile-page-grid">
   <div class="profile-left-stack">
+    <div class="form-card" style="margin-bottom:14px">
+      <h3 style="margin:0 0 8px">Plano</h3>
+      <p style="margin:0 0 6px;font-size:18px;font-weight:700">{{ plan_label(user.plan_id) }}</p>
+      {% if user.plan_paid_until %}
+      <p class="muted" style="margin:0 0 12px;font-size:13px">
+        Válido até {{ user.plan_paid_until | localtime }}
+      </p>
+      {% else %}
+      <p class="muted" style="margin:0 0 12px;font-size:13px">Sem data de validade.</p>
+      {% endif %}
+      <a class="btn btn-primary" href="/billing/checkout?plan=master&cycle=m">Ver / mudar plano</a>
+    </div>
+
     <form method="post" action="/perfil" enctype="multipart/form-data" class="form-card form-grid">
       <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
       <label>Nome de exibição

@@ -454,7 +454,7 @@ html, body {
 }
 
 .auth-password { position: relative; }
-.auth-password input { padding-right: 84px; }
+.auth-password input { padding-right: 48px; }
 
 .auth-password__toggle {
   position: absolute;
@@ -475,6 +475,33 @@ html, body {
 .auth-password__toggle:hover {
   color: #111;
   background: #f4f4f5;
+}
+
+.auth-password__eye {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #71717a;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 0;
+}
+
+.auth-password__eye:hover {
+  color: #111;
+  background: #f4f4f5;
+}
+
+.auth-password__eye svg {
+  display: block;
 }
 
 .auth-submit {

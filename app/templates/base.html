@@ -60,6 +60,7 @@
             </a>
             <div class="sidebar-user-meta">
               <strong class="sidebar-user-name">{{ user_display_name(user) }}</strong>
+              <span class="sidebar-user-plan">{{ plan_label(nav_auth.plan_id) }}</span>
             </div>
             <form action="/logout" method="post" class="sidebar-power-form">
               <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
