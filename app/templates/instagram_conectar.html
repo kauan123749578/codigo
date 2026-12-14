@@ -191,11 +191,13 @@
     <p class="note">Ao autorizar, esse responsável poderá agendar e publicar no perfil. Conta profissional. Senha só na Meta.</p>
 
     <div class="tip" id="zf-actions" hidden>
-      <strong>AdsPower:</strong> se o OAuth da Meta der erro, use <em>só Instagram</em> ou cole o token abaixo (gerar token no painel Meta → Unified login → Gerar tokens).
+      <strong>AdsPower:</strong> use <em>Autorizar (Login Unificado)</em> e na Meta clique <em>Continuar com o Instagram</em>.
+      Se aparecer “não está qualificada / Mensagens”: a conta precisa ser <strong>profissional</strong> e, na Meta, edite o Config ID e tire permissões de <strong>mensagens</strong> se você só publica Reels.
+      Token continua sendo plano B.
     </div>
 
     <a class="btn" id="zf-go" href="#" hidden>Autorizar (Login Unificado)</a>
-    <a class="btn btn--ghost" id="zf-go-ig" href="#" hidden>Tentar só Instagram (AdsPower)</a>
+    <a class="btn btn--ghost" id="zf-go-ig" href="#" hidden>Tentar só Instagram (só se o app tiver Instagram Login)</a>
 
     <div class="divider" id="zf-or" hidden>ou token</div>
     <form method="post" action="/instagram/conectar/token" id="zf-token-form" hidden>
