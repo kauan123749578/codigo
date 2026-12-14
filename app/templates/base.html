@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}zayonflow{% endblock %}</title>
   {# Novo path zf-tab: Chrome desktop cacheia 404 velho de /favicon.ico #}
-  <link rel="icon" id="zf-fav" href="/static/zf-tab.png?v=15" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/zf-tab-64.png?v=15" type="image/png" sizes="64x64" />
-  <link rel="shortcut icon" href="/static/zf-tab.ico?v=15" type="image/x-icon" />
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=15" />
+  <link rel="icon" id="zf-fav" href="/static/zf-tab.png?v=16" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/zf-tab-64.png?v=16" type="image/png" sizes="64x64" />
+  <link rel="shortcut icon" href="/static/zf-tab.ico?v=16" type="image/x-icon" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=16" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="159" />
+  <meta name="ib-app-v" content="160" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -20,10 +20,10 @@
   /* Forca a aba a trocar o icone (Chrome desktop cacheia 404 velho) */
   (function () {
     var candidates = [
-      "/static/zf-tab.png?v=15",
-      "/static/favicon-32.png?v=15",
-      "/static/favicon-32.png?v=14",
-      "/favicon.ico?v=15"
+      "/static/zf-tab.png?v=16",
+      "/static/favicon-32.png?v=16",
+      "/static/favicon-32.png?v=16",
+      "/favicon.ico?v=16"
     ];
     function setIcon(href) {
       var old = document.querySelectorAll('link[rel*="icon"]');
@@ -380,7 +380,7 @@
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
   <script src="/static/dash-globe.js?v=30"></script>
-  <script src="/static/app.js?v=167"></script>
+  <script src="/static/app.js?v=168"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

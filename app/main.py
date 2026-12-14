@@ -377,19 +377,19 @@ def create_app() -> FastAPI:
                 "orientation": "portrait-primary",
                 "icons": [
                     {
-                        "src": "/static/pwa-icon-192.png?v=10",
+                        "src": "/static/pwa-icon-192.png?v=16",
                         "sizes": "192x192",
                         "type": "image/png",
                         "purpose": "any",
                     },
                     {
-                        "src": "/static/pwa-icon-512.png?v=10",
+                        "src": "/static/pwa-icon-512.png?v=16",
                         "sizes": "512x512",
                         "type": "image/png",
                         "purpose": "any",
                     },
                     {
-                        "src": "/static/pwa-icon-512-maskable.png?v=10",
+                        "src": "/static/pwa-icon-512-maskable.png?v=16",
                         "sizes": "512x512",
                         "type": "image/png",
                         "purpose": "maskable",
