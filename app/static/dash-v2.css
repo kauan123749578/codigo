@@ -34,9 +34,26 @@ body:has(.ib2) .topbar--dash {
   backdrop-filter: none;
 }
 body:has(.ib2) .topbar-center {
-  display: block !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
   justify-self: center;
   text-align: center;
+}
+.ib2-greeting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ib2-greeting__logo {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 4px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35));
+  flex-shrink: 0;
 }
 body:has(.ib2) .topbar-left {
   min-width: 0;

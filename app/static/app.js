@@ -236,9 +236,80 @@
     });
   }
 
+  function stopIb2CardBeams(scope) {
+    const root = scope || document;
+    root.querySelectorAll(".ib2-bottom .og-glass-card[data-beam-timer]").forEach((card) => {
+      const id = Number(card.dataset.beamTimer || 0);
+      if (id) clearTimeout(id);
+      delete card.dataset.beamTimer;
+      card.style.setProperty("--og-beam-opacity", "0");
+    });
+  }
+
+  function startIb2CardBeams(scope) {
+    const root = scope || document;
+    const cards = root.querySelectorAll(".ib2-bottom .og-glass-card");
+    if (!cards.length) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      cards.forEach((card) => {
+        card.style.setProperty("--og-beam-angle", "210deg");
+        card.style.setProperty("--og-beam-opacity", "1");
+      });
+      return;
+    }
+    const corners = [35, 125, 215, 305];
+    function rand(min, max) {
+      return min + Math.random() * (max - min);
+    }
+    cards.forEach((card, idx) => {
+      if (card.dataset.beamTimer) {
+        clearTimeout(Number(card.dataset.beamTimer));
+      }
+      let prevIdx = -1;
+      let raf = 0;
+      function schedule(delay) {
+        const tid = window.setTimeout(runSweep, delay);
+        card.dataset.beamTimer = String(tid);
+      }
+      function runSweep() {
+        let nextIdx = Math.floor(Math.random() * corners.length);
+        if (nextIdx === prevIdx) nextIdx = (nextIdx + 1 + Math.floor(Math.random() * 3)) % corners.length;
+        prevIdx = nextIdx;
+        const start = corners[nextIdx] + rand(-14, 14);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const travel = rand(55, 110);
+        const dur = rand(2400, 4200);
+        const t0 = performance.now();
+        card.style.setProperty("--og-beam-angle", `${start}deg`);
+        card.style.setProperty("--og-beam-opacity", "0");
+        if (raf) cancelAnimationFrame(raf);
+        function tick(now) {
+          const p = Math.min(1, (now - t0) / dur);
+          const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          const ang = start + dir * travel * e;
+          card.style.setProperty("--og-beam-angle", `${ang}deg`);
+          let op = 1;
+          if (p < 0.14) op = p / 0.14;
+          else if (p > 0.7) op = Math.max(0, (1 - p) / 0.3);
+          card.style.setProperty("--og-beam-opacity", String(op));
+          if (p < 1) {
+            raf = requestAnimationFrame(tick);
+          } else {
+            card.style.setProperty("--og-beam-opacity", "0");
+            schedule(rand(1000, 3200));
+          }
+        }
+        raf = requestAnimationFrame(tick);
+      }
+      schedule(350 + idx * 650 + rand(0, 800));
+    });
+  }
+
   function runIb2DashboardBoot(root) {
     const scope = root || document.getElementById("app-content") || document;
     if (!scope.querySelector || !scope.querySelector(".ib2")) return;
+    stopIb2CardBeams(document);
+    startIb2CardBeams(scope);
     const nodes = scope.querySelectorAll(".ib2 [data-count-up]");
     if (!nodes.length) return;
     function easeOut(t) {

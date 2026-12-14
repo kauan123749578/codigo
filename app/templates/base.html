@@ -10,15 +10,15 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="152" />
+  <meta name="ib-app-v" content="153" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=90" />
-  <link rel="stylesheet" href="/static/dashboard.css?v=63" />
+  <link rel="stylesheet" href="/static/style.css?v=91" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=64" />
   {% block head %}{% endblock %}
 </head>
 {% set nav_auth = request.state.auth_user if request.state.view_as_active and request.state.auth_user else user %}
@@ -43,7 +43,7 @@
         <div class="sidebar-brand">
           <div class="brand-mark">
             <span class="brand-icon brand-icon--star" aria-hidden="true">
-              <img src="/static/logo-star.png?v=9" alt="" class="brand-logo" width="34" height="34">
+              <img src="/static/logo-star.svg?v=10" alt="" class="brand-logo" width="34" height="34">
             </span>
             <span class="brand-text">zayonflow</span>
           </div>
@@ -328,7 +328,7 @@
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
   <script src="/static/dash-globe.js?v=29"></script>
-  <script src="/static/app.js?v=164"></script>
+  <script src="/static/app.js?v=165"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

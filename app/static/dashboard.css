@@ -74,8 +74,8 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
 .og-glass-card > * { position: relative; z-index: 2; }
 
 /*
- * Moving border beam — feixe branco/prata só no contorno (mask 1–1.5px).
- * Ativo nos 5 cards do dashboard (.ib2-bottom); demais pages ficam quietos.
+ * Border beam — feixe branco/prata só no contorno (mask ~1.25px).
+ * Ângulo/opacidade controlados por JS (surge → desliza → some → pausa → outro canto).
  */
 .og-glass-card::after {
   content: "";
@@ -86,12 +86,12 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   background: conic-gradient(
     from var(--og-beam-angle),
     transparent 0deg,
-    transparent 268deg,
-    rgba(255, 255, 255, 0) 292deg,
-    rgba(255, 255, 255, 0.18) 318deg,
-    rgba(226, 232, 240, 0.55) 338deg,
-    rgba(255, 255, 255, 0.95) 348deg,
-    rgba(226, 232, 240, 0.45) 354deg,
+    transparent 250deg,
+    rgba(255, 255, 255, 0) 280deg,
+    rgba(255, 255, 255, 0.12) 310deg,
+    rgba(226, 232, 240, 0.5) 332deg,
+    rgba(255, 255, 255, 0.95) 344deg,
+    rgba(226, 232, 240, 0.4) 352deg,
     rgba(255, 255, 255, 0) 360deg
   );
   -webkit-mask:
@@ -103,31 +103,17 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
     linear-gradient(#fff 0 0);
   mask-composite: exclude;
   pointer-events: none;
-  opacity: 0;
+  opacity: calc(0.88 * var(--og-beam-opacity, 0));
   z-index: 1;
 }
-@keyframes og-beam-spin {
-  to { --og-beam-angle: 360deg; }
-}
-
-.ib2-bottom .og-glass-card::after {
-  opacity: 0.72;
-  animation: og-beam-spin 5.5s linear infinite;
-}
-.ib2-bottom .og-glass-card:nth-child(1)::after { animation-delay: 0s; }
-.ib2-bottom .og-glass-card:nth-child(2)::after { animation-delay: -1.1s; }
-.ib2-bottom .og-glass-card:nth-child(3)::after { animation-delay: -2.2s; }
-.ib2-bottom .og-glass-card:nth-child(4)::after { animation-delay: -3.3s; }
-.ib2-bottom .og-glass-card:nth-child(5)::after { animation-delay: -4.4s; }
 .ib2-bottom .og-glass-card:hover::after {
-  opacity: 0.95;
+  opacity: calc(1 * var(--og-beam-opacity, 0));
 }
-
 @media (prefers-reduced-motion: reduce) {
   .ib2-bottom .og-glass-card::after {
-    animation: none;
-    opacity: 0.35;
+    opacity: 0.28;
     --og-beam-angle: 210deg;
+    --og-beam-opacity: 1;
   }
 }
 
