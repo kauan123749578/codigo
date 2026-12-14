@@ -2,6 +2,23 @@
 (function () {
   const PLANS = [
     {
+      id: "free",
+      name: "Free",
+      tagline: "Zayonflow Free",
+      monthly: "0",
+      yearly: "0",
+      cta: "Começar grátis",
+      popular: false,
+      free: true,
+      benefits: [
+        "7 dias grátis",
+        "Até 3 contas Instagram",
+        "Publicações em várias contas",
+        "Agendamento de publicações",
+        "Métricas de desempenho",
+      ],
+    },
+    {
       id: "pro",
       name: "Pro",
       tagline: "Zayonflow Pro",
@@ -79,17 +96,24 @@
 
   function renderPlans() {
     grid.innerHTML = PLANS.map((p) => {
-      const price = cycle === "a" ? p.yearly : p.monthly;
-      const period = cycle === "a" ? "/mês no anual" : "/mês";
+      const isFree = !!p.free;
+      const price = isFree ? "0" : cycle === "a" ? p.yearly : p.monthly;
+      const period = isFree ? "· 7 dias" : cycle === "a" ? "/mês no anual" : "/mês";
       const pop = p.popular ? " lp-plan--pop" : "";
-      const tag = p.popular ? '<span class="lp-plan__tag">Mais popular</span>' : "";
+      const tag = p.popular
+        ? '<span class="lp-plan__tag">Mais popular</span>'
+        : isFree
+          ? '<span class="lp-plan__tag lp-plan__tag--free">Trial</span>'
+          : "";
       const benefits = p.benefits
         .map((b) => {
           const hi = /criador de contas/i.test(b) ? " lp-plan__list-item--hi" : "";
           return `<li class="${hi.trim()}">${b}</li>`;
         })
         .join("");
-      const href = `/billing/checkout?plan=${encodeURIComponent(p.id)}&cycle=${cycle}`;
+      const href = isFree
+        ? "/register"
+        : `/billing/checkout?plan=${encodeURIComponent(p.id)}&cycle=${cycle}`;
       return `
         <article class="lp-plan${pop}" data-plan="${p.id}">
           ${tag}
