@@ -87,16 +87,6 @@
       margin-bottom: 10px;
     }
     .btn:hover { filter: brightness(0.96); transform: translateY(-1px); }
-    .btn--ghost {
-      background: transparent;
-      color: #fff;
-      border: 1px solid var(--bd);
-    }
-    .btn[disabled] {
-      opacity: 0.45;
-      pointer-events: none;
-      transform: none;
-    }
     .tip {
       border: 1px solid rgba(201,162,39,0.35);
       background: rgba(201,162,39,0.06);
@@ -108,37 +98,6 @@
       color: #d6d6d6;
     }
     .tip strong { color: var(--gold); }
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 16px 0;
-      color: var(--mut);
-      font-size: 12px;
-    }
-    .divider::before, .divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: var(--bd);
-    }
-    label {
-      display: block;
-      font-size: 12px;
-      color: var(--mut);
-      margin-bottom: 6px;
-    }
-    input[type="text"], input[type="password"] {
-      width: 100%;
-      background: #0a0a0a;
-      border: 1px solid var(--bd);
-      border-radius: 12px;
-      color: #fff;
-      padding: 12px 14px;
-      font: inherit;
-      font-size: 13px;
-      margin-bottom: 10px;
-    }
     .foot {
       margin: 16px 0 0;
       font-size: 12px;
@@ -188,28 +147,15 @@
     <h1>Conectar Instagram</h1>
     <div class="err" id="zf-err" hidden></div>
     <p class="lead" id="zf-lead">Carregando convite…</p>
-    <p class="note">Ao autorizar, esse responsável poderá agendar e publicar no perfil. Conta profissional. Senha só na Meta.</p>
+    <p class="note">Na próxima tela da Meta, escolha <strong>Continuar com o Instagram</strong>, o portfólio e a conta.</p>
 
     <div class="tip" id="zf-actions" hidden>
-      <strong>AdsPower:</strong> use <em>Autorizar (Login Unificado)</em> e na Meta clique <em>Continuar com o Instagram</em>.
-      Se aparecer “não está qualificada / Mensagens”: a conta precisa ser <strong>profissional</strong> e, na Meta, edite o Config ID e tire permissões de <strong>mensagens</strong> se você só publica Reels.
-      Token continua sendo plano B.
+      <strong>1 botão só.</strong> Se a Meta falar de Mensagens: no Config ID do app, edite as permissões e tire Mensagens (deixe publicar). Depois gera link novo.
     </div>
 
-    <a class="btn" id="zf-go" href="#" hidden>Autorizar (Login Unificado)</a>
-    <a class="btn btn--ghost" id="zf-go-ig" href="#" hidden>Tentar só Instagram (só se o app tiver Instagram Login)</a>
+    <a class="btn" id="zf-go" href="#" hidden>Autorizar no Instagram</a>
 
-    <div class="divider" id="zf-or" hidden>ou token</div>
-    <form method="post" action="/instagram/conectar/token" id="zf-token-form" hidden>
-      <input type="hidden" name="invite" id="zf-invite-field" value="" />
-      <label for="zf-token">Token de longa duração</label>
-      <input type="password" id="zf-token" name="access_token" required minlength="20" placeholder="Cole o token gerado na Meta" autocomplete="off" />
-      <label for="zf-proxy">Proxy residencial (opcional)</label>
-      <input type="text" id="zf-proxy" name="proxy" placeholder="ip:porta:user:senha" />
-      <button type="submit" class="btn">Conectar com token</button>
-    </form>
-
-    <p class="foot">Unificado: Chrome com Facebook admin do app. AdsPower: Instagram Login ou token.</p>
+    <p class="foot">Mesmo fluxo do concorrente (Login Unificado). Sem token.</p>
     <div class="links">
       <a href="/privacy">Privacidade</a>
       <a href="/terms">Termos</a>
@@ -232,35 +178,17 @@
       if (h.indexOf("invite=") === 0) return decodeURIComponent(h.slice(7));
       return "";
     }
-    var ERR = {
-      expired: "Convite expirado ou inválido. Gere um link novo no painel.",
-      token: "Token inválido. Cole o token completo gerado na Meta.",
-      proxy: "Proxy inválida. Confira o formato ip:porta:user:senha.",
-      exchange: "A Meta recusou o token. Gere um novo e tente de novo.",
-      account_limit: "Limite de contas do plano atingido."
-    };
     var invite = inviteFromLocation();
     var lead = document.getElementById("zf-lead");
     var go = document.getElementById("zf-go");
-    var goIg = document.getElementById("zf-go-ig");
     var err = document.getElementById("zf-err");
     var tip = document.getElementById("zf-actions");
-    var form = document.getElementById("zf-token-form");
-    var orEl = document.getElementById("zf-or");
-    var inviteField = document.getElementById("zf-invite-field");
-    var q = new URLSearchParams(location.search || "");
-    var errKey = q.get("err") || "";
-    if (errKey && ERR[errKey]) {
-      err.textContent = ERR[errKey];
-      err.hidden = false;
-    }
     if (!invite) {
-      err.textContent = ERR.expired;
+      err.textContent = "Convite inválido. Gere um link novo no painel.";
       err.hidden = false;
-      lead.textContent = "Abra o link completo do convite (com #invite=...).";
+      lead.textContent = "Abra o link completo (#invite=...).";
       return;
     }
-    inviteField.value = invite;
     fetch("/instagram/conectar/invite/" + encodeURIComponent(invite), {
       credentials: "same-origin",
       headers: { Accept: "application/json" },
@@ -268,9 +196,9 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.j || !res.j.ok) {
-          err.textContent = ERR.expired;
+          err.textContent = "Convite expirado. Gere um link novo no painel.";
           err.hidden = false;
-          lead.textContent = "Não foi possível carregar este convite.";
+          lead.textContent = "Peça outro link.";
           return;
         }
         var label = res.j.owner_label || "ZayonFlow";
@@ -278,17 +206,12 @@
           label.replace(/[<>&]/g, "") +
           "</strong> na ZayonFlow.";
         go.href = "/instagram/conectar/go?invite=" + encodeURIComponent(invite);
-        goIg.href = "/instagram/conectar/go?invite=" + encodeURIComponent(invite) + "&login=instagram";
         go.hidden = false;
-        goIg.hidden = false;
         tip.hidden = false;
-        form.hidden = false;
-        orEl.hidden = false;
       })
       .catch(function () {
-        err.textContent = "Falha de rede ao carregar o convite.";
+        err.textContent = "Falha de rede. Tente de novo.";
         err.hidden = false;
-        lead.textContent = "Tente de novo.";
       });
   })();
   </script>

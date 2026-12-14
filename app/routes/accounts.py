@@ -846,14 +846,25 @@ def instagram_conectar_page(
 
 
 @ig_connect_router.get("/conectar/invite/{token}")
-def instagram_conectar_invite_info(token: str):
+def instagram_conectar_invite_info(
+    token: str,
+    db: Session = Depends(get_db),
+):
     data = get_meta_connect_invite(token)
     if not data:
         return JSONResponse({"ok": False, "error": "expired"}, status_code=404)
+    unified = False
+    try:
+        meta_app = get_owned_meta_app(db, int(data["user_id"]), int(data["meta_app_id"]))
+        if meta_app is not None:
+            unified = bool((getattr(meta_app, "config_id", None) or "").strip())
+    except Exception:
+        unified = True
     return JSONResponse(
         {
             "ok": True,
             "owner_label": data.get("owner_label") or "ZayonFlow",
+            "unified": unified,
         }
     )
 

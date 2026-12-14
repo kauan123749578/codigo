@@ -624,12 +624,16 @@ def authorization_url(
     """
     use_unified = creds.uses_unified_login and not force_instagram_login
     if use_unified:
+        # Igual doc + URL do painel Meta. display=page = mesma aba (AdsPower).
+        # prompt=login = mostra Continuar com Instagram (sem ficar preso no FB).
         params = {
             "client_id": creds.ig_app_id,
             "config_id": (creds.config_id or "").strip(),
             "redirect_uri": creds.redirect_uri,
             "response_type": "code",
             "state": state,
+            "display": "page",
+            "prompt": "login",
         }
         return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"
     params = {
@@ -714,7 +718,7 @@ def _exchange_code_inner(
     creds: MetaAppCredentials, code: str
 ) -> tuple[str, dt.datetime | None]:
     if creds.uses_unified_login:
-        # Instagram API with Unified Login (Facebook Login for Business + config_id)
+        # Doc Unified Login Step 5: só client_id + secret + code (sem redirect_uri).
         version = _graph_version() or "v25.0"
         token_url = f"{GRAPH_FACEBOOK_URL}/{version}/oauth/access_token"
         short_response = _http(
@@ -723,7 +727,6 @@ def _exchange_code_inner(
             params={
                 "client_id": creds.ig_app_id,
                 "client_secret": creds.ig_app_secret,
-                "redirect_uri": creds.redirect_uri,
                 "code": code,
             },
             timeout=30,

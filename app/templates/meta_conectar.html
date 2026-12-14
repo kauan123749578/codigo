@@ -91,7 +91,6 @@
       box-shadow: 0 12px 32px rgba(0,0,0,0.35);
       outline: none;
     }
-    .card:active { transform: translateY(0); }
     .card__icon {
       width: 40px;
       height: 40px;
@@ -146,14 +145,12 @@
   <div class="wrap">
     <div class="tip tip--mute">
       <h2>Convite pendente?</h2>
-      <p>Aceite o tester no Instagram (PC / modo desktop) em Apps e sites. Conta precisa ser profissional e estar no portfólio empresarial.</p>
+      <p>Aceite o tester no Instagram (PC) em Apps e sites. Conta profissional no portfólio.</p>
     </div>
 
     <div class="tip">
-      <h2>Como usar cada opção</h2>
-      <p><strong>Continuar neste navegador</strong> = Chrome com Facebook <em>admin</em> do app logado (Login Unificado).<br>
-      <strong>Só Instagram</strong> = tenta tela do IG (melhor no AdsPower).<br>
-      <strong>Copiar link</strong> = no AdsPower abre OAuth + opção de colar token.</p>
+      <h2>Se der erro de Mensagens</h2>
+      <p>No Meta Developers → configuração do Config ID → Edit permissions → <strong>desliga Mensagens</strong> (deixa publicar). Salva. Gera link de novo. Sem isso o botão quebra igual na Meta.</p>
     </div>
 
     <form method="post" action="/accounts/meta/conectar/start">
@@ -165,22 +162,7 @@
         </span>
         <span>
           <h3>Continuar neste navegador</h3>
-          <p>Login Unificado (Meta). Use Chrome com o Facebook administrador do app.</p>
-        </span>
-      </button>
-    </form>
-
-    <form method="post" action="/accounts/meta/conectar/start">
-      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}" />
-      <input type="hidden" name="invite" value="{{ invite }}" />
-      <input type="hidden" name="login" value="instagram" />
-      <button type="submit" class="card">
-        <span class="card__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
-        </span>
-        <span>
-          <h3>Continuar só com Instagram</h3>
-          <p>Abre a autorização no Instagram (melhor no AdsPower com a conta IG já logada).</p>
+          <p>Abre a Meta. Escolha Continuar com o Instagram e o perfil.</p>
         </span>
       </button>
     </form>
@@ -191,7 +173,7 @@
       </span>
       <span>
         <h3>Copiar link para outro navegador</h3>
-        <p>Cola no Multilogin / AdsPower / Dolphin. Lá dá pra autorizar ou colar token.</p>
+        <p>Cola no AdsPower / Multilogin. Lá: Autorizar no Instagram.</p>
       </span>
     </button>
 
