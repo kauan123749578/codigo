@@ -10,6 +10,8 @@ _LOGIN_MAX = 10
 _LOGIN_WINDOW_SEC = 600  # 10 minutos
 _REGISTER_MAX = 20
 _REGISTER_WINDOW_SEC = 3600
+_FORGOT_MAX = 5
+_FORGOT_WINDOW_SEC = 3600
 
 
 def _redis() -> Any | None:
@@ -57,6 +59,9 @@ def check_auth_rate_limit(
     if action == "login":
         key = f"auth:rl:login:{ip}:{user_part}"
         limit, window = _LOGIN_MAX, _LOGIN_WINDOW_SEC
+    elif action == "forgot":
+        key = f"auth:rl:forgot:{ip}"
+        limit, window = _FORGOT_MAX, _FORGOT_WINDOW_SEC
     else:
         key = f"auth:rl:register:{ip}"
         limit, window = _REGISTER_MAX, _REGISTER_WINDOW_SEC

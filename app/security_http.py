@@ -35,6 +35,8 @@ _CSRF_EXEMPT_PATHS = frozenset({
     "/login",
     "/login/2fa",
     "/register",
+    "/forgot-password",
+    "/reset-password",
 })
 
 

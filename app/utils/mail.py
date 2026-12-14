@@ -53,6 +53,23 @@ def send_email(*, to: str, subject: str, body_text: str, body_html: str | None =
         return False
 
 
+def send_password_reset_email(*, to: str, username: str, reset_url: str) -> bool:
+    subject = "Redefinir senha — zayonflow"
+    body = (
+        f"Olá, {username}!\n\n"
+        f"Recebemos um pedido para redefinir a senha da sua conta zayonflow.\n\n"
+        f"Abra este link (válido por 1 hora):\n{reset_url}\n\n"
+        f"Se você não pediu isso, ignore este e-mail.\n"
+    )
+    html = (
+        f"<p>Olá, <strong>{username}</strong>!</p>"
+        f"<p>Recebemos um pedido para redefinir a senha da sua conta <strong>zayonflow</strong>.</p>"
+        f'<p><a href="{reset_url}">Redefinir senha</a></p>'
+        f"<p>O link vale por <strong>1 hora</strong>. Se você não pediu isso, ignore este e-mail.</p>"
+    )
+    return send_email(to=to, subject=subject, body_text=body, body_html=html)
+
+
 def send_signup_approved_email(*, to: str, username: str, login_url: str) -> bool:
     subject = "Sua conta zayonflow foi aprovada"
     body = (

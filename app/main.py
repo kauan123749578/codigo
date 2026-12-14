@@ -240,7 +240,7 @@ def create_app() -> FastAPI:
         secret_key=settings.secret_key,
         same_site="lax",
         https_only=settings.app_env == "production",
-        max_age=60 * 60 * 24 * 14,  # 14 dias
+        max_age=60 * 60 * 24 * 7,  # 7 dias (teto; TTL real em auth_expires_at)
     )
     if settings.trust_proxy:
         app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")

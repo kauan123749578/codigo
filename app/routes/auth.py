@@ -1,19 +1,28 @@
-"""Login / Registro / Logout."""
+"""Login / Registro / Logout / Esqueci a senha."""
 from __future__ import annotations
 
+import datetime as dt
+import hashlib
 import logging
+import secrets
 import time
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.rate_limit import check_auth_rate_limit, clear_login_rate_limit
-from app.security import decrypt_secret, verify_password
+from app.security import decrypt_secret, hash_password, verify_password
 from app.security_http import ensure_csrf_token
 from app.templating import templates
+from app.utils.mail import send_password_reset_email, smtp_configured
+from app.utils.session_ttl import (
+    apply_session_ttl,
+    pop_pending_remember,
+    set_pending_remember,
+)
 from app.utils.signup_requests import (
     create_signup_request,
     find_pending_signup,
@@ -22,7 +31,7 @@ from app.utils.signup_requests import (
 )
 from app.utils.totp import verify_totp_code
 from core.database import get_db
-from models.models import User
+from models.models import PasswordResetToken, User
 
 router = APIRouter(tags=["auth"])
 log = logging.getLogger(__name__)
@@ -50,7 +59,9 @@ def _allows_multi_session(user: User) -> bool:
     )
 
 
-def _issue_exclusive_session(request: Request, db: Session, user: User) -> None:
+def _issue_exclusive_session(
+    request: Request, db: Session, user: User, *, remember: bool = False
+) -> None:
     """Novo login: por padrão invalida sessões anteriores (anti-compartilhamento)."""
     if not _allows_multi_session(user):
         user.session_version = int(getattr(user, "session_version", 0) or 0) + 1
@@ -60,7 +71,19 @@ def _issue_exclusive_session(request: Request, db: Session, user: User) -> None:
     request.session.clear()
     request.session["user_id"] = user.id
     request.session["session_version"] = int(getattr(user, "session_version", 0) or 0)
+    apply_session_ttl(request, remember=remember)
     ensure_csrf_token(request)
+
+
+def _public_base(request: Request) -> str:
+    base = (settings.public_base_url or "").rstrip("/")
+    if base:
+        return base
+    return str(request.base_url).rstrip("/")
+
+
+def _hash_reset_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def _clear_pending_login(request: Request) -> None:
@@ -170,11 +193,19 @@ def login_page(request: Request, db: Session = Depends(get_db)):
         request.session["post_login_next"] = qnext
 
     error = None
-    if (request.query_params.get("reason") or "").strip().lower() == "session":
+    reason = (request.query_params.get("reason") or "").strip().lower()
+    if reason == "session":
         error = SESSION_KICKED_MSG
+    elif reason == "expired":
+        error = "Sua sessão expirou. Entre de novo para continuar."
+    elif reason == "reset_ok":
+        error = None
+    ok_msg = None
+    if reason == "reset_ok":
+        ok_msg = "Senha atualizada. Entre com a nova senha."
     return templates.TemplateResponse(
         "login.html",
-        _auth_page_ctx(request, error=error),
+        _auth_page_ctx(request, error=error, ok_msg=ok_msg),
     )
 
 
@@ -194,6 +225,12 @@ async def login(
 
     username = await _form_str(request, "username")
     password = await _form_str(request, "password")
+    remember = (await _form_str(request, "remember")).strip().lower() in (
+        "1",
+        "on",
+        "true",
+        "yes",
+    )
     username_norm = username.strip().lower()
     allowed, retry_after = check_auth_rate_limit(
         request, action="login", username=username_norm
@@ -245,13 +282,14 @@ async def login(
 
     if bool(getattr(user, "totp_enabled", False)) and getattr(user, "encrypted_totp_secret", None):
         _set_pending_login(request, user.id)
+        set_pending_remember(request, remember)
         return templates.TemplateResponse(
             "login.html",
             _login_2fa_ctx(request, db),
             status_code=status.HTTP_200_OK,
         )
 
-    _issue_exclusive_session(request, db, user)
+    _issue_exclusive_session(request, db, user, remember=remember)
     from app.routes.billing import consume_post_login_next
 
     nxt = consume_post_login_next(request)
@@ -285,8 +323,9 @@ async def login_2fa(
         )
 
     clear_login_rate_limit(request, user.username)
+    remember = pop_pending_remember(request)
     _clear_pending_login(request)
-    _issue_exclusive_session(request, db, user)
+    _issue_exclusive_session(request, db, user, remember=remember)
     from app.routes.billing import consume_post_login_next
 
     nxt = consume_post_login_next(request)
@@ -364,6 +403,197 @@ async def register(
             submitted_email=email_norm,
         ),
     )
+
+
+@router.get("/forgot-password")
+def forgot_password_page(request: Request):
+    ensure_csrf_token(request)
+    return templates.TemplateResponse(
+        "forgot_password.html",
+        _auth_page_ctx(request, error=None, ok_msg=None, smtp_ok=smtp_configured()),
+    )
+
+
+@router.post("/forgot-password")
+async def forgot_password(request: Request, db: Session = Depends(get_db)):
+    ensure_csrf_token(request)
+    identifier = (await _form_str(request, "identifier")).strip()
+    allowed, retry_after = check_auth_rate_limit(request, action="forgot")
+    if not allowed:
+        return templates.TemplateResponse(
+            "forgot_password.html",
+            _auth_page_ctx(
+                request,
+                error=f"Muitas tentativas. Aguarde {retry_after}s.",
+                smtp_ok=smtp_configured(),
+            ),
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    # Sempre a mesma resposta (não vaza se usuário/e-mail existe).
+    ok_msg = (
+        "Se encontrarmos uma conta com esse usuário ou e-mail, "
+        "enviamos um link para redefinir a senha."
+    )
+
+    if not smtp_configured():
+        return templates.TemplateResponse(
+            "forgot_password.html",
+            _auth_page_ctx(
+                request,
+                error="Recuperação de senha indisponível no momento. Fale com o suporte.",
+                smtp_ok=False,
+            ),
+            status_code=503,
+        )
+
+    if len(identifier) < 3:
+        return templates.TemplateResponse(
+            "forgot_password.html",
+            _auth_page_ctx(request, ok_msg=ok_msg, smtp_ok=True),
+        )
+
+    ident_lower = identifier.lower()
+    email_norm = normalize_email(identifier) if "@" in identifier else ""
+    user = db.scalar(
+        select(User).where(
+            or_(
+                User.username == ident_lower,
+                User.email == (email_norm or ident_lower),
+            )
+        )
+    )
+    if (
+        user
+        and user.is_active
+        and not getattr(user, "is_demo", False)
+        and (user.email or "").strip()
+    ):
+        raw = secrets.token_urlsafe(32)
+        token = PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_reset_token(raw),
+            expires_at=dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1),
+        )
+        db.add(token)
+        db.commit()
+        reset_url = f"{_public_base(request)}/reset-password?token={raw}"
+        send_password_reset_email(
+            to=user.email.strip(),
+            username=user.username,
+            reset_url=reset_url,
+        )
+    elif user and not (user.email or "").strip():
+        log.info("forgot-password: user=%s sem e-mail cadastrado", user.id)
+
+    return templates.TemplateResponse(
+        "forgot_password.html",
+        _auth_page_ctx(request, ok_msg=ok_msg, smtp_ok=True),
+    )
+
+
+@router.get("/reset-password")
+def reset_password_page(request: Request, token: str = "", db: Session = Depends(get_db)):
+    ensure_csrf_token(request)
+    raw = (token or "").strip()
+    if not raw:
+        return RedirectResponse("/forgot-password", status_code=303)
+    row = db.scalar(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == _hash_reset_token(raw),
+            PasswordResetToken.used_at.is_(None),
+        )
+    )
+    now = dt.datetime.now(dt.timezone.utc)
+    valid = False
+    if row:
+        exp = row.expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=dt.timezone.utc)
+        valid = exp > now
+
+    if not valid:
+        return templates.TemplateResponse(
+            "forgot_password.html",
+            _auth_page_ctx(
+                request,
+                error="Link inválido ou expirado. Peça um novo.",
+                smtp_ok=smtp_configured(),
+            ),
+            status_code=400,
+        )
+    return templates.TemplateResponse(
+        "reset_password.html",
+        _auth_page_ctx(request, error=None, token=raw),
+    )
+
+
+@router.post("/reset-password")
+async def reset_password(request: Request, db: Session = Depends(get_db)):
+    ensure_csrf_token(request)
+    raw = (await _form_str(request, "token")).strip()
+    password = await _form_str(request, "password")
+    password_confirm = await _form_str(request, "password_confirm")
+
+    row = db.scalar(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == _hash_reset_token(raw),
+            PasswordResetToken.used_at.is_(None),
+        )
+    )
+    now = dt.datetime.now(dt.timezone.utc)
+    valid = False
+    if row:
+        exp = row.expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=dt.timezone.utc)
+        valid = exp > now
+
+    if not valid:
+        return templates.TemplateResponse(
+            "forgot_password.html",
+            _auth_page_ctx(
+                request,
+                error="Link inválido ou expirado. Peça um novo.",
+                smtp_ok=smtp_configured(),
+            ),
+            status_code=400,
+        )
+
+    error = None
+    if len(password) < 8:
+        error = "A senha precisa ter pelo menos 8 caracteres."
+    elif password != password_confirm:
+        error = "As senhas não conferem."
+
+    if error:
+        return templates.TemplateResponse(
+            "reset_password.html",
+            _auth_page_ctx(request, error=error, token=raw),
+            status_code=400,
+        )
+
+    user = db.get(User, row.user_id)
+    if not user or not user.is_active:
+        return templates.TemplateResponse(
+            "forgot_password.html",
+            _auth_page_ctx(
+                request,
+                error="Conta indisponível. Fale com o suporte.",
+                smtp_ok=smtp_configured(),
+            ),
+            status_code=400,
+        )
+
+    user.password_hash = hash_password(password)
+    user.session_version = int(getattr(user, "session_version", 0) or 0) + 1
+    row.used_at = now
+    db.add(user)
+    db.add(row)
+    db.commit()
+    request.session.clear()
+    return RedirectResponse("/login?reason=reset_ok", status_code=303)
 
 
 @router.post("/logout")

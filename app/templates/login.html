@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/login.css?v=21" />
+  <link rel="stylesheet" href="/static/login.css?v=22" />
   <meta name="csrf-token" content="{{ csrf_token or request.session.get('csrf_token', '') }}" />
   <meta name="theme-color" content="#000000" />
 </head>
@@ -64,6 +64,7 @@
         </header>
 
         {% if error %}<div class="auth-alert" role="alert">{{ error }}</div>{% endif %}
+        {% if ok_msg %}<div class="auth-ok" role="status">{{ ok_msg }}</div>{% endif %}
 
         <form method="post" action="/login" class="auth-form" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
@@ -76,12 +77,18 @@
           <div class="auth-field">
             <div class="auth-field__row">
               <span class="auth-field__label">Senha</span>
+              <a class="auth-field__link" href="/forgot-password">Esqueci a senha</a>
             </div>
             <div class="auth-password">
               <input type="password" name="password" id="login-password" required autocomplete="current-password" placeholder="••••••••">
               <button type="button" class="auth-password__toggle" id="login-password-toggle" aria-pressed="false">Mostrar</button>
             </div>
           </div>
+
+          <label class="auth-remember">
+            <input type="checkbox" name="remember" value="1">
+            <span>Manter conectado por 7 dias</span>
+          </label>
 
           <button type="submit" class="auth-submit">
             Continuar

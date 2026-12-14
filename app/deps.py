@@ -26,6 +26,8 @@ def get_auth_user(
     request: Request, db: Session = Depends(get_db)
 ) -> User:
     """Usuário real da sessão (nunca o alvo do 'Ver como')."""
+    from app.utils.session_ttl import session_ttl_ok
+
     user_id = request.session.get("user_id")
     if not user_id:
         accept = request.headers.get("accept", "")
@@ -35,6 +37,16 @@ def get_auth_user(
                 headers={"Location": "/login"},
             )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Não autenticado")
+
+    if not session_ttl_ok(request):
+        request.session.clear()
+        accept = request.headers.get("accept", "")
+        if "text/html" in accept:
+            raise HTTPException(
+                status_code=status.HTTP_303_SEE_OTHER,
+                headers={"Location": "/login?reason=expired"},
+            )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão expirada")
 
     try:
         user = db.get(User, user_id)
@@ -95,8 +107,13 @@ def get_auth_user(
 def maybe_auth_user(
     request: Request, db: Session = Depends(get_db)
 ) -> Optional[User]:
+    from app.utils.session_ttl import session_ttl_ok
+
     user_id = request.session.get("user_id")
     if not user_id:
+        return None
+    if not session_ttl_ok(request):
+        request.session.clear()
         return None
     try:
         user = db.get(User, user_id)
