@@ -19,7 +19,6 @@
       --gold: #c9a227;
       --gold-bd: rgba(201,162,39,0.35);
       --txt: #f4f4f5;
-      --accent: #e8e8e8;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -64,6 +63,11 @@
       line-height: 1.55;
       color: #c4c4c4;
     }
+    .tip--mute {
+      border-color: rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.03);
+    }
+    .tip--mute h2 { color: #e4e4e7; }
     .card {
       display: flex;
       gap: 14px;
@@ -140,13 +144,16 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="tip">
-      <h2>AdsPower / Multilogin</h2>
-      <p>App com <strong>Login Unificado</strong> abre a tela da Meta (business.facebook.com) — no AdsPower isso costuma dar “Ocorreu um erro”. Melhor: conectar no <strong>Chrome normal</strong> com o Facebook do portfólio logado, ou colar o <strong>token</strong> no painel. Concorrente que “só funciona” no AdsPower em geral usa Instagram Login (sem Config ID), não Unificado.</p>
-    </div>
-    <div class="tip" style="border-color: rgba(255,255,255,0.14); background: rgba(255,255,255,0.03)">
-      <h2 style="color:#e4e4e7">Convite pendente?</h2>
+    <div class="tip tip--mute">
+      <h2>Convite pendente?</h2>
       <p>Aceite o tester no Instagram (PC / modo desktop) em Apps e sites. Conta precisa ser profissional e estar no portfólio empresarial.</p>
+    </div>
+
+    <div class="tip">
+      <h2>Como usar cada opção</h2>
+      <p><strong>Continuar neste navegador</strong> = Chrome com Facebook <em>admin</em> do app logado (Login Unificado).<br>
+      <strong>Só Instagram</strong> = tenta tela do IG (melhor no AdsPower).<br>
+      <strong>Copiar link</strong> = no AdsPower abre OAuth + opção de colar token.</p>
     </div>
 
     <form method="post" action="/accounts/meta/conectar/start">
@@ -158,7 +165,22 @@
         </span>
         <span>
           <h3>Continuar neste navegador</h3>
-          <p>No celular, a autorização continua nesta mesma aba. Na Meta, escolha o perfil que deseja conectar.</p>
+          <p>Login Unificado (Meta). Use Chrome com o Facebook administrador do app.</p>
+        </span>
+      </button>
+    </form>
+
+    <form method="post" action="/accounts/meta/conectar/start">
+      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}" />
+      <input type="hidden" name="invite" value="{{ invite }}" />
+      <input type="hidden" name="login" value="instagram" />
+      <button type="submit" class="card">
+        <span class="card__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
+        </span>
+        <span>
+          <h3>Continuar só com Instagram</h3>
+          <p>Abre a autorização no Instagram (melhor no AdsPower com a conta IG já logada).</p>
         </span>
       </button>
     </form>
@@ -169,7 +191,7 @@
       </span>
       <span>
         <h3>Copiar link para outro navegador</h3>
-        <p>Gera link pra colar em Multilogin / AdsPower / Dolphin / outro perfil. Ideal pra conectar conta IG de cliente sem mexer no seu login.</p>
+        <p>Cola no Multilogin / AdsPower / Dolphin. Lá dá pra autorizar ou colar token.</p>
       </span>
     </button>
 

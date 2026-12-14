@@ -609,10 +609,21 @@ def meta_app_urls(instablack_app_id: int) -> dict[str, str]:
     }
 
 
-def authorization_url(creds: MetaAppCredentials, state: str) -> str:
-    if creds.uses_unified_login:
-        # Params exatamente como a doc Unified Login (sem override_default / prompt).
-        # https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started
+def authorization_url(
+    creds: MetaAppCredentials,
+    state: str,
+    *,
+    force_instagram_login: bool = False,
+) -> str:
+    """URL OAuth Meta.
+
+    - Unified Login (config_id): facebook.com/dialog/oauth — Chrome / FB do portfólio.
+    - Instagram Login: www.instagram.com/oauth — melhor no AdsPower com IG logado.
+    - force_instagram_login=True: tenta Instagram Login mesmo com config_id
+      (útil no AdsPower; app novo pode recusar se Meta não liberou esse setup).
+    """
+    use_unified = creds.uses_unified_login and not force_instagram_login
+    if use_unified:
         params = {
             "client_id": creds.ig_app_id,
             "config_id": (creds.config_id or "").strip(),
@@ -621,15 +632,12 @@ def authorization_url(creds: MetaAppCredentials, state: str) -> str:
             "state": state,
         }
         return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"
-    # Instagram Login: abre UI do Instagram (funciona bem no AdsPower com IG logado).
-    # Apps Meta novos muitas vezes só têm Unified Login — aí usa o branch com config_id.
     params = {
         "client_id": creds.ig_app_id,
         "redirect_uri": creds.redirect_uri,
         "response_type": "code",
         "scope": ",".join(META_SCOPES),
         "state": state,
-        # Esconde "Continuar com Facebook" — evita cair no business.facebook.com
         "enable_fb_login": "false",
     }
     return f"{OAUTH_AUTHORIZE_URL}?{urlencode(params)}"

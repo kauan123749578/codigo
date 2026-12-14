@@ -522,15 +522,17 @@ def meta_conectar_chooser(
 def meta_conectar_start(
     request: Request,
     invite: str = Form(...),
+    login: str = Form(""),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Continuar neste navegador → Meta OAuth."""
+    """Continuar neste navegador → Meta OAuth (unificado ou Instagram Login)."""
     return _start_meta_oauth_from_invite(
         request=request,
         db=db,
         token=invite,
         require_user_id=user.id,
+        force_instagram_login=(login or "").strip().lower() in ("ig", "instagram"),
     )
 
 
@@ -600,6 +602,7 @@ def _start_meta_oauth_from_invite(
     db: Session,
     token: str,
     require_user_id: int | None = None,
+    force_instagram_login: bool = False,
 ):
     data = get_meta_connect_invite(token)
     if not data:
@@ -627,6 +630,8 @@ def _start_meta_oauth_from_invite(
     request.session["meta_oauth_user_id"] = owner_id
     request.session["meta_oauth_app_id"] = app_id
     request.session["meta_oauth_invite"] = state
+    # Se forçou Instagram Login, perfil/troca de code usam graph.instagram.com
+    request.session["meta_oauth_force_ig"] = bool(force_instagram_login)
     proxy = data.get("proxy")
     proxy_meta = data.get("proxy_meta") if isinstance(data.get("proxy_meta"), dict) else None
     if proxy and proxy_meta:
@@ -635,7 +640,10 @@ def _start_meta_oauth_from_invite(
     else:
         request.session.pop("meta_oauth_proxy", None)
         request.session.pop("meta_oauth_proxy_meta", None)
-    return RedirectResponse(authorization_url(creds, state), status_code=status.HTTP_302_FOUND)
+    return RedirectResponse(
+        authorization_url(creds, state, force_instagram_login=force_instagram_login),
+        status_code=status.HTTP_302_FOUND,
+    )
 
 
 def _finish_meta_oauth(
@@ -695,11 +703,22 @@ def _finish_meta_oauth(
 
     oauth_proxy = str(request.session.pop("meta_oauth_proxy", "") or "") or None
     oauth_proxy_meta = request.session.pop("meta_oauth_proxy_meta", None) or {}
+    force_ig = bool(request.session.pop("meta_oauth_force_ig", False))
     if invite and not oauth_proxy:
         oauth_proxy = (invite.get("proxy") or None) or None
         oauth_proxy_meta = invite.get("proxy_meta") if isinstance(invite.get("proxy_meta"), dict) else {}
 
     creds = credentials_from_app(meta_app)
+    # Instagram Login forçado (AdsPower): troca/perfil como IG Login, não Unificado
+    if force_ig:
+        from core.meta_instagram import MetaAppCredentials
+
+        creds = MetaAppCredentials(
+            ig_app_id=creds.ig_app_id,
+            ig_app_secret=creds.ig_app_secret,
+            redirect_uri=creds.redirect_uri,
+            config_id=None,
+        )
     try:
         token, expires_at = exchange_code(creds, code, proxy=oauth_proxy)
         profile = account_profile(
@@ -843,6 +862,7 @@ def instagram_conectar_invite_info(token: str):
 def instagram_conectar_go(
     request: Request,
     invite: str = "",
+    login: str = "",
     db: Session = Depends(get_db),
 ):
     """Inicia OAuth a partir do link de convite (sem login no painel)."""
@@ -851,6 +871,82 @@ def instagram_conectar_go(
         db=db,
         token=invite,
         require_user_id=None,
+        force_instagram_login=(login or "").strip().lower() in ("ig", "instagram"),
+    )
+
+
+@ig_connect_router.post("/conectar/token")
+def instagram_conectar_token(
+    invite: str = Form(...),
+    access_token: str = Form(...),
+    proxy: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """AdsPower: cola token na página do convite (sem OAuth da Meta)."""
+    data = get_meta_connect_invite(invite)
+    if not data:
+        return RedirectResponse(
+            "/instagram/conectar?err=expired",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    owner_id = int(data["user_id"])
+    app_id = int(data["meta_app_id"])
+    owner = db.get(User, owner_id)
+    meta_app = get_owned_meta_app(db, owner_id, app_id)
+    if owner is None or not getattr(owner, "is_active", False) or not meta_app:
+        return RedirectResponse(
+            "/instagram/conectar?err=expired",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    token = (access_token or "").strip()
+    if len(token) < 20:
+        return RedirectResponse(
+            f"/instagram/conectar?err=token&invite={invite}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    invite_proxy = (data.get("proxy") or "").strip() or None
+    invite_proxy_meta = data.get("proxy_meta") if isinstance(data.get("proxy_meta"), dict) else None
+    normalized, proxy_meta, proxy_err = _optional_meta_proxy(proxy)
+    if proxy_err:
+        return RedirectResponse(
+            f"/instagram/conectar?err=proxy&invite={invite}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    use_proxy = normalized or invite_proxy
+    use_proxy_meta = proxy_meta if normalized else invite_proxy_meta
+
+    creds = credentials_from_app(meta_app)
+    try:
+        profile = account_profile(
+            token, proxy=use_proxy, unified=creds.uses_unified_login
+        )
+    except MetaInstagramError:
+        return RedirectResponse(
+            f"/instagram/conectar?err=exchange&invite={invite}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    store_error = _store_meta_account(
+        db,
+        owner,
+        token=token,
+        expires_at=None,
+        profile=profile,
+        user_meta_app_id=meta_app.id,
+        proxy=use_proxy,
+        proxy_meta=use_proxy_meta if use_proxy and isinstance(use_proxy_meta, dict) else None,
+    )
+    consume_meta_connect_invite(invite)
+    if store_error:
+        return RedirectResponse(
+            f"/instagram/conectar?err={store_error}&invite={invite}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        "/instagram/conectar?ok=1",
+        status_code=status.HTTP_303_SEE_OTHER,
     )
 
 
