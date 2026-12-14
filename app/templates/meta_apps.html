@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Meus Apps Meta — zayonflow{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -24,7 +24,8 @@
     <li>Em Redirect URL da configuração, cole o <strong>Callback do Login Unificado</strong> do app (aba Meus apps).</li>
     <li>Se a Meta ainda mostrar campos de Instagram Login, use o mesmo callback também em <strong>Callback do Instagram Login</strong>.</li>
     <li>Copie <strong>Meta App ID</strong> e <strong>App Secret</strong> em Configurações do app → Básico.</li>
-    <li>Cole tudo no formulário <strong>Adicionar app Meta</strong> e depois conecte a conta em <a href="/accounts" data-nav="/accounts">Adicionar conta</a>.</li>
+    <li>Em <strong>Configurações do app → Básico</strong> preencha: Domínio <code>zayonflow.com</code>, Política de privacidade <code>https://zayonflow.com/privacy</code>, Termos <code>https://zayonflow.com/terms</code> e exclusão de dados (URL data-deletion). Sem isso a Meta costuma responder “Ocorreu um erro” no login.</li>
+    <li>Cole App ID, Secret e Config ID no formulário e conecte em <a href="/accounts" data-nav="/accounts">Adicionar conta</a>. <strong>AdsPower:</strong> Login Unificado costuma falhar lá — use Chrome ou cole o token. Instagram Login (sem Config ID) é o fluxo que o concorrente usa no antidetect.</li>
   </ol>
   <p class="muted" style="font-size:13px;margin:0 0 10px">
     URLs fixas para colar na Meta (Login Unificado e Instagram Login usam a mesma):

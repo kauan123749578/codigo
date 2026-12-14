@@ -650,6 +650,9 @@ def _finish_meta_oauth(
     invite_mode: bool = False,
 ):
     """Conclui OAuth Meta (callback global, convite ou legado /callback/{id})."""
+    # Instagram Login anexa `#_` no redirect — não faz parte do code
+    code = (code or "").split("#", 1)[0].strip()
+    state = (state or "").split("#", 1)[0].strip()
     meta_app = get_owned_meta_app(db, user.id, app_id)
     if not meta_app:
         return RedirectResponse(

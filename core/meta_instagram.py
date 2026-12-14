@@ -16,7 +16,9 @@ import requests
 
 from app.config import settings
 
-OAUTH_AUTHORIZE_URL = "https://api.instagram.com/oauth/authorize"
+# Instagram Login (doc atual): www.instagram.com — NÃO api.instagram.com (legado).
+# https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login
+OAUTH_AUTHORIZE_URL = "https://www.instagram.com/oauth/authorize"
 OAUTH_TOKEN_URL = "https://api.instagram.com/oauth/access_token"
 OAUTH_FB_DIALOG_URL = "https://www.facebook.com/dialog/oauth"
 GRAPH_BASE_URL = "https://graph.instagram.com"
@@ -619,12 +621,16 @@ def authorization_url(creds: MetaAppCredentials, state: str) -> str:
             "state": state,
         }
         return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"
+    # Instagram Login: abre UI do Instagram (funciona bem no AdsPower com IG logado).
+    # Apps Meta novos muitas vezes só têm Unified Login — aí usa o branch com config_id.
     params = {
         "client_id": creds.ig_app_id,
         "redirect_uri": creds.redirect_uri,
         "response_type": "code",
         "scope": ",".join(META_SCOPES),
         "state": state,
+        # Esconde "Continuar com Facebook" — evita cair no business.facebook.com
+        "enable_fb_login": "false",
     }
     return f"{OAUTH_AUTHORIZE_URL}?{urlencode(params)}"
 
