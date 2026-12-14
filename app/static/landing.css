@@ -835,21 +835,20 @@ body.lp-body > *:not(#lp-sky):not(script) {
 .lp-plans-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  align-items: center;
+  gap: 18px;
+  align-items: end;
   text-align: left;
-  perspective: 1400px;
-  perspective-origin: 50% 45%;
-  padding: 36px 0 28px;
+  padding: 40px 8px 24px;
   margin-top: 8px;
+  overflow: visible;
 }
 
 @media (max-width: 1100px) {
   .lp-plans-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    perspective: none;
     gap: 18px;
-    padding: 20px 0;
+    padding: 28px 0 16px;
+    align-items: stretch;
   }
 }
 
@@ -859,67 +858,47 @@ body.lp-body > *:not(#lp-sky):not(script) {
   border: 1px solid var(--lp-bd);
   border-radius: 22px;
   padding: 28px 22px;
-  transform-style: preserve-3d;
-  transition: transform 0.35s ease, border-color 0.25s, box-shadow 0.35s, opacity 0.35s, filter 0.35s;
-  will-change: transform;
+  height: 100%;
+  transition: transform 0.3s ease, border-color 0.25s, box-shadow 0.3s, opacity 0.3s;
 }
 
-/* cartões secundários — recuados / profundidade */
+/* cartões secundários — um pouco menores / atrás */
 .lp-plan--back {
-  opacity: 0.78;
-  filter: brightness(0.88) saturate(0.92);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-}
-
-.lp-plan--free {
   z-index: 1;
-  transform: translate3d(18px, 22px, -70px) rotateY(11deg) scale(0.9);
+  opacity: 0.86;
+  transform: scale(0.94);
+  transform-origin: center bottom;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 
-.lp-plan--pro {
-  z-index: 2;
-  transform: translate3d(8px, 14px, -40px) rotateY(6deg) scale(0.94);
-}
-
+.lp-plan--free,
+.lp-plan--pro,
 .lp-plan--creator {
   z-index: 1;
-  transform: translate3d(-18px, 22px, -70px) rotateY(-11deg) scale(0.9);
 }
 
 .lp-plan--back:hover {
-  opacity: 0.92;
-  filter: brightness(0.96);
-  border-color: rgba(255, 255, 255, 0.32);
+  opacity: 1;
+  border-color: rgba(255, 255, 255, 0.35);
+  transform: scale(0.96) translateY(-6px);
 }
 
-.lp-plan--free:hover {
-  transform: translate3d(14px, 10px, -50px) rotateY(9deg) scale(0.93);
-}
-
-.lp-plan--pro:hover {
-  transform: translate3d(6px, 4px, -24px) rotateY(4deg) scale(0.96);
-}
-
-.lp-plan--creator:hover {
-  transform: translate3d(-14px, 10px, -50px) rotateY(-9deg) scale(0.93);
-}
-
-/* Master — frente, elevado, brilho */
+/* Master — elevado na frente */
 .lp-plan--pop,
 .lp-plan--master {
-  z-index: 6;
+  z-index: 4;
   opacity: 1;
-  filter: none;
   border-color: #fff;
   border-width: 1.5px;
   background:
     linear-gradient(165deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 42%, rgba(255, 255, 255, 0.02) 100%);
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.35),
-    0 0 56px rgba(255, 255, 255, 0.2),
-    0 28px 64px rgba(0, 0, 0, 0.55),
+    0 0 48px rgba(255, 255, 255, 0.18),
+    0 24px 56px rgba(0, 0, 0, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transform: translate3d(0, -14px, 48px) scale(1.08);
+  transform: scale(1.06) translateY(-10px);
+  transform-origin: center bottom;
 }
 
 .lp-plan--pop:hover,
@@ -927,10 +906,10 @@ body.lp-body > *:not(#lp-sky):not(script) {
   border-color: #fff;
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.5),
-    0 0 72px rgba(255, 255, 255, 0.28),
-    0 32px 72px rgba(0, 0, 0, 0.6),
+    0 0 64px rgba(255, 255, 255, 0.24),
+    0 28px 64px rgba(0, 0, 0, 0.6),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transform: translate3d(0, -20px, 56px) scale(1.1);
+  transform: scale(1.07) translateY(-14px);
 }
 
 .lp-plan__tag {
@@ -1329,35 +1308,32 @@ body.lp-body > *:not(#lp-sky):not(script) {
 
   .lp-plans-grid {
     grid-template-columns: 1fr;
-    perspective: none;
     gap: 16px;
-    padding: 12px 0 8px;
+    padding: 20px 0 8px;
+    align-items: stretch;
   }
 
+  .lp-plan--back,
   .lp-plan--free,
   .lp-plan--pro,
-  .lp-plan--creator,
-  .lp-plan--back {
+  .lp-plan--creator {
     transform: none;
     opacity: 1;
-    filter: none;
   }
 
-  .lp-plan--free:hover,
-  .lp-plan--pro:hover,
-  .lp-plan--creator:hover {
+  .lp-plan--back:hover {
     transform: translateY(-4px);
   }
 
   .lp-plan--pop,
   .lp-plan--master {
-    transform: scale(1.02);
-    margin-block: 8px;
+    transform: none;
+    margin-block: 6px;
   }
 
   .lp-plan--pop:hover,
   .lp-plan--master:hover {
-    transform: translateY(-4px) scale(1.02);
+    transform: translateY(-4px);
   }
 
   .lp-trust {
