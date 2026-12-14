@@ -4,13 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}zayonflow{% endblock %}</title>
-  <link rel="icon" href="/static/favicon-32.png?v=10" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/favicon.png?v=10" type="image/png" sizes="64x64" />
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=10" />
+  <link rel="icon" href="/static/favicon.svg?v=12" type="image/svg+xml" />
+  <link rel="icon" href="/static/favicon-32.png?v=12" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/favicon.png?v=12" type="image/png" sizes="64x64" />
+  <link rel="shortcut icon" href="/static/favicon-32.png?v=12" type="image/png" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=12" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="155" />
+  <meta name="ib-app-v" content="156" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -43,7 +45,7 @@
         <div class="sidebar-brand">
           <div class="brand-mark">
             <span class="brand-icon brand-icon--star" aria-hidden="true">
-              <img src="/static/logo-star.svg?v=11" alt="" class="brand-logo" width="34" height="34">
+              <img src="/static/favicon.svg?v=12" alt="zayonflow" class="brand-logo" width="34" height="34">
             </span>
             <span class="brand-text">zayonflow</span>
           </div>
