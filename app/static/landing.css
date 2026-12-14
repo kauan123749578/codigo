@@ -23,6 +23,10 @@ body.lp-body {
   overflow-x: hidden;
   padding-top: env(safe-area-inset-top, 0);
   padding-bottom: env(safe-area-inset-bottom, 0);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255, 255, 255, 0.06), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 85% 40%, rgba(255, 255, 255, 0.03), transparent 50%),
+    #000;
 }
 
 h1, h2, h3 {
@@ -47,8 +51,11 @@ h1, h2, h3 {
 
 .lp-dot {
   position: absolute;
+  width: 2px;
+  height: 2px;
   border-radius: 50%;
   background: #fff;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.35);
   animation: lp-tw 4s ease-in-out infinite;
 }
 
@@ -742,13 +749,33 @@ body.lp-body > *:not(#lp-sky):not(script) {
 }
 
 /* —— sections —— */
-.lp-section { padding: 70px 0; }
+.lp-section { padding: 78px 0; }
+
+.lp-kicker {
+  text-align: center;
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #a1a1aa;
+}
 
 .lp-section h2 {
   text-align: center;
   font-weight: 700;
   font-size: clamp(24px, 4vw, 38px);
-  margin: 0 0 40px;
+  margin: 0 0 12px;
+  letter-spacing: -0.03em;
+}
+
+.lp-lead {
+  text-align: center;
+  margin: 0 auto 40px;
+  max-width: 36rem;
+  color: var(--lp-mut);
+  font-size: 16px;
+  line-height: 1.55;
 }
 
 .lp-how {
@@ -891,10 +918,20 @@ body.lp-body > *:not(#lp-sky):not(script) {
   box-shadow: 0 4px 18px rgba(255, 255, 255, 0.25);
 }
 
+.lp-plan__brand {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a1a1aa;
+}
+
 .lp-plan h3 {
   font-weight: 700;
-  font-size: 19px;
-  margin: 0 0 6px;
+  font-size: 26px;
+  margin: 0 0 18px;
+  letter-spacing: -0.03em;
 }
 
 .lp-plan__desc {
@@ -962,14 +999,42 @@ body.lp-body > *:not(#lp-sky):not(script) {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 12px;
-  font-size: 15px;
+  gap: 11px;
+  font-size: 14.5px;
   color: #d6d6d6;
+  line-height: 1.4;
+}
+
+.lp-plan__list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
 
 .lp-plan__list li::before {
   content: "✓";
-  margin-right: 10px;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: #fff;
+}
+
+.lp-plan__list-item--hi {
+  color: #fff;
+  font-weight: 600;
+}
+
+.lp-plan__list-item--hi::before {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
 }
 
 .lp-trust {
@@ -1071,14 +1136,35 @@ body.lp-body > *:not(#lp-sky):not(script) {
     min-height: 0;
     position: absolute;
     inset: 0;
+    margin-left: 0;
+    margin-right: 0;
     pointer-events: none;
+    overflow: visible;
+  }
+
+  /* estrela + anéis + glow no mesmo centro (50% / 52%) */
+  .lp-hero__glow,
+  .lp-hero__ring,
+  .lp-hero__star {
+    left: 50%;
+    top: 52%;
+  }
+
+  .lp-hero__glow {
+    width: min(520px, 92vw);
+  }
+
+  .lp-hero__ring--outer {
+    width: min(420px, 78vw);
+  }
+
+  .lp-hero__ring--inner {
+    width: min(300px, 56vw);
   }
 
   .lp-hero__star {
-    left: 70%;
-    top: 48%;
-    width: min(560px, 95vw);
-    opacity: 0.5;
+    width: min(480px, 88vw);
+    opacity: 0.55;
   }
 
   .lp-creator-card {
@@ -1116,16 +1202,34 @@ body.lp-body > *:not(#lp-sky):not(script) {
     align-items: flex-start;
   }
 
+  .lp-hero__glow,
+  .lp-hero__ring,
   .lp-hero__star {
-    left: 58%;
-    top: 58%;
-    width: min(620px, 125vw);
-    opacity: 0.62;
+    left: 50%;
+    top: 56%;
+  }
+
+  .lp-hero__glow {
+    width: min(560px, 110vw);
+  }
+
+  .lp-hero__ring--outer {
+    width: min(460px, 92vw);
+  }
+
+  .lp-hero__ring--inner {
+    width: min(320px, 64vw);
+  }
+
+  .lp-hero__star {
+    width: min(520px, 105vw);
+    opacity: 0.58;
     filter: brightness(1.45) contrast(1.2) drop-shadow(0 0 48px rgba(255, 255, 255, 0.28));
   }
 
   .lp-hero__copy {
     padding-top: 8px;
+    width: 100%;
   }
 
   .lp-hero__title {
@@ -1136,18 +1240,41 @@ body.lp-body > *:not(#lp-sky):not(script) {
     white-space: nowrap;
   }
 
-  .lp-hero__copy {
-    width: 100%;
-  }
-
   .lp-hero__sub {
     font-size: 15px;
     max-width: none;
+    margin-bottom: 36px;
   }
 
   .lp-cta {
     flex-direction: column;
     align-items: stretch;
+    margin-top: 8px;
+    gap: 12px;
+  }
+
+  .lp-trustline {
+    margin-top: 28px;
+  }
+
+  /* anéis bem mais suaves no mobile */
+  .lp-hero__ring {
+    border-color: rgba(255, 255, 255, 0.07);
+    box-shadow:
+      0 0 16px rgba(255, 255, 255, 0.02),
+      inset 0 0 16px rgba(255, 255, 255, 0.015);
+    opacity: 0.45;
+  }
+
+  .lp-hero__ring--inner {
+    border-color: rgba(255, 255, 255, 0.05);
+    opacity: 0.35;
+  }
+
+  .lp-hero__ring--outer::before,
+  .lp-hero__ring--inner::before {
+    opacity: 0.35;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
   }
 
   .lp-cta a {

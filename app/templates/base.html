@@ -311,7 +311,7 @@
         Enquanto isso, automações e publicações também ficam pausadas.
       </p>
       <p style="margin: 0 0 12px;">
-        <a class="btn" href="/billing/checkout?plan=pro&cycle=m">Pagar com PIX</a>
+        <a class="btn" href="/billing/checkout?plan=master&cycle=m">Pagar com PIX</a>
       </p>
       <form action="/logout" method="post" class="billing-lock-logout">
         <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">

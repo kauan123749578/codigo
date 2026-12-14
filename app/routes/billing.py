@@ -83,13 +83,13 @@ def _activate_payment(db: Session, payment: PlanPayment) -> None:
 @router.get("/billing/checkout")
 def checkout_page(
     request: Request,
-    plan: str = "pro",
+    plan: str = "master",
     cycle: str = "m",
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(maybe_auth_user),
 ):
     ensure_csrf_token(request)
-    plan_obj = get_plan(plan) or get_plan("pro")
+    plan_obj = get_plan(plan) or get_plan("master")
     assert plan_obj is not None
     cycle_n = normalize_cycle(cycle)
     amount = charge_amount(plan_obj, cycle_n)
@@ -144,7 +144,7 @@ async def checkout_create(
     cycle = normalize_cycle(str(form.get("cycle") or "m"))
     plan_obj = get_plan(plan_id)
     if not plan_obj:
-        return RedirectResponse("/billing/checkout?plan=pro&cycle=m", status_code=303)
+        return RedirectResponse("/billing/checkout?plan=master&cycle=m", status_code=303)
 
     amount = charge_amount(plan_obj, cycle)
     if not tichupay.configured():

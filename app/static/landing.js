@@ -2,54 +2,74 @@
 (function () {
   const PLANS = [
     {
-      id: "starter",
-      name: "Starter",
-      tagline: "Para quem está começando",
-      monthly: "99,90",
-      yearly: "79,92",
-      cta: "Começar agora",
-      href: "/billing/checkout?plan=starter&cycle=m",
-      popular: false,
-      benefits: [
-        "Criador de contas",
-        "Até 3 contas",
-        "Agendamento básico",
-      ],
-    },
-    {
       id: "pro",
       name: "Pro",
-      tagline: "Para quem quer escalar",
-      monthly: "169,90",
-      yearly: "135,92",
+      tagline: "Zayonflow Pro",
+      monthly: "99,90",
+      yearly: "79,92",
       cta: "Assinar Pro",
-      href: "/billing/checkout?plan=pro&cycle=m",
-      popular: true,
+      popular: false,
       benefits: [
-        "Criador de contas",
-        "Contas ilimitadas",
-        "Agendamento por time",
-        "Automação inteligente",
-        "Suporte prioritário",
+        "20 contas Instagram",
+        "1.000 publicações por dia",
+        "Publicações em várias contas",
+        "Agendamento de publicações",
+        "Métricas de desempenho",
       ],
     },
     {
-      id: "agency",
-      name: "Agency",
-      tagline: "Para agências e equipes",
+      id: "master",
+      name: "Master",
+      tagline: "Zayonflow Master",
+      monthly: "169,90",
+      yearly: "135,92",
+      cta: "Assinar Master",
+      popular: true,
+      benefits: [
+        "50 contas Instagram",
+        "2.000 publicações por dia",
+        "Publicações em várias contas",
+        "Agendamento de publicações",
+        "Métricas de desempenho",
+      ],
+    },
+    {
+      id: "creator",
+      name: "Creator",
+      tagline: "Zayonflow Creator",
       monthly: "349,90",
       yearly: "279,92",
-      cta: "Assinar Agency",
-      href: "/billing/checkout?plan=agency&cycle=m",
+      cta: "Assinar Creator",
       popular: false,
       benefits: [
-        "Criador de contas",
-        "Até 25 contas",
-        "Múltiplas marcas",
-        "IA avançada e insights",
+        "150 contas Instagram",
+        "4.000 publicações por dia",
+        "Publicações em várias contas",
+        "Agendamento de publicações",
+        "Métricas de desempenho",
+        "Criador de contas Instagram",
       ],
     },
   ];
+
+  /* estrelas de fundo — sempre, mesmo se planos falharem */
+  const sky = document.getElementById("lp-sky");
+  if (sky && !sky.childElementCount) {
+    const n = window.matchMedia("(max-width: 700px)").matches ? 80 : 140;
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement("i");
+      d.className = "lp-dot";
+      const size = 1 + Math.random() * 2.2;
+      d.style.width = size + "px";
+      d.style.height = size + "px";
+      d.style.left = Math.random() * 100 + "%";
+      d.style.top = Math.random() * 100 + "%";
+      d.style.animationDelay = Math.random() * 5 + "s";
+      d.style.animationDuration = 3 + Math.random() * 4 + "s";
+      d.style.opacity = String(0.2 + Math.random() * 0.65);
+      sky.appendChild(d);
+    }
+  }
 
   const grid = document.getElementById("lp-plans-grid");
   const tog = document.getElementById("lp-billing");
@@ -63,13 +83,18 @@
       const period = cycle === "a" ? "/mês no anual" : "/mês";
       const pop = p.popular ? " lp-plan--pop" : "";
       const tag = p.popular ? '<span class="lp-plan__tag">Mais popular</span>' : "";
-      const benefits = p.benefits.map((b) => `<li>${b}</li>`).join("");
+      const benefits = p.benefits
+        .map((b) => {
+          const hi = /criador de contas/i.test(b) ? " lp-plan__list-item--hi" : "";
+          return `<li class="${hi.trim()}">${b}</li>`;
+        })
+        .join("");
       const href = `/billing/checkout?plan=${encodeURIComponent(p.id)}&cycle=${cycle}`;
       return `
         <article class="lp-plan${pop}" data-plan="${p.id}">
           ${tag}
+          <p class="lp-plan__brand">Zayonflow</p>
           <h3>${p.name}</h3>
-          <p class="lp-plan__desc">${p.tagline}</p>
           <div class="lp-plan__price">
             <span class="lp-plan__currency">R$</span>
             <span class="lp-plan__value">${price}</span>
@@ -92,35 +117,15 @@
 
   renderPlans();
 
-  /* estrelas de fundo */
-  const sky = document.getElementById("lp-sky");
-  if (sky) {
-    const n = window.matchMedia("(max-width: 700px)").matches ? 60 : 110;
-    for (let i = 0; i < n; i++) {
-      const d = document.createElement("i");
-      d.className = "lp-dot";
-      const z = Math.random() * 2 + 0.6;
-      d.style.cssText =
-        "left:" + Math.random() * 100 + "%;top:" + Math.random() * 100 +
-        "%;width:" + z + "px;height:" + z + "px;opacity:" + (Math.random() * 0.6 + 0.2) +
-        ";animation-delay:" + Math.random() * 4 + "s;animation-duration:" + (3 + Math.random() * 4) + "s";
-      sky.appendChild(d);
-    }
-  }
-
-  /* menu mobile */
+  /* nav mobile */
   const toggle = document.getElementById("lp-nav-toggle");
   const drawer = document.getElementById("lp-drawer");
   if (toggle && drawer) {
     toggle.addEventListener("click", () => {
-      const open = drawer.hasAttribute("hidden") === false;
-      if (open) {
-        drawer.setAttribute("hidden", "");
-        toggle.setAttribute("aria-expanded", "false");
-      } else {
-        drawer.removeAttribute("hidden");
-        toggle.setAttribute("aria-expanded", "true");
-      }
+      const open = drawer.hasAttribute("hidden");
+      if (open) drawer.removeAttribute("hidden");
+      else drawer.setAttribute("hidden", "");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
     });
     drawer.querySelectorAll("a").forEach((a) => {
       a.addEventListener("click", () => {

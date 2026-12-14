@@ -13,38 +13,50 @@ class Plan:
     yearly_monthly: float  # preço/mês no ciclo anual
     account_limit: Optional[int]  # None = ilimitado
     tagline: str
+    has_account_creator: bool = False
 
 
 PLANS: dict[str, Plan] = {
-    "starter": Plan(
-        id="starter",
-        name="Starter",
-        monthly=99.90,
-        yearly_monthly=79.92,
-        account_limit=3,
-        tagline="Para quem está começando",
-    ),
     "pro": Plan(
         id="pro",
         name="Pro",
+        monthly=99.90,
+        yearly_monthly=79.92,
+        account_limit=20,
+        tagline="Zayonflow Pro",
+        has_account_creator=False,
+    ),
+    "master": Plan(
+        id="master",
+        name="Master",
         monthly=169.90,
         yearly_monthly=135.92,
-        account_limit=None,
-        tagline="Para quem quer escalar",
+        account_limit=50,
+        tagline="Zayonflow Master",
+        has_account_creator=False,
     ),
-    "agency": Plan(
-        id="agency",
-        name="Agency",
+    "creator": Plan(
+        id="creator",
+        name="Creator",
         monthly=349.90,
         yearly_monthly=279.92,
-        account_limit=25,
-        tagline="Para agências e equipes",
+        account_limit=150,
+        tagline="Zayonflow Creator",
+        has_account_creator=True,
     ),
+}
+
+# Aliases antigos → plano atual (checkout / pedidos legados)
+_ALIASES = {
+    "starter": "pro",
+    "agency": "creator",
 }
 
 
 def get_plan(plan_id: str) -> Plan | None:
-    return PLANS.get((plan_id or "").strip().lower())
+    key = (plan_id or "").strip().lower()
+    key = _ALIASES.get(key, key)
+    return PLANS.get(key)
 
 
 def charge_amount(plan: Plan, cycle: str) -> float:
