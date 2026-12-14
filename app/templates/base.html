@@ -4,15 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}zayonflow{% endblock %}</title>
-  <link rel="icon" href="/static/favicon-32.png?v=14" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/favicon.png?v=14" type="image/png" sizes="64x64" />
-  <link rel="shortcut icon" href="/favicon.ico?v=14" />
-  <link rel="icon" href="/favicon.ico?v=14" sizes="any" />
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=14" />
+  {# Novo path zf-tab: Chrome desktop cacheia 404 velho de /favicon.ico #}
+  <link rel="icon" href="/static/zf-tab.png?v=15" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/zf-tab-64.png?v=15" type="image/png" sizes="64x64" />
+  <link rel="shortcut icon" href="/static/zf-tab.ico?v=15" type="image/x-icon" />
+  <link rel="icon" href="/static/zf-tab.ico?v=15" type="image/x-icon" sizes="any" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=15" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="158" />
+  <meta name="ib-app-v" content="159" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />

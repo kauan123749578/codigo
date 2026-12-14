@@ -296,24 +296,20 @@ def create_app() -> FastAPI:
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon_ico():
-        """Chrome pede /favicon.ico na raiz — 404 aqui = globo cinza na aba pra sempre."""
+        """Chrome pede /favicon.ico sozinho — tem que responder 200 sempre."""
         from fastapi.responses import FileResponse
 
-        ico = static_dir / "favicon.ico"
-        png = static_dir / "favicon-32.png"
-        if ico.is_file():
-            return FileResponse(
-                ico,
-                media_type="image/x-icon",
-                headers={"Cache-Control": "public, max-age=3600, must-revalidate"},
-            )
-        if png.is_file():
-            return FileResponse(
-                png,
-                media_type="image/png",
-                headers={"Cache-Control": "public, max-age=3600, must-revalidate"},
-            )
-        return FileResponse(static_dir / "favicon.svg", media_type="image/svg+xml")
+        headers = {"Cache-Control": "no-cache, must-revalidate"}
+        for name, media in (
+            ("zf-tab.ico", "image/x-icon"),
+            ("favicon.ico", "image/x-icon"),
+            ("zf-tab.png", "image/png"),
+            ("favicon-32.png", "image/png"),
+        ):
+            path = static_dir / name
+            if path.is_file():
+                return FileResponse(path, media_type=media, headers=headers)
+        return FileResponse(static_dir / "favicon.svg", media_type="image/svg+xml", headers=headers)
 
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
