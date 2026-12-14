@@ -760,12 +760,26 @@ def _finish_meta_oauth(
             config_id=None,
         )
     try:
-        token, expires_at = exchange_code(creds, code, proxy=oauth_proxy)
+        # Troca do code = server-to-server no IP do app (proxy residencial quebra OAuth).
+        token, expires_at = exchange_code(creds, code, proxy=None)
+    except MetaInstagramError as exc:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "meta_oauth exchange failed app=%s: %s", app_id, exc
+        )
+        return _fail("meta_exchange")
+    try:
         profile = account_profile(
             token, proxy=oauth_proxy, unified=creds.uses_unified_login
         )
-    except MetaInstagramError:
-        return _fail("meta_exchange")
+    except MetaInstagramError as exc:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "meta_oauth profile failed app=%s: %s", app_id, exc
+        )
+        return _fail("meta_profile")
 
     store_error = _store_meta_account(
         db,
@@ -884,7 +898,14 @@ def instagram_conectar_page(
         "meta_denied": "A autorização na Meta foi cancelada. Tente de novo pelo painel.",
         "meta_state": "A sessão de autorização expirou. Gere um link novo no painel.",
         "meta_session": "Não deu para gravar a conta: abra o link de conectar de novo pelo painel ZayonFlow.",
-        "meta_exchange": "A Meta autorizou, mas a troca do código falhou. Tente conectar de novo.",
+        "meta_exchange": (
+            "A Meta autorizou, mas a troca do código falhou. "
+            "Confira App Secret do app no painel e tente de novo (sem proxy na conexão)."
+        ),
+        "meta_profile": (
+            "Token OK, mas não achamos a conta Instagram compartilhada. "
+            "Na Meta, selecione o portfólio e a conta profissional e tente de novo."
+        ),
         "meta_app_invalid": "App Meta inválido. Confira o app cadastrado no painel.",
     }
     return templates.TemplateResponse(

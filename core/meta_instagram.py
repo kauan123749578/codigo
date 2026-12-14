@@ -718,19 +718,48 @@ def _exchange_code_inner(
     creds: MetaAppCredentials, code: str
 ) -> tuple[str, dt.datetime | None]:
     if creds.uses_unified_login:
-        # Doc Unified Login Step 5: só client_id + secret + code (sem redirect_uri).
+        # Manual flow exige redirect_uri idêntico ao authorize.
+        # Doc Unificado omite, mas sem ele a Meta costuma recusar o code.
         version = _graph_version() or "v25.0"
         token_url = f"{GRAPH_FACEBOOK_URL}/{version}/oauth/access_token"
-        short_response = _http(
-            "GET",
-            token_url,
-            params={
-                "client_id": creds.ig_app_id,
-                "client_secret": creds.ig_app_secret,
-                "code": code,
-            },
-            timeout=30,
-        )
+        base_params = {
+            "client_id": creds.ig_app_id,
+            "client_secret": creds.ig_app_secret,
+            "code": code,
+            "redirect_uri": creds.redirect_uri,
+        }
+        def _exchange_once(params: dict) -> requests.Response:
+            return _http("GET", token_url, params=params, timeout=30)
+
+        def _payload_ok(resp: requests.Response) -> bool:
+            if not resp.ok:
+                return False
+            try:
+                body = resp.json() if resp.content else {}
+            except ValueError:
+                return False
+            return isinstance(body, dict) and not body.get("error") and bool(body.get("access_token"))
+
+        short_response = _exchange_once(base_params)
+        if not _payload_ok(short_response):
+            # Fallback: doc Unificado Step 5 (sem redirect_uri)
+            alt = _exchange_once(
+                {
+                    "client_id": creds.ig_app_id,
+                    "client_secret": creds.ig_app_secret,
+                    "code": code,
+                }
+            )
+            if _payload_ok(alt):
+                short_response = alt
+            else:
+                _log.warning(
+                    "META oauth exchange unified failed app=%s status=%s body=%s alt=%s",
+                    creds.ig_app_id,
+                    short_response.status_code,
+                    (short_response.text or "")[:400],
+                    (alt.text or "")[:400],
+                )
         data = _json_or_error(short_response, "Falha ao trocar código OAuth (Login Unificado)")
         token = str(data.get("access_token") or "")
         if not token:
