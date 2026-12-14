@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/login.css?v=23" />
+  <link rel="stylesheet" href="/static/login.css?v=24" />
   <meta name="csrf-token" content="{{ csrf_token or request.session.get('csrf_token', '') }}" />
   <meta name="theme-color" content="#000000" />
 </head>
@@ -59,10 +59,7 @@
             <span class="auth-field__label">Senha</span>
             <div class="auth-password">
               <input type="password" name="password" id="reg-password" required minlength="8" autocomplete="new-password" placeholder="mín. 8 caracteres">
-              <button type="button" class="auth-password__eye" data-toggle-password="reg-password" aria-label="Mostrar senha" aria-pressed="false">
-                <svg class="eye-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-              </button>
+              <button type="button" class="auth-password__toggle" data-toggle-password="reg-password" aria-pressed="false">Mostrar</button>
             </div>
           </div>
 
@@ -70,10 +67,7 @@
             <span class="auth-field__label">Confirmar senha</span>
             <div class="auth-password">
               <input type="password" name="password_confirm" id="reg-password-confirm" required minlength="8" autocomplete="new-password" placeholder="repita a senha">
-              <button type="button" class="auth-password__eye" data-toggle-password="reg-password-confirm" aria-label="Mostrar senha" aria-pressed="false">
-                <svg class="eye-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-              </button>
+              <button type="button" class="auth-password__toggle" data-toggle-password="reg-password-confirm" aria-pressed="false">Mostrar</button>
             </div>
           </div>
 
@@ -133,11 +127,7 @@
           var show = input.type === "password";
           input.type = show ? "text" : "password";
           btn.setAttribute("aria-pressed", show ? "true" : "false");
-          btn.setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha");
-          var open = btn.querySelector(".eye-open");
-          var off = btn.querySelector(".eye-off");
-          if (open) open.hidden = show;
-          if (off) off.hidden = !show;
+          btn.textContent = show ? "Ocultar" : "Mostrar";
         });
       });
 

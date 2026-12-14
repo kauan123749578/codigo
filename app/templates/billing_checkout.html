@@ -42,6 +42,16 @@
       margin-bottom: 18px;
     }
     .price small { font-size: 0.9rem; font-weight: 500; color: var(--mut); }
+    .demo {
+      background: rgba(250,204,21,0.1);
+      border: 1px solid rgba(250,204,21,0.35);
+      color: #fde68a;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
     .err {
       background: rgba(239,68,68,0.12);
       border: 1px solid rgba(239,68,68,0.35);
@@ -114,6 +124,10 @@
       <small>{% if cycle == 'a' %}/ano{% else %}/mês{% endif %}</small>
     </div>
 
+    {% if demo_mode %}
+    <div class="demo">Prévia do checkout — QR e código fake. Quando o TichuPay estiver ativo, o PIX real aparece aqui.</div>
+    {% endif %}
+
     {% if error %}
     <div class="err">{{ error }}</div>
     {% endif %}
@@ -125,12 +139,16 @@
       <p class="meta">Escaneie o QR ou copie o código abaixo no app do banco.</p>
       <div class="pix-box" id="pix-code">{{ payment.pix_copia_cola }}</div>
       <button type="button" class="btn" id="copy-pix">Copiar código PIX</button>
+      {% if demo_mode %}
+      <p class="wait">Modo demonstração — este PIX não processa pagamento.</p>
+      {% else %}
       <p class="wait" id="pay-wait">Aguardando confirmação do pagamento…</p>
-      <a class="btn btn-ghost" href="/dashboard">Ir ao painel</a>
+      {% endif %}
+      <a class="btn btn-ghost" href="{% if demo_mode %}/#planos{% else %}/dashboard{% endif %}">
+        {% if demo_mode %}Voltar aos planos{% else %}Ir ao painel{% endif %}
+      </a>
       <script>
         (function () {
-          const externalId = {{ payment.external_id|tojson }};
-          const wait = document.getElementById("pay-wait");
           const copyBtn = document.getElementById("copy-pix");
           const code = document.getElementById("pix-code");
           if (copyBtn && code) {
@@ -144,6 +162,9 @@
               }
             });
           }
+          {% if not demo_mode %}
+          const externalId = {{ payment.external_id|tojson }};
+          const wait = document.getElementById("pay-wait");
           let tries = 0;
           async function poll() {
             tries += 1;
@@ -164,6 +185,7 @@
             else wait.textContent = "Ainda não detectamos o pagamento. Atualize a página em instantes.";
           }
           setTimeout(poll, 2500);
+          {% endif %}
         })();
       </script>
     {% else %}

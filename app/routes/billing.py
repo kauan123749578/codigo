@@ -1,10 +1,12 @@
 """Checkout PIX de planos via TichuPay."""
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import logging
 import json
 import secrets
+from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import quote
 
@@ -26,6 +28,82 @@ router = APIRouter(tags=["billing"])
 log = logging.getLogger(__name__)
 
 _POST_LOGIN_NEXT = "post_login_next"
+
+@dataclass
+class _DemoPayment:
+    """Pagamento fake só para prévia visual do checkout (sem TichuPay)."""
+
+    external_id: str
+    pix_copia_cola: str
+    qr_code_base64: str
+    paid: bool = False
+    status: str = "pending"
+
+
+def _demo_qr_data_uri(label: str) -> str:
+    """SVG estilizado de QR para a prévia — não é um PIX real."""
+    cells = [
+        "1111111010101111111",
+        "1000001011101000001",
+        "1011101010101011101",
+        "1011101001001011101",
+        "1011101010101011101",
+        "1000001010001000001",
+        "1111111010101111111",
+        "0000000101000000000",
+        "1101011110111010111",
+        "0010100010001010100",
+        "1110111101110111011",
+        "0001000010101000100",
+        "1011111011101111101",
+        "0000000110100010000",
+        "1111111010101011101",
+        "1000001011101001001",
+        "1011101010001010101",
+        "1011101001110011101",
+        "1011101010101110101",
+        "1000001010001001001",
+        "1111111011101010111",
+    ]
+    n = len(cells[0])
+    scale = 10
+    pad = 12
+    w = n * scale + pad * 2
+    rects = []
+    for y, row in enumerate(cells):
+        for x, ch in enumerate(row):
+            if ch == "1":
+                rects.append(
+                    f'<rect x="{pad + x * scale}" y="{pad + y * scale}" '
+                    f'width="{scale}" height="{scale}" fill="#111"/>'
+                )
+    cx = pad + (n // 2) * scale
+    cy = pad + (len(cells) // 2) * scale
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{w}" viewBox="0 0 {w} {w}">'
+        f'<rect width="100%" height="100%" fill="#fff"/>'
+        f'{"".join(rects)}'
+        f'<rect x="{cx - 38}" y="{cy - 14}" width="76" height="28" rx="4" fill="#fff"/>'
+        f'<text x="{cx}" y="{cy + 5}" text-anchor="middle" '
+        f'font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#111">{label}</text>'
+        f"</svg>"
+    )
+    b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    return f"data:image/svg+xml;base64,{b64}"
+
+
+def _demo_payment(plan_id: str, cycle: str, amount: float) -> _DemoPayment:
+    amt = f"{amount:.2f}"
+    pix = (
+        "00020126580014BR.GOV.BCB.PIX0136zf-demo-nao-pague-preview"
+        f"52040000530398654{len(amt):02d}{amt}"
+        "5802BR5913ZayonFlow Demo6009SAO PAULO62070503***6304ABCD"
+    )
+    return _DemoPayment(
+        external_id=f"demo-{plan_id}-{cycle}",
+        pix_copia_cola=pix,
+        qr_code_base64=_demo_qr_data_uri("DEMO"),
+    )
 
 
 def _public_base(request: Request) -> str:
@@ -94,14 +172,7 @@ def checkout_page(
     cycle_n = normalize_cycle(cycle)
     amount = charge_amount(plan_obj, cycle_n)
 
-    if user is None:
-        next_url = f"/billing/checkout?plan={plan_obj.id}&cycle={cycle_n}"
-        request.session[_POST_LOGIN_NEXT] = next_url
-        return RedirectResponse(
-            f"/login?next={quote(next_url, safe='')}",
-            status_code=303,
-        )
-
+    # Sem TichuPay: prévia visual com QR + copia e cola fake (não exige login).
     if not tichupay.configured():
         return templates.TemplateResponse(
             "billing_checkout.html",
@@ -111,10 +182,19 @@ def checkout_page(
                 "plan": plan_obj,
                 "cycle": cycle_n,
                 "amount": amount,
-                "payment": None,
-                "error": "Pagamentos PIX ainda não estão configurados (TICHUPAY_API_KEY).",
+                "payment": _demo_payment(plan_obj.id, cycle_n, amount),
+                "error": None,
                 "gateway_ok": False,
+                "demo_mode": True,
             },
+        )
+
+    if user is None:
+        next_url = f"/billing/checkout?plan={plan_obj.id}&cycle={cycle_n}"
+        request.session[_POST_LOGIN_NEXT] = next_url
+        return RedirectResponse(
+            f"/login?next={quote(next_url, safe='')}",
+            status_code=303,
         )
 
     return templates.TemplateResponse(
@@ -128,6 +208,7 @@ def checkout_page(
             "payment": None,
             "error": None,
             "gateway_ok": True,
+            "demo_mode": False,
         },
     )
 
@@ -156,11 +237,11 @@ async def checkout_create(
                 "plan": plan_obj,
                 "cycle": cycle,
                 "amount": amount,
-                "payment": None,
-                "error": "TICHUPAY_API_KEY não configurada no servidor.",
+                "payment": _demo_payment(plan_obj.id, cycle, amount),
+                "error": None,
                 "gateway_ok": False,
+                "demo_mode": True,
             },
-            status_code=503,
         )
 
     external_id = f"zf-{user.id}-{plan_obj.id}-{cycle}-{secrets.token_hex(4)}"
@@ -188,6 +269,7 @@ async def checkout_create(
                 "payment": None,
                 "error": f"Não foi possível gerar o PIX: {exc}",
                 "gateway_ok": True,
+                "demo_mode": False,
             },
             status_code=502,
         )
@@ -221,6 +303,7 @@ async def checkout_create(
             "payment": payment,
             "error": None,
             "gateway_ok": True,
+            "demo_mode": False,
         },
     )
 
