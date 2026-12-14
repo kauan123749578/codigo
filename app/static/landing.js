@@ -148,4 +148,30 @@
   }
 
   window.ZAYON_LANDING_PLANS = PLANS;
+
+  /* WhatsApp: some no scroll pra baixo no mobile; volta ao subir / no topo */
+  const wa = document.querySelector(".zf-wa-float");
+  if (wa) {
+    let lastY = window.scrollY || 0;
+    let ticking = false;
+    const updateWa = () => {
+      ticking = false;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const goingDown = y > lastY + 6;
+      const goingUp = y < lastY - 6;
+      if (y < 48 || goingUp) wa.classList.remove("is-away");
+      else if (goingDown && y > 120) wa.classList.add("is-away");
+      lastY = y;
+    };
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateWa);
+        }
+      },
+      { passive: true }
+    );
+  }
 })();

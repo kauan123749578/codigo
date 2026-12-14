@@ -11,10 +11,16 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app.deps import get_current_user, get_effective_user, reject_view_as_secrets
+from app.deps import get_current_user, get_effective_user, maybe_current_user, reject_view_as_secrets
 from app.security import decrypt_secret, encrypt_secret
 from app.templating import templates
 from app.config import settings as app_settings
+from app.utils.meta_connect_invite import (
+    consume_meta_connect_invite,
+    create_meta_connect_invite,
+    get_meta_connect_invite,
+    invite_public_url,
+)
 from app.utils.account_folders import (
     folder_name_taken,
     folders_template_context,
@@ -79,6 +85,7 @@ from core.web_cookies import (
 from models.models import AccountFolder, InstagramAccount, User
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
+ig_connect_router = APIRouter(prefix="/instagram", tags=["instagram-connect"])
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
 
 
@@ -409,6 +416,16 @@ def list_accounts(
     )
 
 
+def _owner_connect_label(user: User) -> str:
+    email = (getattr(user, "email", None) or "").strip()
+    if email:
+        return email
+    name = (getattr(user, "display_name", None) or "").strip()
+    if name:
+        return name
+    return (user.username or "sua conta").strip()
+
+
 @router.post("/meta/connect")
 def connect_meta_account(
     request: Request,
@@ -417,7 +434,7 @@ def connect_meta_account(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Inicia o Business Login oficial do Instagram (proxy residencial opcional)."""
+    """Cria convite e abre a tela intermediária (continuar / copiar link)."""
     meta_app = get_owned_meta_app(db, user.id, app_id) if app_id else None
     if not meta_app:
         return RedirectResponse(
@@ -431,23 +448,90 @@ def connect_meta_account(
             f"/accounts?error={proxy_err}",
             status_code=status.HTTP_303_SEE_OTHER,
         )
-    state = secrets.token_urlsafe(32)
-    creds = credentials_from_app(meta_app)
-    request.session["meta_oauth_state"] = state
-    request.session["meta_oauth_user_id"] = user.id
-    request.session["meta_oauth_app_id"] = meta_app.id
+    proxy_meta_clean = None
     if normalized and proxy_meta:
-        request.session["meta_oauth_proxy"] = normalized
-        request.session["meta_oauth_proxy_meta"] = {
+        proxy_meta_clean = {
             "ip": proxy_meta.get("ip"),
             "geo": proxy_meta.get("geo"),
             "geo_code": proxy_meta.get("geo_code"),
             "ok": True,
         }
-    else:
-        request.session.pop("meta_oauth_proxy", None)
-        request.session.pop("meta_oauth_proxy_meta", None)
-    return RedirectResponse(authorization_url(creds, state), status_code=status.HTTP_302_FOUND)
+    token = create_meta_connect_invite(
+        user_id=user.id,
+        meta_app_id=meta_app.id,
+        owner_label=_owner_connect_label(user),
+        proxy=normalized,
+        proxy_meta=proxy_meta_clean,
+    )
+    if not token:
+        # Redis fora: cai no OAuth direto (legado)
+        state = secrets.token_urlsafe(32)
+        creds = credentials_from_app(meta_app)
+        request.session["meta_oauth_state"] = state
+        request.session["meta_oauth_user_id"] = user.id
+        request.session["meta_oauth_app_id"] = meta_app.id
+        if proxy_meta_clean:
+            request.session["meta_oauth_proxy"] = normalized
+            request.session["meta_oauth_proxy_meta"] = proxy_meta_clean
+        else:
+            request.session.pop("meta_oauth_proxy", None)
+            request.session.pop("meta_oauth_proxy_meta", None)
+        return RedirectResponse(authorization_url(creds, state), status_code=status.HTTP_302_FOUND)
+    return RedirectResponse(
+        f"/accounts/meta/conectar?invite={token}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.get("/meta/conectar")
+def meta_conectar_chooser(
+    request: Request,
+    invite: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Tela estilo Avança: continuar neste navegador ou copiar link."""
+    token = (invite or "").strip()
+    data = get_meta_connect_invite(token) if token else None
+    if not data or int(data.get("user_id") or 0) != int(user.id):
+        return RedirectResponse(
+            "/accounts?error=meta_state",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    release_db_transaction(db)
+    origin = str(request.base_url).rstrip("/")
+    try:
+        from core.meta_instagram import public_origin
+
+        origin = public_origin() or origin
+    except Exception:
+        pass
+    return templates.TemplateResponse(
+        "meta_conectar.html",
+        {
+            "request": request,
+            "user": user,
+            "invite": token,
+            "invite_url": invite_public_url(origin, token),
+            "owner_label": data.get("owner_label") or _owner_connect_label(user),
+        },
+    )
+
+
+@router.post("/meta/conectar/start")
+def meta_conectar_start(
+    request: Request,
+    invite: str = Form(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Continuar neste navegador → Meta OAuth."""
+    return _start_meta_oauth_from_invite(
+        request=request,
+        db=db,
+        token=invite,
+        require_user_id=user.id,
+    )
 
 
 @router.post("/meta/connect-token")
@@ -510,6 +594,50 @@ def connect_meta_account_with_token(
     )
 
 
+def _start_meta_oauth_from_invite(
+    *,
+    request: Request,
+    db: Session,
+    token: str,
+    require_user_id: int | None = None,
+):
+    data = get_meta_connect_invite(token)
+    if not data:
+        return RedirectResponse(
+            "/accounts?error=meta_state",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    owner_id = int(data["user_id"])
+    app_id = int(data["meta_app_id"])
+    if require_user_id is not None and int(require_user_id) != owner_id:
+        raise HTTPException(status_code=403, detail="Convite inválido")
+
+    meta_app = get_owned_meta_app(db, owner_id, app_id)
+    if not meta_app:
+        return RedirectResponse(
+            "/accounts?error=meta_app_invalid",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    release_db_transaction(db)
+
+    creds = credentials_from_app(meta_app)
+    # state = token do convite → callback resolve sem precisar estar logado
+    state = token.strip()
+    request.session["meta_oauth_state"] = state
+    request.session["meta_oauth_user_id"] = owner_id
+    request.session["meta_oauth_app_id"] = app_id
+    request.session["meta_oauth_invite"] = state
+    proxy = data.get("proxy")
+    proxy_meta = data.get("proxy_meta") if isinstance(data.get("proxy_meta"), dict) else None
+    if proxy and proxy_meta:
+        request.session["meta_oauth_proxy"] = proxy
+        request.session["meta_oauth_proxy_meta"] = proxy_meta
+    else:
+        request.session.pop("meta_oauth_proxy", None)
+        request.session.pop("meta_oauth_proxy_meta", None)
+    return RedirectResponse(authorization_url(creds, state), status_code=status.HTTP_302_FOUND)
+
+
 def _finish_meta_oauth(
     *,
     request: Request,
@@ -519,32 +647,54 @@ def _finish_meta_oauth(
     code: str,
     state: str,
     error: str,
+    invite_mode: bool = False,
 ):
-    """Conclui OAuth Meta (callback global ou legado /callback/{id})."""
+    """Conclui OAuth Meta (callback global, convite ou legado /callback/{id})."""
     meta_app = get_owned_meta_app(db, user.id, app_id)
     if not meta_app:
         return RedirectResponse(
             "/accounts?error=meta_app_invalid",
             status_code=status.HTTP_303_SEE_OTHER,
         )
+
     expected_state = str(request.session.pop("meta_oauth_state", "") or "")
     expected_user_id = request.session.pop("meta_oauth_user_id", None)
     expected_app_id = request.session.pop("meta_oauth_app_id", None)
+    request.session.pop("meta_oauth_invite", None)
+
+    invite = get_meta_connect_invite(state) if state else None
+    if invite_mode and invite:
+        expected_state = state
+        expected_user_id = int(invite["user_id"])
+        expected_app_id = int(invite["meta_app_id"])
+
     if error:
         return RedirectResponse(
             "/accounts?error=meta_denied",
             status_code=status.HTTP_303_SEE_OTHER,
         )
-    if not code or not state or not secrets.compare_digest(state, expected_state):
+    if not code or not state:
         return RedirectResponse(
             "/accounts?error=meta_state",
             status_code=status.HTTP_303_SEE_OTHER,
         )
-    if expected_user_id != user.id or int(expected_app_id or 0) != int(app_id):
+    if expected_state and not secrets.compare_digest(state, expected_state):
+        # Convite válido no Redis ainda conta (Multilogin sem cookie de sessão)
+        if not (invite and int(invite.get("user_id") or 0) == int(user.id)):
+            return RedirectResponse(
+                "/accounts?error=meta_state",
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+    if expected_user_id is not None and int(expected_user_id) != int(user.id):
+        raise HTTPException(status_code=403, detail="Sessão OAuth inválida")
+    if expected_app_id is not None and int(expected_app_id or 0) != int(app_id):
         raise HTTPException(status_code=403, detail="Sessão OAuth inválida")
 
     oauth_proxy = str(request.session.pop("meta_oauth_proxy", "") or "") or None
     oauth_proxy_meta = request.session.pop("meta_oauth_proxy_meta", None) or {}
+    if invite and not oauth_proxy:
+        oauth_proxy = (invite.get("proxy") or None) or None
+        oauth_proxy_meta = invite.get("proxy_meta") if isinstance(invite.get("proxy_meta"), dict) else {}
 
     creds = credentials_from_app(meta_app)
     try:
@@ -568,9 +718,17 @@ def _finish_meta_oauth(
         proxy=oauth_proxy,
         proxy_meta=oauth_proxy_meta if oauth_proxy and isinstance(oauth_proxy_meta, dict) else None,
     )
+    if invite:
+        consume_meta_connect_invite(state)
     if store_error:
         return RedirectResponse(
             f"/accounts?error={store_error}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    # Convite em outro navegador: página pública de sucesso
+    if invite_mode and not request.session.get("user_id"):
+        return RedirectResponse(
+            "/instagram/conectar?ok=1",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     return RedirectResponse(
@@ -586,13 +744,32 @@ def meta_oauth_callback_global(
     state: str = "",
     error: str = "",
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user=Depends(maybe_current_user),
 ):
     """Callback fixo do Login Unificado / Instagram Login (URL pra colar na Meta)."""
-    app_id = request.session.get("meta_oauth_app_id")
-    try:
-        app_id_int = int(app_id)
-    except (TypeError, ValueError):
+    invite = get_meta_connect_invite(state) if state else None
+    owner = user
+    app_id_int = None
+    if invite:
+        owner_id = int(invite["user_id"])
+        app_id_int = int(invite["meta_app_id"])
+        if owner is None or int(owner.id) != owner_id:
+            owner = db.get(User, owner_id)
+    else:
+        app_id = request.session.get("meta_oauth_app_id")
+        try:
+            app_id_int = int(app_id)
+        except (TypeError, ValueError):
+            return RedirectResponse(
+                "/accounts?error=meta_state",
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        if owner is None:
+            return RedirectResponse(
+                "/login",
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+    if owner is None or not getattr(owner, "is_active", False):
         return RedirectResponse(
             "/accounts?error=meta_state",
             status_code=status.HTTP_303_SEE_OTHER,
@@ -600,11 +777,12 @@ def meta_oauth_callback_global(
     return _finish_meta_oauth(
         request=request,
         db=db,
-        user=user,
-        app_id=app_id_int,
+        user=owner,
+        app_id=int(app_id_int),
         code=code,
         state=state,
         error=error,
+        invite_mode=bool(invite),
     )
 
 
@@ -627,6 +805,49 @@ def meta_oauth_callback(
         code=code,
         state=state,
         error=error,
+    )
+
+
+@ig_connect_router.get("/conectar")
+def instagram_conectar_page(
+    request: Request,
+    ok: str = "",
+):
+    """Página pública de convite (Multilogin / AdsPower / outro perfil)."""
+    return templates.TemplateResponse(
+        "instagram_conectar.html",
+        {
+            "request": request,
+            "ok": ok == "1",
+        },
+    )
+
+
+@ig_connect_router.get("/conectar/invite/{token}")
+def instagram_conectar_invite_info(token: str):
+    data = get_meta_connect_invite(token)
+    if not data:
+        return JSONResponse({"ok": False, "error": "expired"}, status_code=404)
+    return JSONResponse(
+        {
+            "ok": True,
+            "owner_label": data.get("owner_label") or "ZayonFlow",
+        }
+    )
+
+
+@ig_connect_router.get("/conectar/go")
+def instagram_conectar_go(
+    request: Request,
+    invite: str = "",
+    db: Session = Depends(get_db),
+):
+    """Inicia OAuth a partir do link de convite (sem login no painel)."""
+    return _start_meta_oauth_from_invite(
+        request=request,
+        db=db,
+        token=invite,
+        require_user_id=None,
     )
 
 

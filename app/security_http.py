@@ -1,4 +1,4 @@
-﻿"""CSRF (session token) + headers de segurança HTTP."""
+"""CSRF (session token) + headers de segurança HTTP."""
 from __future__ import annotations
 
 import logging
@@ -27,6 +27,7 @@ _CSRF_EXEMPT_PREFIXES = (
     "/accounts/meta/oauth/callback",
     "/accounts/meta/data-deletion",
     "/accounts/meta/deauthorize",
+    "/instagram/conectar",
     "/api/extension/",
     "/webhooks/tichupay",
 )

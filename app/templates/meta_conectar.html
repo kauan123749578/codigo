@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Conectar Instagram — ZayonFlow</title>
+  <link rel="icon" href="/static/zf-tab.png?v=17" type="image/png" sizes="32x32" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050505;
+      --card: #121218;
+      --bd: rgba(255,255,255,0.1);
+      --mut: #9a9a9a;
+      --gold: #c9a227;
+      --gold-bd: rgba(201,162,39,0.35);
+      --txt: #f4f4f5;
+      --accent: #e8e8e8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--txt);
+      font-family: "Outfit", system-ui, sans-serif;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px 40px;
+    }
+    .wrap {
+      width: min(420px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: rise 0.45s ease both;
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: none; }
+    }
+    .tip {
+      border: 1px solid var(--gold-bd);
+      background: rgba(201,162,39,0.06);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .tip h2 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+    .tip p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #c4c4c4;
+    }
+    .card {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--bd);
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      color: inherit;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.2s, transform 0.2s, background 0.2s, box-shadow 0.2s;
+      font: inherit;
+    }
+    .card:hover, .card:focus-visible {
+      border-color: rgba(255,255,255,0.28);
+      background: #18181f;
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+      outline: none;
+    }
+    .card:active { transform: translateY(0); }
+    .card__icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.06);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: #9ec1ff;
+    }
+    .card__icon svg { width: 20px; height: 20px; }
+    .card h3 {
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 650;
+    }
+    .card p {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--mut);
+    }
+    .back {
+      margin-top: 6px;
+      text-align: center;
+      font-size: 13px;
+    }
+    .back a { color: #d4d4d8; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%) translateY(12px);
+      background: #fff;
+      color: #0a0a0a;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 20;
+    }
+    .toast.is-on {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="tip">
+      <h2>Convite pendente?</h2>
+      <p>Aceite no Instagram pelo computador ou navegador em modo desktop antes de conectar. O app do celular pode não mostrar o convite.</p>
+    </div>
+
+    <form method="post" action="/accounts/meta/conectar/start">
+      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}" />
+      <input type="hidden" name="invite" value="{{ invite }}" />
+      <button type="submit" class="card">
+        <span class="card__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </span>
+        <span>
+          <h3>Continuar neste navegador</h3>
+          <p>No celular, a autorização continua nesta mesma aba. Na Meta, escolha o perfil que deseja conectar.</p>
+        </span>
+      </button>
+    </form>
+
+    <button type="button" class="card" id="zf-copy-invite" data-url="{{ invite_url }}">
+      <span class="card__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </span>
+      <span>
+        <h3>Copiar link para outro navegador</h3>
+        <p>Gera link pra colar em Multilogin / AdsPower / Dolphin / outro perfil. Ideal pra conectar conta IG de cliente sem mexer no seu login.</p>
+      </span>
+    </button>
+
+    <p class="back"><a href="/accounts">← Voltar</a></p>
+  </div>
+  <div class="toast" id="zf-toast" role="status">Link copiado</div>
+  <script>
+  (function () {
+    var btn = document.getElementById("zf-copy-invite");
+    var toast = document.getElementById("zf-toast");
+    if (!btn) return;
+    btn.addEventListener("click", async function () {
+      var url = btn.getAttribute("data-url") || "";
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch (e) {
+        var ta = document.createElement("textarea");
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      toast.classList.add("is-on");
+      clearTimeout(window.__zfToastT);
+      window.__zfToastT = setTimeout(function () {
+        toast.classList.remove("is-on");
+      }, 1800);
+    });
+  })();
+  </script>
+</body>
+</html>

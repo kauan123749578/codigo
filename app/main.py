@@ -318,6 +318,7 @@ def create_app() -> FastAPI:
     app.include_router(dashboard.router)
     app.include_router(logs.router)
     app.include_router(accounts.router)
+    app.include_router(accounts.ig_connect_router)
     app.include_router(accounts_profile.router)
     app.include_router(accounts_comments.router)
     app.include_router(account_notes.router)
