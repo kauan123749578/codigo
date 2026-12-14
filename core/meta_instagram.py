@@ -610,7 +610,7 @@ def meta_app_urls(instablack_app_id: int) -> dict[str, str]:
 def authorization_url(creds: MetaAppCredentials, state: str) -> str:
     if creds.uses_unified_login:
         # Docs: Instagram API with Unified Login (facebook.com/dialog/oauth + config_id)
-        # https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started
+        # Sem prompt=login: em AdsPower o re-login forçado estoura erro na Meta.
         params = {
             "client_id": creds.ig_app_id,
             "config_id": (creds.config_id or "").strip(),
@@ -618,10 +618,9 @@ def authorization_url(creds: MetaAppCredentials, state: str) -> str:
             "response_type": "code",
             "override_default_response_type": "true",
             "state": state,
-            # Sem prompt=login: em AdsPower/Multilogin o re-login forçado
-            # cai em business.facebook.com e estoura "Ocorreu um erro".
         }
-        return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"    params = {
+        return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"
+    params = {
         "client_id": creds.ig_app_id,
         "redirect_uri": creds.redirect_uri,
         "response_type": "code",
