@@ -47,13 +47,15 @@ body:has(.ib2) .topbar-center {
   gap: 2px;
 }
 .ib2-greeting__logo {
-  width: 28px;
-  height: 28px;
-  margin-bottom: 4px;
+  width: 32px;
+  height: 32px;
+  margin: 0 auto 6px;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35));
+  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.45));
   flex-shrink: 0;
+  opacity: 1;
+  visibility: visible;
 }
 body:has(.ib2) .topbar-left {
   min-width: 0;

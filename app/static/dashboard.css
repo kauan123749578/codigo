@@ -87,16 +87,16 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1.25px;
+  padding: 1.5px;
   background: conic-gradient(
     from var(--og-beam-angle),
     transparent 0deg,
-    transparent 250deg,
-    rgba(255, 255, 255, 0) 280deg,
-    rgba(255, 255, 255, 0.12) 310deg,
-    rgba(226, 232, 240, 0.5) 332deg,
-    rgba(255, 255, 255, 0.95) 344deg,
-    rgba(226, 232, 240, 0.4) 352deg,
+    transparent 240deg,
+    rgba(255, 255, 255, 0) 270deg,
+    rgba(255, 255, 255, 0.2) 300deg,
+    rgba(255, 255, 255, 0.65) 328deg,
+    rgba(255, 255, 255, 1) 342deg,
+    rgba(255, 255, 255, 0.55) 352deg,
     rgba(255, 255, 255, 0) 360deg
   );
   -webkit-mask:
@@ -114,9 +114,35 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
 .ib2-bottom .og-glass-card:hover::after {
   opacity: calc(1 * var(--og-beam-opacity, 0));
 }
+
+/* Fallback CSS se o JS não rodar: feixe lento + pausa (não gira 360º forever) */
+.ib2-bottom .og-glass-card:not([data-beam-js])::after {
+  --og-beam-opacity: 1;
+  opacity: 0.8;
+  animation: og-beam-pulse 7.5s ease-in-out infinite;
+}
+.ib2-bottom .og-glass-card:nth-child(2):not([data-beam-js])::after { animation-delay: -1.5s; }
+.ib2-bottom .og-glass-card:nth-child(3):not([data-beam-js])::after { animation-delay: -3s; }
+.ib2-bottom .og-glass-card:nth-child(4):not([data-beam-js])::after { animation-delay: -4.5s; }
+.ib2-bottom .og-glass-card:nth-child(5):not([data-beam-js])::after { animation-delay: -6s; }
+
+@keyframes og-beam-pulse {
+  0%   { --og-beam-angle: 40deg;  opacity: 0; }
+  8%   { opacity: 0.85; }
+  28%  { --og-beam-angle: 120deg; opacity: 0.75; }
+  36%  { opacity: 0; }
+  48%  { --og-beam-angle: 220deg; opacity: 0; }
+  56%  { opacity: 0.85; }
+  76%  { --og-beam-angle: 300deg; opacity: 0.7; }
+  84%  { opacity: 0; }
+  100% { --og-beam-angle: 40deg;  opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ib2-bottom .og-glass-card::after {
-    opacity: 0.28;
+  .ib2-bottom .og-glass-card::after,
+  .ib2-bottom .og-glass-card:not([data-beam-js])::after {
+    animation: none;
+    opacity: 0.35;
     --og-beam-angle: 210deg;
     --og-beam-opacity: 1;
   }

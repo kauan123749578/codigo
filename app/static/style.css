@@ -3503,95 +3503,103 @@ body.is-view-as .app {
 .btn-icon:hover { color: #E8E8E8; }
 .btn-icon svg { width: 14px; height: 14px; }
 
-/* —— Push prompt mobile (Saiba na hora) —— */
-.zf-push-modal {
+/* —— Push prompt: banner escuro no TOPO (não modal branco) —— */
+.zf-push-banner {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 1200;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(4px);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0;
+  pointer-events: none;
 }
-.zf-push-modal[hidden] { display: none !important; }
-.zf-push-modal__card {
+.zf-push-banner[hidden] { display: none !important; }
+.zf-push-banner__inner {
+  pointer-events: auto;
   position: relative;
-  width: 100%;
-  max-width: 420px;
-  background: #fff;
-  color: #111;
-  border-radius: 20px;
-  padding: 22px 20px 18px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  max-width: 520px;
+  margin: 0 auto;
+  background: #161616;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  padding: 14px 14px 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  color: #f4f4f5;
 }
-.zf-push-modal__x {
+.zf-push-banner__x {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 10px;
+  right: 10px;
   border: 0;
   background: transparent;
-  color: #9ca3af;
-  padding: 6px;
+  color: #71717a;
+  padding: 4px;
   cursor: pointer;
   border-radius: 8px;
+  line-height: 0;
 }
-.zf-push-modal__x:hover { color: #111; background: #f3f4f6; }
-.zf-push-modal__x svg { width: 18px; height: 18px; }
-.zf-push-modal__ico {
-  width: 40px;
-  height: 40px;
+.zf-push-banner__x:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.zf-push-banner__x svg { width: 16px; height: 16px; }
+.zf-push-banner__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-right: 22px;
+  margin-bottom: 12px;
+}
+.zf-push-banner__ico {
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
-  background: #f3f4f6;
-  color: #6b7280;
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
   display: grid;
   place-items: center;
-  margin-bottom: 14px;
+  flex-shrink: 0;
 }
-.zf-push-modal__ico svg { width: 20px; height: 20px; }
-.zf-push-modal__card h3 {
-  margin: 0 0 8px;
-  font-size: 1.2rem;
+.zf-push-banner__ico svg { width: 18px; height: 18px; }
+.zf-push-banner__copy strong {
+  display: block;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #0a0a0a;
+  color: #fff;
+  margin-bottom: 4px;
 }
-.zf-push-modal__desc {
-  margin: 0 0 18px;
-  font-size: 14px;
-  line-height: 1.45;
-  color: #6b7280;
+.zf-push-banner__copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #a1a1aa;
 }
-.zf-push-modal__actions {
+.zf-push-banner__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
-.zf-push-modal__later,
-.zf-push-modal__go {
+.zf-push-banner__later,
+.zf-push-banner__go {
   border: 0;
-  border-radius: 12px;
-  padding: 13px 14px;
+  border-radius: 999px;
+  padding: 11px 12px;
   font: inherit;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
 }
-.zf-push-modal__later {
-  background: #f3f4f6;
-  color: #111;
+.zf-push-banner__later {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e4e4e7;
 }
-.zf-push-modal__go {
-  background: #0a0a0a;
-  color: #fff;
+.zf-push-banner__go {
+  background: #fff;
+  color: #0a0a0a;
 }
-.zf-push-modal__go:disabled {
+.zf-push-banner__go:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
-@media (min-width: 860px) {
-  .zf-push-modal {
-    align-items: center;
-  }
+@media (min-width: 861px) {
+  /* No desktop não atrapalha a dash — só mobile/PWA */
+  .zf-push-banner { display: none !important; }
 }

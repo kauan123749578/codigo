@@ -262,6 +262,7 @@
       return min + Math.random() * (max - min);
     }
     cards.forEach((card, idx) => {
+      card.dataset.beamJs = "1";
       if (card.dataset.beamTimer) {
         clearTimeout(Number(card.dataset.beamTimer));
       }
@@ -734,9 +735,8 @@
     if (Notification.permission === "granted" || Notification.permission === "denied") return;
     try {
       const raw = localStorage.getItem("zf_push_prompt_dismissed");
-      if (raw && Date.now() - Number(raw) < 1000 * 60 * 60 * 24 * 5) return; // 5 dias
+      if (raw && Date.now() - Number(raw) < 1000 * 60 * 60 * 24 * 5) return;
     } catch (_) {}
-    // Preferir mobile / PWA standalone
     const isMobile = window.matchMedia("(max-width: 860px)").matches
       || window.matchMedia("(display-mode: standalone)").matches
       || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
@@ -744,7 +744,7 @@
     setTimeout(() => {
       modal.hidden = false;
       try { if (window.lucide) lucide.createIcons({ nodes: [modal] }); } catch (_) {}
-    }, 1800);
+    }, 1200);
   }
 
   function initWebPush() {

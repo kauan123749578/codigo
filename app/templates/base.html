@@ -10,15 +10,15 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="154" />
+  <meta name="ib-app-v" content="155" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=92" />
-  <link rel="stylesheet" href="/static/dashboard.css?v=65" />
+  <link rel="stylesheet" href="/static/style.css?v=93" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=66" />
   {% block head %}{% endblock %}
 </head>
 {% set nav_auth = request.state.auth_user if request.state.view_as_active and request.state.auth_user else user %}
@@ -323,22 +323,22 @@
   </div>
   {% endif %}
 
-  <!-- Prompt push (mobile) -->
-  <div class="zf-push-modal" id="zf-push-modal" hidden>
-    <div class="zf-push-modal__card" role="dialog" aria-modal="true" aria-labelledby="zf-push-title">
-      <button type="button" class="zf-push-modal__x" id="zf-push-close" aria-label="Fechar">
+  <!-- Prompt push — banner escuro no topo (estilo referência mobile) -->
+  <div class="zf-push-banner" id="zf-push-modal" hidden>
+    <div class="zf-push-banner__inner" role="dialog" aria-modal="false" aria-labelledby="zf-push-title">
+      <button type="button" class="zf-push-banner__x" id="zf-push-close" aria-label="Fechar">
         <i data-lucide="x"></i>
       </button>
-      <div class="zf-push-modal__ico" aria-hidden="true">
-        <i data-lucide="bell"></i>
+      <div class="zf-push-banner__row">
+        <span class="zf-push-banner__ico" aria-hidden="true"><i data-lucide="bell"></i></span>
+        <div class="zf-push-banner__copy">
+          <strong id="zf-push-title">Saiba na hora</strong>
+          <p>Receba um aviso no celular quando uma publicação for feita, falhar ou uma conta cair.</p>
+        </div>
       </div>
-      <h3 id="zf-push-title">Saiba na hora</h3>
-      <p class="zf-push-modal__desc">
-        Receba um aviso no celular quando uma publicação for feita, falhar ou uma conta cair.
-      </p>
-      <div class="zf-push-modal__actions">
-        <button type="button" class="zf-push-modal__later" id="zf-push-later">Agora não</button>
-        <button type="button" class="zf-push-modal__go" id="zf-push-go" data-push-btn>Ativar</button>
+      <div class="zf-push-banner__actions">
+        <button type="button" class="zf-push-banner__later" id="zf-push-later">Agora não</button>
+        <button type="button" class="zf-push-banner__go" id="zf-push-go" data-push-btn>Ativar</button>
       </div>
     </div>
   </div>
@@ -348,7 +348,7 @@
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
   <script src="/static/dash-globe.js?v=29"></script>
-  <script src="/static/app.js?v=166"></script>
+  <script src="/static/app.js?v=167"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
