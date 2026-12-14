@@ -26,6 +26,7 @@
       popular: false,
       benefits: [
         "20 contas Instagram",
+        "Conta extra: R$ 5,00 / conta",
         "1.000 publicações por dia",
         "Publicações em várias contas",
         "Agendamento de publicações",
@@ -41,6 +42,7 @@
       popular: true,
       benefits: [
         "50 contas Instagram",
+        "Conta extra: R$ 3,50 / conta",
         "2.000 publicações por dia",
         "Publicações em várias contas",
         "Agendamento de publicações",
@@ -56,6 +58,7 @@
       popular: false,
       benefits: [
         "150 contas Instagram",
+        "Conta extra: R$ 2,65 / conta",
         "4.000 publicações por dia",
         "Publicações em várias contas",
         "Agendamento de publicações",
@@ -101,7 +104,7 @@
           : "";
       const benefits = p.benefits
         .map((b) => {
-          const hi = /criador de contas/i.test(b) ? " lp-plan__list-item--hi" : "";
+          const hi = /criador de contas|conta extra/i.test(b) ? " lp-plan__list-item--hi" : "";
           return `<li class="${hi.trim()}">${b}</li>`;
         })
         .join("");

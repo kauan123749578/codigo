@@ -364,6 +364,7 @@ def create_app() -> FastAPI:
 
     @app.get("/manifest.webmanifest", include_in_schema=False)
     def web_manifest():
+        # background_color preto = splash sem laterais brancas no Android
         return JSONResponse(
             {
                 "name": "zayonflow",
@@ -377,25 +378,33 @@ def create_app() -> FastAPI:
                 "orientation": "portrait-primary",
                 "icons": [
                     {
-                        "src": "/static/pwa-icon-192.png?v=16",
+                        "src": "/static/pwa-icon-192.png?v=17",
                         "sizes": "192x192",
                         "type": "image/png",
                         "purpose": "any",
                     },
                     {
-                        "src": "/static/pwa-icon-512.png?v=16",
+                        "src": "/static/pwa-icon-512.png?v=17",
                         "sizes": "512x512",
                         "type": "image/png",
                         "purpose": "any",
                     },
                     {
-                        "src": "/static/pwa-icon-512-maskable.png?v=16",
+                        "src": "/static/pwa-icon-512-maskable.png?v=17",
                         "sizes": "512x512",
                         "type": "image/png",
                         "purpose": "maskable",
                     },
+                    {
+                        "src": "/static/pwa-icon-512.png?v=17",
+                        "sizes": "512x512",
+                        "type": "image/png",
+                        "purpose": "any maskable",
+                    },
                 ],
-            }
+            },
+            headers={"Cache-Control": "no-cache, must-revalidate"},
+            media_type="application/manifest+json",
         )
 
     @app.exception_handler(RequestValidationError)

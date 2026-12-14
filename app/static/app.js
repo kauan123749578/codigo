@@ -668,8 +668,8 @@
       if (reg && "showNotification" in reg) {
         await reg.showNotification(title, {
           body,
-          icon: "/static/pwa-icon-192.png?v=16",
-          badge: "/static/zf-tab.png?v=16",
+          icon: "/static/pwa-icon-192.png?v=17",
+          badge: "/static/zf-tab.png?v=17",
           tag: "viralyze-local",
           data: { url: url || "/perfil" },
         });
@@ -677,7 +677,7 @@
       }
     } catch (_) {}
     if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(title, { body, icon: "/static/pwa-icon-192.png?v=16" });
+      new Notification(title, { body, icon: "/static/pwa-icon-192.png?v=17" });
     }
   }
 

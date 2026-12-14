@@ -5,25 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}zayonflow{% endblock %}</title>
   {# Novo path zf-tab: Chrome desktop cacheia 404 velho de /favicon.ico #}
-  <link rel="icon" id="zf-fav" href="/static/zf-tab.png?v=16" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/zf-tab-64.png?v=16" type="image/png" sizes="64x64" />
-  <link rel="shortcut icon" href="/static/zf-tab.ico?v=16" type="image/x-icon" />
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=16" />
-  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" id="zf-fav" href="/static/zf-tab.png?v=17" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/zf-tab-64.png?v=17" type="image/png" sizes="64x64" />
+  <link rel="shortcut icon" href="/static/zf-tab.ico?v=17" type="image/x-icon" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=17" />
+  <link rel="manifest" href="/manifest.webmanifest?v=17" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="160" />
+  <meta name="ib-app-v" content="161" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <style>html,body{background:#000!important;}</style>
   <script>
   /* Forca a aba a trocar o icone (Chrome desktop cacheia 404 velho) */
   (function () {
     var candidates = [
-      "/static/zf-tab.png?v=16",
-      "/static/favicon-32.png?v=16",
-      "/static/favicon-32.png?v=16",
-      "/favicon.ico?v=16"
+      "/static/zf-tab.png?v=17",
+      "/static/favicon-32.png?v=17",
+      "/favicon.ico?v=17"
     ];
     function setIcon(href) {
       var old = document.querySelectorAll('link[rel*="icon"]');
@@ -347,6 +347,12 @@
         <a class="btn" href="/billing/checkout?plan=master&cycle=m">Master — assinar</a>
         <a class="btn" href="/billing/checkout?plan=creator&cycle=m">Creator — assinar</a>
       </div>
+      <p class="billing-lock-hint" style="margin-top:0">
+        Conta extra: Pro R$&nbsp;5,00 · Master R$&nbsp;3,50 · Creator R$&nbsp;2,65
+      </p>
+      <a class="btn" href="https://wa.me/5521985126480" target="_blank" rel="noopener noreferrer" style="margin-bottom:12px;background:#25d366;color:#04140a;border:none">
+        WhatsApp suporte
+      </a>
       <form action="/logout" method="post" class="billing-lock-logout">
         <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
         <button type="submit" class="btn">Sair da conta</button>
@@ -380,7 +386,7 @@
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
   <script src="/static/dash-globe.js?v=30"></script>
-  <script src="/static/app.js?v=168"></script>
+  <script src="/static/app.js?v=169"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
