@@ -87,3 +87,7 @@ PROJETO_PLATAFORMA_BOT_VENDAS_TELEGRAM.md
 !app/static/reels-emojis/*.png
 !app/static/landing/*.jpg
 !extension/icons/*.png
+
+_vapid_keys_local.txt
+_gen_pwa_icons.py
+_gen_vapid.py

@@ -3502,3 +3502,96 @@ body.is-view-as .app {
 }
 .btn-icon:hover { color: #E8E8E8; }
 .btn-icon svg { width: 14px; height: 14px; }
+
+/* —— Push prompt mobile (Saiba na hora) —— */
+.zf-push-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+}
+.zf-push-modal[hidden] { display: none !important; }
+.zf-push-modal__card {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  color: #111;
+  border-radius: 20px;
+  padding: 22px 20px 18px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+.zf-push-modal__x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border: 0;
+  background: transparent;
+  color: #9ca3af;
+  padding: 6px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.zf-push-modal__x:hover { color: #111; background: #f3f4f6; }
+.zf-push-modal__x svg { width: 18px; height: 18px; }
+.zf-push-modal__ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #6b7280;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+}
+.zf-push-modal__ico svg { width: 20px; height: 20px; }
+.zf-push-modal__card h3 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0a0a0a;
+}
+.zf-push-modal__desc {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #6b7280;
+}
+.zf-push-modal__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.zf-push-modal__later,
+.zf-push-modal__go {
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 14px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.zf-push-modal__later {
+  background: #f3f4f6;
+  color: #111;
+}
+.zf-push-modal__go {
+  background: #0a0a0a;
+  color: #fff;
+}
+.zf-push-modal__go:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (min-width: 860px) {
+  .zf-push-modal {
+    align-items: center;
+  }
+}

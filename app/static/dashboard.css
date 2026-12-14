@@ -35,11 +35,16 @@ body.premium-app .icon-btn { border-radius: 0; border: 1px solid var(--og-card-b
 body.premium-app .icon-btn--on { border-color: rgba(255, 255, 255, 0.55); color: #E8E8E8; }
 body.premium-app .shark-content { padding: 24px 32px 80px; }
 
-/* Ângulo do feixe na borda (gira o gradiente, não o pseudo — evita listra no meio do card) */
+/* Precisa inherits:true — JS seta no .og-glass-card e o ::after lê */
 @property --og-beam-angle {
   syntax: "<angle>";
   initial-value: 0deg;
-  inherits: false;
+  inherits: true;
+}
+@property --og-beam-opacity {
+  syntax: "<number>";
+  initial-value: 0;
+  inherits: true;
 }
 
 /* Cards — preto sólido + degradê interno */

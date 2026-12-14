@@ -643,7 +643,7 @@
     if (perm !== "granted") {
       throw new Error("permission_denied");
     }
-    const reg = await navigator.serviceWorker.register("/sw.js?v=2", { scope: "/" });
+    const reg = await navigator.serviceWorker.register("/sw.js?v=3", { scope: "/" });
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
@@ -667,8 +667,8 @@
       if (reg && "showNotification" in reg) {
         await reg.showNotification(title, {
           body,
-          icon: "/static/favicon.png?v=9",
-          badge: "/static/favicon.png?v=9",
+          icon: "/static/pwa-icon-192.png?v=10",
+          badge: "/static/favicon-32.png?v=10",
           tag: "viralyze-local",
           data: { url: url || "/perfil" },
         });
@@ -676,7 +676,7 @@
       }
     } catch (_) {}
     if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(title, { body, icon: "/static/favicon.png?v=9" });
+      new Notification(title, { body, icon: "/static/pwa-icon-192.png?v=10" });
     }
   }
 
@@ -719,19 +719,55 @@
     }
   }
 
+  function dismissPushModal(remember) {
+    const modal = document.getElementById("zf-push-modal");
+    if (modal) modal.hidden = true;
+    if (remember) {
+      try { localStorage.setItem("zf_push_prompt_dismissed", String(Date.now())); } catch (_) {}
+    }
+  }
+
+  function maybeShowPushModal() {
+    const modal = document.getElementById("zf-push-modal");
+    if (!modal) return;
+    if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
+    if (Notification.permission === "granted" || Notification.permission === "denied") return;
+    try {
+      const raw = localStorage.getItem("zf_push_prompt_dismissed");
+      if (raw && Date.now() - Number(raw) < 1000 * 60 * 60 * 24 * 5) return; // 5 dias
+    } catch (_) {}
+    // Preferir mobile / PWA standalone
+    const isMobile = window.matchMedia("(max-width: 860px)").matches
+      || window.matchMedia("(display-mode: standalone)").matches
+      || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    if (!isMobile) return;
+    setTimeout(() => {
+      modal.hidden = false;
+      try { if (window.lucide) lucide.createIcons({ nodes: [modal] }); } catch (_) {}
+    }, 1800);
+  }
+
   function initWebPush() {
     const buttons = document.querySelectorAll("[data-push-btn]");
     buttons.forEach((btn) => {
       btn.addEventListener("click", async (e) => {
         e.stopPropagation();
         await activateWebPush(btn);
+        dismissPushModal(true);
       });
     });
 
+    const later = document.getElementById("zf-push-later");
+    const close = document.getElementById("zf-push-close");
+    if (later) later.addEventListener("click", () => dismissPushModal(true));
+    if (close) close.addEventListener("click", () => dismissPushModal(true));
+
     if ("Notification" in window && Notification.permission === "granted") {
-      navigator.serviceWorker.register("/sw.js?v=2", { scope: "/" }).then(() => {
+      navigator.serviceWorker.register("/sw.js?v=3", { scope: "/" }).then(() => {
         markPushButtonsEnabled();
       }).catch(() => {});
+    } else {
+      maybeShowPushModal();
     }
   }
 
