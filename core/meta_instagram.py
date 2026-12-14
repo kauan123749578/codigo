@@ -618,11 +618,10 @@ def authorization_url(creds: MetaAppCredentials, state: str) -> str:
             "response_type": "code",
             "override_default_response_type": "true",
             "state": state,
-            # Sempre mostra opções Instagram e Facebook no diálogo
-            "prompt": "login",
+            # Sem prompt=login: em AdsPower/Multilogin o re-login forçado
+            # cai em business.facebook.com e estoura "Ocorreu um erro".
         }
-        return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"
-    params = {
+        return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"    params = {
         "client_id": creds.ig_app_id,
         "redirect_uri": creds.redirect_uri,
         "response_type": "code",
