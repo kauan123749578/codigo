@@ -108,7 +108,7 @@
 <body>
   <div class="card">
     <h1>Plano {{ plan.name }}</h1>
-    <p class="sub">{{ plan.tagline }} · pagamento via PIX (TichuPay)</p>
+    <p class="sub">{{ plan.tagline }} · pagamento via PIX</p>
     <div class="price">
       R$ {{ "%.2f"|format(amount) }}
       <small>{% if cycle == 'a' %}/ano{% else %}/mês{% endif %}</small>

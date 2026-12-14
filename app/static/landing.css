@@ -358,6 +358,7 @@ body.lp-body > *:not(#lp-sky):not(script) {
   color: #8a8a8a;
   letter-spacing: 0.01em;
   line-height: 1.45;
+  text-align: center;
 }
 
 /* stage desktop: estrela + card do criador */
@@ -1255,6 +1256,8 @@ body.lp-body > *:not(#lp-sky):not(script) {
 
   .lp-trustline {
     margin-top: 28px;
+    text-align: center;
+    width: 100%;
   }
 
   /* anéis bem mais suaves no mobile */
@@ -1302,7 +1305,8 @@ body.lp-body > *:not(#lp-sky):not(script) {
   .lp-trust {
     gap: 12px;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
+    text-align: center;
   }
 
   .lp-footer {
