@@ -4,15 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}zayonflow{% endblock %}</title>
-  <link rel="icon" href="/favicon.ico?v=13" sizes="any" />
-  <link rel="icon" href="/static/favicon.svg?v=13" type="image/svg+xml" />
-  <link rel="icon" href="/static/favicon-32.png?v=13" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/favicon.png?v=13" type="image/png" sizes="64x64" />
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=13" />
+  <link rel="icon" href="/static/favicon-32.png?v=14" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/favicon.png?v=14" type="image/png" sizes="64x64" />
+  <link rel="shortcut icon" href="/favicon.ico?v=14" />
+  <link rel="icon" href="/favicon.ico?v=14" sizes="any" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=14" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="157" />
+  <meta name="ib-app-v" content="158" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -349,7 +349,7 @@
   {% if _panel_guard_auth and not _panel_guard_auth.is_owner %}
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
-  <script src="/static/dash-globe.js?v=29"></script>
+  <script src="/static/dash-globe.js?v=30"></script>
   <script src="/static/app.js?v=167"></script>
   {% block scripts %}{% endblock %}
 </body>

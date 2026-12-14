@@ -1178,10 +1178,23 @@ body:has(.ib2) #privacy-blur-btn {
     row-gap: 0;
     padding: 22px 20px 22px;
   }
-  /* Sem planeta no mobile/tablet — só métricas */
+  /* Sem planeta no mobile/tablet — some do fluxo */
   .ib2-hero__globe,
-  .ib2-globe-toggle {
+  .ib2-hero__globe[hidden],
+  .ib2-globe-toggle,
+  .ib2-globe,
+  #dash-globe,
+  #dash-globe-canvas,
+  #dash-globe-flags {
     display: none !important;
+    visibility: hidden !important;
+    width: 0 !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+    position: absolute !important;
+    opacity: 0 !important;
   }
   .ib2-day,
   .ib2-metrics { max-width: 100%; }
@@ -1189,45 +1202,62 @@ body:has(.ib2) #privacy-blur-btn {
   .ib2-panels { grid-template-columns: 1fr; }
   .ib2-grid { grid-template-columns: 1fr 1fr; }
   .ib2-card--chart { grid-column: 1 / -1; }
+  /* Mobile: saudação em cima (só texto), períodos + ações embaixo — sem logo */
   body:has(.ib2) .topbar--dash {
     grid-template-columns: 1fr auto;
-    row-gap: 8px;
+    row-gap: 10px;
+    padding: 12px 16px 8px;
   }
   body:has(.ib2) .topbar-center {
     grid-column: 1 / -1;
     order: -1;
   }
+  .ib2-greeting__logo,
+  .ib2-greeting img {
+    display: none !important;
+  }
 }
 
 @media (max-width: 720px) {
   .ib2-hero {
-    padding: 18px 16px 16px;
-    border-radius: 18px;
+    padding: 18px 16px 20px;
+    border-radius: 20px 20px 0 0;
   }
   .ib2-hero__globe,
   .ib2-globe-toggle,
   .ib2-globe {
     display: none !important;
   }
-  .ib2-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ib2-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .ib2-grid,
   .ib2-grid--2 { grid-template-columns: 1fr; }
   .ib2-hero__value { font-size: clamp(2.8rem, 14vw, 3.8rem); }
   .ib2-hero__ghost { display: none; }
-  .ib2-metric strong { font-size: 18px; }
+  .ib2-metric {
+    padding: 12px 10px;
+  }
+  .ib2-metric strong { font-size: 17px; }
   .ib2-feed__badge { display: none; }
   .ib2-activity__actions .ib2-panel__link { display: none; }
   .ib2-feed__item { grid-template-columns: 40px 1fr; }
   .ib2-feed__thumb { width: 40px; height: 52px; }
   .ib2-queue__item { grid-template-columns: 52px 1fr; }
   .ib2-queue__chip { display: none; }
-  /* períodos + ações mais limpos no mobile */
   body:has(.ib2) .topbar--dash {
-    padding: 10px 14px 8px;
+    padding: 10px 14px 6px;
+  }
+  .ib2-periods--bar {
+    max-width: 100%;
+    overflow-x: auto;
   }
   .ib2-periods--bar .ib2-period {
     padding: 6px 9px;
     font-size: 11px;
+    white-space: nowrap;
+  }
+  body:has(.ib2) .topbar--dash .vz-greeting {
+    white-space: normal;
+    font-size: clamp(1.05rem, 5vw, 1.25rem);
   }
 }
 

@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Entrar · zayonflow</title>
-  <link rel="icon" href="/static/favicon-32.png?v=13" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/favicon.png?v=13" type="image/png" sizes="64x64" />
+  <title>Entrar Â· zayonflow</title>
+  <link rel="shortcut icon" href="/favicon.ico?v=14" />
+  <link rel="icon" href="/static/favicon-32.png?v=14" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/favicon.png?v=14" type="image/png" sizes="64x64" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
@@ -35,8 +36,8 @@
       <div class="auth-panel__inner">
         {% if login_2fa %}
         <header class="auth-header">
-          <h1>Verificação 2FA</h1>
-          <p>Digite o código do autenticador{% if pending_username %} para <strong>@{{ pending_username }}</strong>{% endif %}.</p>
+          <h1>VerificaÃ§Ã£o 2FA</h1>
+          <p>Digite o cÃ³digo do autenticador{% if pending_username %} para <strong>@{{ pending_username }}</strong>{% endif %}.</p>
         </header>
 
         {% if error %}<div class="auth-alert" role="alert">{{ error }}</div>{% endif %}
@@ -45,7 +46,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
 
           <label class="auth-field">
-            <span class="auth-field__label">Código de 6 dígitos</span>
+            <span class="auth-field__label">CÃ³digo de 6 dÃ­gitos</span>
             <input type="text" name="totp_code" required autofocus autocomplete="one-time-code"
                    inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="000000">
           </label>
@@ -70,8 +71,8 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
 
           <label class="auth-field">
-            <span class="auth-field__label">Usuário</span>
-            <input type="text" name="username" required autofocus autocomplete="username" placeholder="seu usuário">
+            <span class="auth-field__label">UsuÃ¡rio</span>
+            <input type="text" name="username" required autofocus autocomplete="username" placeholder="seu usuÃ¡rio">
           </label>
 
           <div class="auth-field">
@@ -80,7 +81,7 @@
               <a class="auth-field__link" href="/forgot-password">Esqueci a senha</a>
             </div>
             <div class="auth-password">
-              <input type="password" name="password" id="login-password" required autocomplete="current-password" placeholder="••••••••">
+              <input type="password" name="password" id="login-password" required autocomplete="current-password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢">
               <button type="button" class="auth-password__toggle" id="login-password-toggle" aria-pressed="false">Mostrar</button>
             </div>
           </div>
@@ -97,14 +98,14 @@
         </form>
 
         {% if allow_registration %}
-        <p class="auth-footer">Não tem uma conta? <a href="/register">Crie sua conta</a></p>
+        <p class="auth-footer">NÃ£o tem uma conta? <a href="/register">Crie sua conta</a></p>
         {% endif %}
         {% endif %}
       </div>
     </main>
   </div>
 
-  <script src="/static/login-fx.js?v=11"></script>
+  <script src="/static/login-fx.js?v=14"></script>
   <script>
     (function () {
       var input = document.getElementById("login-password");

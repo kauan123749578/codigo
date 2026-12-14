@@ -316,6 +316,12 @@
   window.initDashGlobe = async function initDashGlobe() {
     stop();
     const myGen = ++initGen;
+    // Sem planeta no mobile/tablet — layout limpo
+    if (window.matchMedia("(max-width: 1100px)").matches) {
+      const wrap = document.querySelector(".ib2-hero__globe");
+      if (wrap) wrap.setAttribute("hidden", "");
+      return;
+    }
     const root = document.getElementById("dash-globe");
     const canvas = document.getElementById("dash-globe-canvas");
     const flagsEl = document.getElementById("dash-globe-flags");
