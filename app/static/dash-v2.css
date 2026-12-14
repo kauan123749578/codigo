@@ -46,17 +46,7 @@ body:has(.ib2) .topbar-center {
   align-items: center;
   gap: 2px;
 }
-.ib2-greeting__logo {
-  width: 32px;
-  height: 32px;
-  margin: 0 auto 6px;
-  object-fit: contain;
-  display: block;
-  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.45));
-  flex-shrink: 0;
-  opacity: 1;
-  visibility: visible;
-}
+/* logo NÃO vai na saudação — só favicon na aba + sidebar */
 body:has(.ib2) .topbar-left {
   min-width: 0;
   justify-self: start;
@@ -1186,17 +1176,12 @@ body:has(.ib2) #privacy-blur-btn {
     height: auto;
     min-height: 0;
     row-gap: 0;
-    padding: 22px 20px 0;
+    padding: 22px 20px 22px;
   }
-  .ib2-hero__globe {
-    width: 100%;
-    height: 320px;
-    justify-content: center;
-    align-items: flex-end;
-  }
-  .ib2-globe {
-    width: min(88%, 360px);
-    margin: 0 auto -2%;
+  /* Sem planeta no mobile/tablet — só métricas */
+  .ib2-hero__globe,
+  .ib2-globe-toggle {
+    display: none !important;
   }
   .ib2-day,
   .ib2-metrics { max-width: 100%; }
@@ -1215,12 +1200,18 @@ body:has(.ib2) #privacy-blur-btn {
 }
 
 @media (max-width: 720px) {
-  .ib2-hero { padding: 20px 16px 0; }
+  .ib2-hero {
+    padding: 18px 16px 16px;
+    border-radius: 18px;
+  }
+  .ib2-hero__globe,
+  .ib2-globe-toggle,
+  .ib2-globe {
+    display: none !important;
+  }
   .ib2-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ib2-grid,
   .ib2-grid--2 { grid-template-columns: 1fr; }
-  .ib2-hero__globe { height: 280px; }
-  .ib2-globe { width: min(92%, 300px); margin: 0 auto -2%; }
   .ib2-hero__value { font-size: clamp(2.8rem, 14vw, 3.8rem); }
   .ib2-hero__ghost { display: none; }
   .ib2-metric strong { font-size: 18px; }
@@ -1230,5 +1221,13 @@ body:has(.ib2) #privacy-blur-btn {
   .ib2-feed__thumb { width: 40px; height: 52px; }
   .ib2-queue__item { grid-template-columns: 52px 1fr; }
   .ib2-queue__chip { display: none; }
+  /* períodos + ações mais limpos no mobile */
+  body:has(.ib2) .topbar--dash {
+    padding: 10px 14px 8px;
+  }
+  .ib2-periods--bar .ib2-period {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
 }
 

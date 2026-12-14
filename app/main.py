@@ -293,6 +293,17 @@ def create_app() -> FastAPI:
 
     static_dir = Path(__file__).resolve().parent / "static"
     static_dir.mkdir(parents=True, exist_ok=True)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon_ico():
+        """Chrome pede /favicon.ico na raiz — sem isso a aba fica com o globo padrão."""
+        from fastapi.responses import FileResponse
+
+        path = static_dir / "favicon.ico"
+        if not path.is_file():
+            path = static_dir / "favicon-32.png"
+        return FileResponse(path, media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
+
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
     app.include_router(auth.router)

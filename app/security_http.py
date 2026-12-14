@@ -18,6 +18,7 @@ _CSRF_EXEMPT_PREFIXES = (
     "/static/",
     "/media/",
     "/manifest.webmanifest",
+    "/favicon.ico",
     "/sw.js",
     "/readyz",
     "/healthz",

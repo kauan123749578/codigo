@@ -91,3 +91,7 @@ PROJETO_PLATAFORMA_BOT_VENDAS_TELEGRAM.md
 _vapid_keys_local.txt
 _gen_pwa_icons.py
 _gen_vapid.py
+
+_gen_favicon_ico.py
+_gen_favicons.py
+
