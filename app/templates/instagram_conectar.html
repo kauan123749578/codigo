@@ -136,8 +136,31 @@
 <body>
   <div class="panel" id="zf-panel">
     {% if ok %}
-    <div class="ok">Conta autorizada. Já pode fechar esta aba e voltar ao painel ZayonFlow.</div>
+    <svg class="ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5"/>
+      <circle cx="12" cy="12" r="4"/>
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
+    </svg>
+    <h1>Conta conectada</h1>
+    <div class="ok">Instagram autorizado com sucesso. Já pode fechar esta aba e voltar ao painel ZayonFlow.</div>
     <a class="btn" href="/accounts/connected">Abrir contas conectadas</a>
+    <div class="links">
+      <a href="/login">Entrar no painel</a>
+      <a href="/privacy">Privacidade</a>
+    </div>
+    {% elif error %}
+    <svg class="ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5"/>
+      <circle cx="12" cy="12" r="4"/>
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
+    </svg>
+    <h1>Não conectou</h1>
+    <div class="err">{{ error_message }}</div>
+    <a class="btn" href="/accounts">Voltar ao painel</a>
+    <div class="links">
+      <a href="/login">Entrar</a>
+      <a href="/privacy">Privacidade</a>
+    </div>
     {% else %}
     <svg class="ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="5"/>
@@ -163,7 +186,7 @@
     </div>
     {% endif %}
   </div>
-  {% if not ok %}
+  {% if not ok and not error %}
   <script>
   (function () {
     function inviteFromLocation() {
