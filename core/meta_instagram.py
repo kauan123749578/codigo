@@ -609,6 +609,8 @@ def meta_app_urls(instablack_app_id: int) -> dict[str, str]:
 
 def authorization_url(creds: MetaAppCredentials, state: str) -> str:
     if creds.uses_unified_login:
+        # Docs: Instagram API with Unified Login (facebook.com/dialog/oauth + config_id)
+        # https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started
         params = {
             "client_id": creds.ig_app_id,
             "config_id": (creds.config_id or "").strip(),
@@ -616,6 +618,8 @@ def authorization_url(creds: MetaAppCredentials, state: str) -> str:
             "response_type": "code",
             "override_default_response_type": "true",
             "state": state,
+            # Sempre mostra opções Instagram e Facebook no diálogo
+            "prompt": "login",
         }
         return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"
     params = {
@@ -771,7 +775,27 @@ def account_profile(
 ) -> dict[str, str]:
     with meta_proxy_scope(proxy):
         if unified:
-            # Login Unificado → Graph Facebook (conta IG vinculada à Page/Business)
+            # Login Unificado: token = Business Integration System User.
+            # Docs oficiais: /me/assigned_instagram_accounts (Page NÃO é obrigatória).
+            response = _http(
+                "GET",
+                _graph_url("me/assigned_instagram_accounts", host=GRAPH_FACEBOOK_URL),
+                params={
+                    "fields": "id,username",
+                    "access_token": access_token,
+                },
+                timeout=30,
+            )
+            if response.ok:
+                payload = response.json() if response.content else {}
+                rows = payload.get("data") if isinstance(payload, dict) else None
+                if isinstance(rows, list):
+                    for row in rows:
+                        user_id = str((row or {}).get("id") or "")
+                        username = str((row or {}).get("username") or "")
+                        if user_id and username:
+                            return {"id": user_id, "username": username}
+            # Fallback legado: Page → instagram_business_account
             response = _http(
                 "GET",
                 _graph_url("me/accounts", host=GRAPH_FACEBOOK_URL),
@@ -791,24 +815,9 @@ def account_profile(
                         username = str(ig.get("username") or "")
                         if user_id and username:
                             return {"id": user_id, "username": username}
-            # Fallback: alguns tokens já são de usuário IG
-            response = _http(
-                "GET",
-                _graph_url("me", host=GRAPH_FACEBOOK_URL),
-                params={
-                    "fields": "id,username,name",
-                    "access_token": access_token,
-                },
-                timeout=30,
-            )
-            data = _json_or_error(response, "Falha ao consultar conta Instagram (Unificado)")
-            user_id = str(data.get("id") or "")
-            username = str(data.get("username") or data.get("name") or "")
-            if user_id and username:
-                return {"id": user_id, "username": username}
             raise MetaInstagramError(
-                "Login Unificado OK, mas não achamos a conta Instagram vinculada. "
-                "Confira se a configuração na Meta inclui Instagram e tente de novo."
+                "Login Unificado OK, mas não achamos a conta Instagram compartilhada. "
+                "Na tela da Meta, escolha o portfólio e a conta Instagram profissional."
             )
 
         response = _http(
