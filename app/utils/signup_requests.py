@@ -22,6 +22,14 @@ def is_valid_email(email: str) -> bool:
     return bool(_EMAIL_RE.match(normalize_email(email)))
 
 
+def is_gmail_address(email: str) -> bool:
+    """Só aceita @gmail.com (não googlemail / outros)."""
+    em = normalize_email(email)
+    if not is_valid_email(em):
+        return False
+    return em.endswith("@gmail.com")
+
+
 def list_pending_signup_requests(db: Session, *, limit: int = 100) -> list[SignupRequest]:
     return list(
         db.scalars(
@@ -81,6 +89,8 @@ def approve_signup_request(
     if db.scalar(select(User).where(User.email == row.email)) is not None:
         raise ValueError("Já existe usuário com esse e-mail.")
 
+    from app.utils.trial import start_free_trial
+
     user = User(
         username=row.username,
         email=row.email,
@@ -88,6 +98,7 @@ def approve_signup_request(
         account_limit=settings.default_account_limit,
         session_version=0,
     )
+    start_free_trial(user)
     db.add(user)
     row.status = "approved"
     row.reviewed_at = dt.datetime.now(dt.timezone.utc)

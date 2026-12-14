@@ -24,12 +24,17 @@ from app.utils.session_ttl import (
     set_pending_remember,
 )
 from app.utils.signup_requests import (
-    create_signup_request,
     find_pending_signup,
-    is_valid_email,
+    is_gmail_address,
     normalize_email,
 )
 from app.utils.totp import verify_totp_code
+from app.utils.trial import (
+    claim_trial_allowed,
+    client_ip,
+    record_trial_claim,
+    start_free_trial,
+)
 from core.database import get_db
 from models.models import PasswordResetToken, User
 
@@ -354,6 +359,7 @@ async def register(
     email = await _form_str(request, "email")
     password = await _form_str(request, "password")
     password_confirm = await _form_str(request, "password_confirm")
+    fingerprint = (await _form_str(request, "fp")).strip()[:128]
 
     allowed, retry_after = check_auth_rate_limit(request, action="register")
     if not allowed:
@@ -369,12 +375,13 @@ async def register(
 
     username_norm = username.strip().lower()
     email_norm = normalize_email(email)
+    ip = client_ip(request)
     error: str | None = None
 
     if not username_norm or len(username_norm) < 3:
         error = "Informe um usuário com pelo menos 3 caracteres."
-    elif not is_valid_email(email_norm):
-        error = "Informe um e-mail válido (Gmail ou outro)."
+    elif not is_gmail_address(email_norm):
+        error = "Use um Gmail válido (@gmail.com). Outros e-mails não são aceitos."
     elif len(password) < 8:
         error = "A senha precisa ter pelo menos 8 caracteres."
     elif password != password_confirm:
@@ -382,9 +389,13 @@ async def register(
     elif db.scalar(select(User).where(User.username == username_norm)) is not None:
         error = "Já existe um usuário com esse nome."
     elif db.scalar(select(User).where(User.email == email_norm)) is not None:
-        error = "Este e-mail já está em uso."
+        error = "Este Gmail já está em uso."
     elif find_pending_signup(db, username=username_norm, email=email_norm):
-        error = "Já há um pedido pendente com esse usuário ou e-mail. Aguarde a aprovação."
+        error = "Já há um pedido pendente com esse usuário ou e-mail."
+    else:
+        ok_trial, trial_err = claim_trial_allowed(db, ip=ip, fingerprint=fingerprint)
+        if not ok_trial:
+            error = trial_err
 
     if error:
         return templates.TemplateResponse(
@@ -393,16 +404,38 @@ async def register(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    create_signup_request(db, username=username_norm, email=email_norm, password=password)
-    return templates.TemplateResponse(
-        "register.html",
-        _auth_page_ctx(
-            request,
-            signup_submitted=True,
-            submitted_username=username_norm,
-            submitted_email=email_norm,
-        ),
+    user = User(
+        username=username_norm,
+        email=email_norm,
+        password_hash=hash_password(password),
+        session_version=0,
+        signup_ip=ip or None,
+        signup_fp_hash=fingerprint or None,
     )
+    start_free_trial(user)
+    db.add(user)
+    try:
+        db.flush()
+        record_trial_claim(db, user_id=user.id, ip=ip, fingerprint=fingerprint)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        log.warning("register/trial claim falhou: %s", exc)
+        return templates.TemplateResponse(
+            "register.html",
+            _auth_page_ctx(
+                request,
+                error=(
+                    "Já existe um período gratuito neste dispositivo ou rede. "
+                    "Escolha um plano para continuar."
+                ),
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    db.refresh(user)
+
+    _issue_exclusive_session(request, db, user, remember=False)
+    return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/forgot-password")

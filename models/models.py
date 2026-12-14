@@ -61,6 +61,9 @@ class User(Base):
     plan_paid_until: Mapped[Optional[dt.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Anti-abuso do trial (cadastro)
+    signup_ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    signup_fp_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Incrementa no login e na troca de senha — 1 sessão ativa por conta.
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -481,6 +484,22 @@ class AppNotification(Base):
     )
 
     user: Mapped["User"] = relationship()
+
+
+class TrialClaim(Base):
+    """Marca IP/fingerprint que já usaram o trial free (anti-abuso)."""
+
+    __tablename__ = "trial_claims"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    ip_hash: Mapped[Optional[str]] = mapped_column(String(64), unique=True, nullable=True)
+    fp_hash: Mapped[Optional[str]] = mapped_column(String(64), unique=True, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class PasswordResetToken(Base):

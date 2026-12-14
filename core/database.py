@@ -362,6 +362,10 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN plan_id VARCHAR(32)"))
             if "plan_paid_until" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN plan_paid_until DATETIME"))
+            if "signup_ip" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN signup_ip VARCHAR(64)"))
+            if "signup_fp_hash" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN signup_fp_hash VARCHAR(64)"))
             if "allow_multi_session" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN allow_multi_session BOOLEAN DEFAULT 0"))
             if "allow_voice_room" not in ucols:
@@ -702,6 +706,8 @@ def _postgres_migrate(bind=None) -> None:
                 ("billing_blocked", "BOOLEAN DEFAULT FALSE"),
                 ("plan_id", "VARCHAR(32)"),
                 ("plan_paid_until", "TIMESTAMPTZ"),
+                ("signup_ip", "VARCHAR(64)"),
+                ("signup_fp_hash", "VARCHAR(64)"),
                 ("allow_multi_session", "BOOLEAN DEFAULT FALSE"),
                 ("allow_voice_room", "BOOLEAN DEFAULT FALSE"),
                 ("is_demo", "BOOLEAN DEFAULT FALSE"),

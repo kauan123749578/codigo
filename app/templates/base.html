@@ -24,7 +24,7 @@
 {% set nav_auth = request.state.auth_user if request.state.view_as_active and request.state.auth_user else user %}
 {% set _billing_user = nav_auth %}
 {% set _panel_guard_auth = request.state.auth_user if request.state.auth_user else user %}
-<body class="app-body premium-app{% if request.state.view_as_active %} is-view-as{% endif %}{% if _billing_user and _billing_user.billing_blocked and not _billing_user.is_owner %} is-billing-locked{% endif %}">
+<body class="app-body premium-app{% if request.state.view_as_active %} is-view-as{% endif %}{% if _billing_user and is_panel_blocked(_billing_user) %} is-billing-locked{% endif %}">
   <div class="ambient-grid"></div>
 
   {% if request.state.view_as_active %}
@@ -296,23 +296,24 @@
     </div>
   </div>
 
-  {% if _billing_user and _billing_user.billing_blocked and not _billing_user.is_owner %}
+  {% if _billing_user and is_panel_blocked(_billing_user) %}
   <div class="billing-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="billing-lock-title">
     <div class="billing-lock-card">
       <div class="billing-lock-icon" aria-hidden="true">
         <i data-lucide="lock"></i>
       </div>
-      <h2 id="billing-lock-title">Painel bloqueado</h2>
+      <h2 id="billing-lock-title">Escolha um plano</h2>
       <p>
-        Sua mensalidade está pendente. O acesso ao zayonflow foi pausado.
+        Seu período gratuito acabou (ou a mensalidade venceu). Escolha um plano para continuar.
       </p>
       <p class="billing-lock-hint">
-        Pague a mensalidade com <strong>PIX</strong> para liberar o painel de novo.
-        Enquanto isso, automações e publicações também ficam pausadas.
+        Enquanto isso, automações e publicações ficam pausadas.
       </p>
-      <p style="margin: 0 0 12px;">
-        <a class="btn" href="/billing/checkout?plan=master&cycle=m">Pagar com PIX</a>
-      </p>
+      <div class="billing-lock-plans" style="display:grid;gap:10px;margin:0 0 14px;">
+        <a class="btn" href="/billing/checkout?plan=pro&cycle=m">Pro — assinar</a>
+        <a class="btn" href="/billing/checkout?plan=master&cycle=m">Master — assinar</a>
+        <a class="btn" href="/billing/checkout?plan=creator&cycle=m">Creator — assinar</a>
+      </div>
       <form action="/logout" method="post" class="billing-lock-logout">
         <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
         <button type="submit" class="btn">Sair da conta</button>
