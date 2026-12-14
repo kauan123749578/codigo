@@ -1065,25 +1065,42 @@ body.lp-body > *:not(#lp-sky):not(script) {
   font-size: 13px;
 }
 
-/* WhatsApp flutuante — canto direito */
+/* WhatsApp flutuante — canto INFERIOR DIREITO, flutuando + pulsando */
+@keyframes zf-wa-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes zf-wa-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.55), 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 16px rgba(37, 211, 102, 0), 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 211, 102, 0), 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+}
 .zf-wa-float {
-  position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
-  z-index: 80;
-  width: 56px;
-  height: 56px;
+  position: fixed !important;
+  left: auto !important;
+  right: max(18px, env(safe-area-inset-right, 0px)) !important;
+  bottom: max(22px, env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 9999;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   background: #25d366;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   display: grid;
   place-items: center;
   text-decoration: none;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  animation: zf-wa-bob 2.6s ease-in-out infinite, zf-wa-pulse-ring 2s ease-out infinite;
 }
 .zf-wa-float:hover {
-  transform: translateY(-2px) scale(1.04);
-  filter: brightness(1.05);
+  filter: brightness(1.08);
+  animation-play-state: paused;
+  transform: translateY(-2px) scale(1.05);
 }
 .zf-wa-float__icon {
   width: 28px;

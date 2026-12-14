@@ -17,10 +17,13 @@ def mask_ig_secret(secret: str) -> str:
 
 
 def credentials_from_app(app: UserMetaApp) -> MetaAppCredentials:
+    from core.meta_instagram import meta_oauth_global_urls
+
     return MetaAppCredentials(
         ig_app_id=app.ig_app_id.strip(),
         ig_app_secret=decrypt_secret(app.encrypted_ig_app_secret),
-        redirect_uri=meta_app_urls(app.id)["callback"],
+        # URL fixa (igual nos dois campos da Meta) — app_id vai na sessão OAuth
+        redirect_uri=meta_oauth_global_urls()["callback"],
         config_id=(getattr(app, "config_id", None) or "").strip() or None,
     )
 

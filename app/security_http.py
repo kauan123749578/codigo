@@ -24,6 +24,7 @@ _CSRF_EXEMPT_PREFIXES = (
     "/healthz",
     "/robots.txt",
     "/accounts/meta/callback",
+    "/accounts/meta/oauth/callback",
     "/accounts/meta/data-deletion",
     "/accounts/meta/deauthorize",
     "/api/extension/",

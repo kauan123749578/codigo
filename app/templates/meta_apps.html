@@ -26,12 +26,28 @@
     <li>Copie <strong>Meta App ID</strong> e <strong>App Secret</strong> em Configurações do app → Básico.</li>
     <li>Cole tudo no formulário <strong>Adicionar app Meta</strong> e depois conecte a conta em <a href="/accounts" data-nav="/accounts">Adicionar conta</a>.</li>
   </ol>
-  <p class="muted" style="font-size:13px;margin:0">
-    Padrão das URLs (o <em>id</em> é o ID interno do app no zayonflow):
+  <p class="muted" style="font-size:13px;margin:0 0 10px">
+    URLs fixas para colar na Meta (Login Unificado e Instagram Login usam a mesma):
   </p>
-  <code style="font-size:11px;display:block;margin:8px 0">{{ public_origin }}/accounts/meta/callback/<em>id_do_app</em></code>
-  <code style="font-size:11px;display:block;margin:8px 0">{{ public_origin }}/accounts/meta/deauthorize/<em>id_do_app</em></code>
-  <code style="font-size:11px;display:block;margin:8px 0">{{ public_origin }}/accounts/meta/data-deletion/<em>id_do_app</em></code>
+  <div class="meta-callback-grid" style="margin-bottom:12px">
+    <label class="meta-callback-field">
+      <span>Callback do Login Unificado</span>
+      <div class="meta-callback-row">
+        <input type="text" readonly value="{{ oauth_urls.callback_unified }}" />
+        <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ oauth_urls.callback_unified }}" data-copy-label="Copiar">Copiar</button>
+      </div>
+    </label>
+    <label class="meta-callback-field">
+      <span>Callback do Instagram Login</span>
+      <div class="meta-callback-row">
+        <input type="text" readonly value="{{ oauth_urls.callback_instagram }}" />
+        <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ oauth_urls.callback_instagram }}" data-copy-label="Copiar">Copiar</button>
+      </div>
+    </label>
+  </div>
+  <p class="muted" style="font-size:12px;margin:0 0 6px">Deauthorize / Data deletion (por app, após cadastrar):</p>
+  <code style="font-size:11px;display:block;margin:4px 0">{{ public_origin }}/accounts/meta/deauthorize/<em>id_do_app</em></code>
+  <code style="font-size:11px;display:block;margin:4px 0">{{ public_origin }}/accounts/meta/data-deletion/<em>id_do_app</em></code>
 </div>
 
 {% if youtube_url %}
@@ -53,32 +69,26 @@
 
 {% else %}
 
-{% if app_rows %}
 <div class="og-glass-card" style="padding:18px;margin-bottom:16px">
-  <h3 style="margin:0 0 12px;font-size:15px">Callbacks para colar na Meta</h3>
-  <p class="muted" style="font-size:12px;margin:0 0 12px">Use as URLs do app abaixo. Os dois callbacks do Login Unificado e Instagram Login apontam para a mesma rota.</p>
-  {% set first = app_rows[0] %}
+  <h3 style="margin:0 0 12px;font-size:15px;color:#fff">Callbacks para colar na Meta</h3>
+  <p class="muted" style="font-size:12px;margin:0 0 12px">Cole as duas URLs na configuração do Login Unificado (são iguais). Já dá pra copiar mesmo sem ter app cadastrado.</p>
   <div class="meta-callback-grid">
     <label class="meta-callback-field">
       <span>Callback do Login Unificado</span>
       <div class="meta-callback-row">
-        <input type="text" readonly value="{{ first.urls.callback_unified }}" />
-        <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ first.urls.callback_unified }}" data-copy-label="Copiar" title="Copiar">Copiar</button>
+        <input type="text" readonly value="{{ oauth_urls.callback_unified }}" />
+        <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ oauth_urls.callback_unified }}" data-copy-label="Copiar" title="Copiar">Copiar</button>
       </div>
     </label>
     <label class="meta-callback-field">
       <span>Callback do Instagram Login</span>
       <div class="meta-callback-row">
-        <input type="text" readonly value="{{ first.urls.callback_instagram }}" />
-        <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ first.urls.callback_instagram }}" data-copy-label="Copiar" title="Copiar">Copiar</button>
+        <input type="text" readonly value="{{ oauth_urls.callback_instagram }}" />
+        <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ oauth_urls.callback_instagram }}" data-copy-label="Copiar" title="Copiar">Copiar</button>
       </div>
     </label>
   </div>
-  {% if app_rows|length > 1 %}
-  <p class="muted" style="font-size:11px;margin:10px 0 0">Mostrando o 1º app ({{ first.app.name }}). Cada app tem URL própria na tabela.</p>
-  {% endif %}
 </div>
-{% endif %}
 
 <div class="og-glass-card meta-app-add-card" style="padding:16px;margin-bottom:16px">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
@@ -142,9 +152,9 @@
   </div>
 </div>
 
-<dialog id="meta-app-dialog" class="og-glass-card" style="border:none;max-width:520px;width:94%;padding:22px">
+<dialog id="meta-app-dialog" class="og-glass-card" style="border:none;max-width:520px;width:94%;padding:22px;color:#f4f4f5;background:#0c0c0e">
   {% if edit_app %}
-  <h3 style="margin-top:0">Editar app Meta</h3>
+  <h3 style="margin-top:0;color:#fff">Editar app Meta</h3>
   <form method="post" action="/accounts/meta-apps/{{ edit_app.id }}/update" class="form-grid">
     <label>1 · Nome interno
       <input type="text" name="name" required maxlength="255" value="{{ edit_app.name }}" placeholder="Ex.: App Instagram 01">
@@ -168,8 +178,8 @@
     </div>
   </form>
   {% else %}
-  <h3 style="margin-top:0">Adicionar outro app Meta</h3>
-  <p class="muted" style="font-size:13px;margin:0 0 14px">Copie o App ID, o App Secret e o Config ID do Login Unificado no Meta for Developers.</p>
+  <h3 style="margin-top:0;color:#fff">Adicionar outro app Meta</h3>
+  <p class="muted" style="font-size:13px;margin:0 0 14px;color:#a1a1aa">Copie o App ID, o App Secret e o Config ID do Login Unificado no Meta for Developers.</p>
   <form method="post" action="/accounts/meta-apps" class="form-grid">
     <label>1 · Nome interno
       <input type="text" name="name" required maxlength="255" placeholder="Ex.: App Instagram 01">
@@ -222,6 +232,21 @@
   flex: 1;
   min-width: 0;
   font-size: 11px;
+}
+#meta-app-dialog {
+  color: #f4f4f5;
+  background: #0c0c0e;
+}
+#meta-app-dialog h3 {
+  color: #fff !important;
+}
+#meta-app-dialog label,
+#meta-app-dialog .muted,
+#meta-app-dialog p {
+  color: #a1a1aa;
+}
+#meta-app-dialog label {
+  color: #e4e4e7;
 }
 </style>
 

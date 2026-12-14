@@ -20,7 +20,7 @@ from app.utils.platform_settings import (
     get_platform_setting,
 )
 from core.database import get_db
-from core.meta_instagram import meta_app_urls, public_origin
+from core.meta_instagram import meta_app_urls, meta_oauth_global_urls, public_origin
 from models.models import InstagramAccount, User, UserMetaApp
 
 router = APIRouter(prefix="/accounts/meta-apps", tags=["meta-apps"])
@@ -84,6 +84,7 @@ def meta_apps_page(
             "tab": tab if tab in ("apps", "setup") else "apps",
             "apps": apps,
             "app_rows": app_rows,
+            "oauth_urls": meta_oauth_global_urls(),
             "public_origin": public_origin(),
             "youtube_url": youtube_url,
             "token_youtube_url": token_youtube_url,

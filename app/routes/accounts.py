@@ -510,17 +510,17 @@ def connect_meta_account_with_token(
     )
 
 
-@router.get("/meta/callback/{app_id}")
-def meta_oauth_callback(
-    app_id: int,
+def _finish_meta_oauth(
+    *,
     request: Request,
-    code: str = "",
-    state: str = "",
-    error: str = "",
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    db: Session,
+    user,
+    app_id: int,
+    code: str,
+    state: str,
+    error: str,
 ):
-    """Conclui OAuth e cria/atualiza uma conta com provider=meta."""
+    """Conclui OAuth Meta (callback global ou legado /callback/{id})."""
     meta_app = get_owned_meta_app(db, user.id, app_id)
     if not meta_app:
         return RedirectResponse(
@@ -540,7 +540,7 @@ def meta_oauth_callback(
             "/accounts?error=meta_state",
             status_code=status.HTTP_303_SEE_OTHER,
         )
-    if expected_user_id != user.id or expected_app_id != app_id:
+    if expected_user_id != user.id or int(expected_app_id or 0) != int(app_id):
         raise HTTPException(status_code=403, detail="Sessão OAuth inválida")
 
     oauth_proxy = str(request.session.pop("meta_oauth_proxy", "") or "") or None
@@ -576,6 +576,57 @@ def meta_oauth_callback(
     return RedirectResponse(
         "/accounts/connected?ok=meta_connected",
         status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.get("/meta/oauth/callback")
+def meta_oauth_callback_global(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+    db: Session = Depends(get_db),
+    user=Depends(get_current_user),
+):
+    """Callback fixo do Login Unificado / Instagram Login (URL pra colar na Meta)."""
+    app_id = request.session.get("meta_oauth_app_id")
+    try:
+        app_id_int = int(app_id)
+    except (TypeError, ValueError):
+        return RedirectResponse(
+            "/accounts?error=meta_state",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return _finish_meta_oauth(
+        request=request,
+        db=db,
+        user=user,
+        app_id=app_id_int,
+        code=code,
+        state=state,
+        error=error,
+    )
+
+
+@router.get("/meta/callback/{app_id}")
+def meta_oauth_callback(
+    app_id: int,
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+    db: Session = Depends(get_db),
+    user=Depends(get_current_user),
+):
+    """Legado: callback por id interno do app (ainda aceito)."""
+    return _finish_meta_oauth(
+        request=request,
+        db=db,
+        user=user,
+        app_id=app_id,
+        code=code,
+        state=state,
+        error=error,
     )
 
 

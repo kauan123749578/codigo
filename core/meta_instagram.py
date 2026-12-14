@@ -584,16 +584,24 @@ def meta_graph_host_scope(host: str | None) -> Iterator[None]:
         _meta_graph_host_cv.reset(token)
 
 
+def meta_oauth_global_urls() -> dict[str, str]:
+    """Callbacks fixos pra colar na Meta (iguais pro Login Unificado e Instagram Login)."""
+    origin = public_origin()
+    callback = f"{origin}/accounts/meta/oauth/callback"
+    return {
+        "callback": callback,
+        "callback_unified": callback,
+        "callback_instagram": callback,
+    }
+
+
 def meta_app_urls(instablack_app_id: int) -> dict[str, str]:
     origin = public_origin()
     base = f"{origin}/accounts/meta"
     suffix = str(instablack_app_id)
-    callback = f"{base}/callback/{suffix}"
+    global_cb = meta_oauth_global_urls()
     return {
-        "callback": callback,
-        # Meta pede os dois campos; no painel usamos a mesma URL (como o fluxo atual)
-        "callback_unified": callback,
-        "callback_instagram": callback,
+        **global_cb,
         "deauthorize": f"{base}/deauthorize/{suffix}",
         "data_deletion": f"{base}/data-deletion/{suffix}",
     }
