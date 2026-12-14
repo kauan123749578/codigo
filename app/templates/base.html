@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}zayonflow{% endblock %}</title>
   {# Novo path zf-tab: Chrome desktop cacheia 404 velho de /favicon.ico #}
-  <link rel="icon" href="/static/zf-tab.png?v=15" type="image/png" sizes="32x32" />
+  <link rel="icon" id="zf-fav" href="/static/zf-tab.png?v=15" type="image/png" sizes="32x32" />
   <link rel="icon" href="/static/zf-tab-64.png?v=15" type="image/png" sizes="64x64" />
   <link rel="shortcut icon" href="/static/zf-tab.ico?v=15" type="image/x-icon" />
-  <link rel="icon" href="/static/zf-tab.ico?v=15" type="image/x-icon" sizes="any" />
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=15" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
@@ -17,6 +16,36 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <script>
+  /* Forca a aba a trocar o icone (Chrome desktop cacheia 404 velho) */
+  (function () {
+    var candidates = [
+      "/static/zf-tab.png?v=15",
+      "/static/favicon-32.png?v=15",
+      "/static/favicon-32.png?v=14",
+      "/favicon.ico?v=15"
+    ];
+    function setIcon(href) {
+      var old = document.querySelectorAll('link[rel*="icon"]');
+      for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+      var link = document.createElement("link");
+      link.id = "zf-fav";
+      link.rel = "icon";
+      link.type = href.indexOf(".ico") >= 0 ? "image/x-icon" : "image/png";
+      link.sizes = "32x32";
+      link.href = href + (href.indexOf("?") >= 0 ? "&" : "?") + "cb=1";
+      document.head.insertBefore(link, document.head.firstChild);
+    }
+    function tryAt(i) {
+      if (i >= candidates.length) return;
+      var img = new Image();
+      img.onload = function () { setIcon(candidates[i]); };
+      img.onerror = function () { tryAt(i + 1); };
+      img.src = candidates[i];
+    }
+    tryAt(0);
+  })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
