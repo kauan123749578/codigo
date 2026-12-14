@@ -17,8 +17,10 @@ body:has(.ib2) .shark-content {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 1400px;
   width: 100%;
+  /* Preenche a área útil; teto suave só em ultrawide absurdo */
+  max-width: min(100%, 2200px);
+  margin-inline: auto;
 }
 
 /* Topbar: períodos | saudação centro | ações */
@@ -1083,6 +1085,80 @@ body:has(.ib2) #privacy-blur-btn {
   min-height: 0;
   overflow: auto;
   max-height: 320px;
+}
+
+/* Telas grandes — aproveita largura sem “faixa” estreita no meio */
+@media (min-width: 1500px) {
+  body:has(.ib2) .shark-content {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .ib2 {
+    gap: 16px;
+  }
+  .ib2-hero {
+    height: 500px;
+    min-height: 500px;
+    column-gap: 16px;
+    padding: 30px 12px 0 32px;
+  }
+  .ib2-day,
+  .ib2-metrics {
+    max-width: 520px;
+  }
+  .ib2-globe {
+    width: min(100%, 540px);
+  }
+  .ib2-grid {
+    gap: 16px;
+  }
+  .ib2-card .og-timeline,
+  .ib2-card .og-accounts-rank-list {
+    max-height: 380px;
+  }
+}
+
+@media (min-width: 1800px) {
+  body:has(.ib2) .shark-content {
+    padding-left: 40px;
+    padding-right: 40px;
+  }
+  .ib2-hero {
+    height: 540px;
+    min-height: 540px;
+    grid-template-columns: minmax(0, 1.2fr) minmax(380px, 1fr);
+  }
+  .ib2-day,
+  .ib2-metrics {
+    max-width: 580px;
+  }
+  .ib2-globe {
+    width: min(100%, 600px);
+  }
+  .ib2-grid {
+    grid-template-columns: 1.35fr 1fr 1fr;
+    gap: 18px;
+  }
+  .ib2-card {
+    padding: 20px;
+  }
+  .ib2-card .og-timeline,
+  .ib2-card .og-accounts-rank-list {
+    max-height: 420px;
+  }
+}
+
+@media (min-width: 2200px) {
+  .ib2 {
+    max-width: min(100%, 2400px);
+  }
+  .ib2-hero {
+    height: 560px;
+    min-height: 560px;
+  }
+  .ib2-globe {
+    width: min(100%, 640px);
+  }
 }
 
 @media (max-width: 1100px) {

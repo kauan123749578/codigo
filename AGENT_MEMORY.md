@@ -183,6 +183,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-14 | dash | Dashboard `.ib2` saiu do teto fixo `1400px` → `min(100%, 2200px)` + breakpoints 1500/1800/2200 (hero/globo/grid). Em monitor largo não deixar faixa preta; não voltar `max-width: 1400px` sem media query. |
 | 2026-12-12 | dash | Globo entrega por região **revertido** (usuário preferiu globo decorativo original). Sidebar alinhada ao bot de vendas — sem vidro nos `nav-link`. |
 | 2026-12-07 | auth | Viralyze web: cadastro por **pedido** (admin aprova + e-mail SMTP); login **sem Google**; **2FA** do painel no `/perfil`; layout auth restaurado ao original; wordmark PNG pendente (ver § Pendências). |
 | 2026-11-03 | Creator IG | Pós-criação: `push_to_instablack` (sessionid → Instablack Reels). **Não** ativar 2FA via `totp_generate_seed` em sessionid web (invalida cookie). `enable_2fa=false` no config. |
@@ -319,7 +320,7 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 
 ---
 
-### 3.7) TichuPay � gateway PIX dos planos (2026-12-13)
+### 3.7) TichuPay � gateway PIX dos planos (2026-12-13)
 
 - Credenciais: `TICHUPAY_API_KEY`, `TICHUPAY_WEBHOOK_SECRET`, opcional `TICHUPAY_BASE_URL` / `PUBLIC_BASE_URL`.
 - Fluxo: `POST /api/pix/create` ? checkout `/billing/checkout` ? webhook `POST /webhooks/tichupay` (`payment.confirmed` + HMAC) ? libera `billing_blocked`, seta `plan_id` / `plan_paid_until` / `account_limit`.
