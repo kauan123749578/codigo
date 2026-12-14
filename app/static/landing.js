@@ -6,14 +6,13 @@
       name: "Free",
       tagline: "Zayonflow Free",
       monthly: "0",
-      yearly: "0",
       cta: "Começar grátis",
       popular: false,
       free: true,
       benefits: [
         "7 dias grátis",
         "Até 3 contas Instagram",
-        "Publicações em várias contas",
+        "Publicações em até 3 contas",
         "Agendamento de publicações",
         "Métricas de desempenho",
       ],
@@ -23,7 +22,6 @@
       name: "Pro",
       tagline: "Zayonflow Pro",
       monthly: "99,90",
-      yearly: "79,92",
       cta: "Assinar Pro",
       popular: false,
       benefits: [
@@ -39,7 +37,6 @@
       name: "Master",
       tagline: "Zayonflow Master",
       monthly: "169,90",
-      yearly: "135,92",
       cta: "Assinar Master",
       popular: true,
       benefits: [
@@ -55,7 +52,6 @@
       name: "Creator",
       tagline: "Zayonflow Creator",
       monthly: "349,90",
-      yearly: "279,92",
       cta: "Assinar Creator",
       popular: false,
       benefits: [
@@ -89,17 +85,15 @@
   }
 
   const grid = document.getElementById("lp-plans-grid");
-  const tog = document.getElementById("lp-billing");
-  if (!grid || !tog) return;
-
-  let cycle = "m"; // m | a
+  if (!grid) return;
 
   function renderPlans() {
     grid.innerHTML = PLANS.map((p) => {
       const isFree = !!p.free;
-      const price = isFree ? "0" : cycle === "a" ? p.yearly : p.monthly;
-      const period = isFree ? "· 7 dias" : cycle === "a" ? "/mês no anual" : "/mês";
-      const pop = p.popular ? " lp-plan--pop" : "";
+      const price = isFree ? "0" : p.monthly;
+      const period = isFree ? "/ 7 dias" : "/mês";
+      const pop = p.popular ? " lp-plan--pop" : " lp-plan--back";
+      const depth = " lp-plan--" + p.id;
       const tag = p.popular
         ? '<span class="lp-plan__tag">Mais popular</span>'
         : isFree
@@ -113,9 +107,9 @@
         .join("");
       const href = isFree
         ? "/register"
-        : `/billing/checkout?plan=${encodeURIComponent(p.id)}&cycle=${cycle}`;
+        : `/billing/checkout?plan=${encodeURIComponent(p.id)}&cycle=m`;
       return `
-        <article class="lp-plan${pop}" data-plan="${p.id}">
+        <article class="lp-plan${pop}${depth}" data-plan="${p.id}">
           ${tag}
           <p class="lp-plan__brand">Zayonflow</p>
           <h3>${p.name}</h3>
@@ -129,15 +123,6 @@
         </article>`;
     }).join("");
   }
-
-  tog.querySelectorAll("button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      tog.querySelectorAll("button").forEach((x) => x.classList.remove("is-on"));
-      btn.classList.add("is-on");
-      cycle = btn.getAttribute("data-k") || "m";
-      renderPlans();
-    });
-  });
 
   renderPlans();
 
@@ -159,6 +144,5 @@
     });
   }
 
-  // expõe PLANS se precisar editar no console
   window.ZAYON_LANDING_PLANS = PLANS;
 })();
