@@ -152,6 +152,8 @@ Timezone helpers: `_brt_day_bounds`, `_utc_naive`, `_brt_date_from_db`, `brt_now
 
 ## Deploy Railway (checklist)
 
+**Remote certo:** Railway deste painel (`zayonflow.com`) acompanha o GitHub **`instablack`** (`git push instablack HEAD:main`). `origin` = `viralyze` — push só em `origin` **não** atualiza produção. Favicon/aba + CSS mobile somem se o deploy estiver no remote errado.
+
 Serviços típicos: **web**, **worker-publish**, **worker-misc**, **beat**.
 
 | Mudou | Redeploy |
@@ -183,6 +185,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-14 | `91abbde` + push `instablack` | Favicon: `/favicon.ico` + PNG na aba (não na saudação). Globo/planeta `display:none` + skip JS ≤1100px. Deploy real = remote **instablack**, não só `origin`/viralyze. |
 | 2026-12-14 | dash | Dashboard `.ib2` saiu do teto fixo `1400px` → `min(100%, 2200px)` + breakpoints 1500/1800/2200 (hero/globo/grid). Em monitor largo não deixar faixa preta; não voltar `max-width: 1400px` sem media query. |
 | 2026-12-12 | dash | Globo entrega por região **revertido** (usuário preferiu globo decorativo original). Sidebar alinhada ao bot de vendas — sem vidro nos `nav-link`. |
 | 2026-12-07 | auth | Viralyze web: cadastro por **pedido** (admin aprova + e-mail SMTP); login **sem Google**; **2FA** do painel no `/perfil`; layout auth restaurado ao original; wordmark PNG pendente (ver § Pendências). |
