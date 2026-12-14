@@ -68,9 +68,11 @@ from core.media_prepare import (
     prepare_clean_thumb,
 )
 from core.meta_instagram import (
+    GRAPH_FACEBOOK_URL,
     MetaInstagramError,
     finalize_media_publish,
     get_container_status,
+    meta_graph_host_scope,
     publish_media as publish_meta_media,
     submit_media_container,
     uniquify_caption_for_account,
@@ -1353,6 +1355,15 @@ def _execute_publish(
         meta_access_token = decrypt_secret(account.encrypted_meta_access_token)
         meta_ig_user_id = account.meta_ig_user_id
         user_meta_app_id = account.user_meta_app_id
+        meta_config_id = None
+        if account.meta_app is not None:
+            meta_config_id = (getattr(account.meta_app, "config_id", None) or "").strip() or None
+        elif user_meta_app_id:
+            from models.models import UserMetaApp as _UserMetaApp
+
+            _mapp = db.get(_UserMetaApp, user_meta_app_id)
+            if _mapp is not None:
+                meta_config_id = (getattr(_mapp, "config_id", None) or "").strip() or None
         account_created_at = account.created_at
         account_warmup_enabled = bool(getattr(account, "warmup_enabled", False))
         account_warmup_days = int(getattr(account, "warmup_days", 7) or 7)
@@ -1508,6 +1519,12 @@ def _execute_publish(
                 account_id,
                 username,
             )
+        if meta_config_id:
+            log.info(
+                "META Login Unificado account=%s @%s — Graph Facebook",
+                account_id,
+                username,
+            )
 
         cooldown_sec = max(60, int(meta_min_gap_min or 60) * 60)
         can_pub, wait_sec, claim_reason = _claim_meta_publish_slot(
@@ -1529,6 +1546,10 @@ def _execute_publish(
         temp_camu_key: str | None = None
         tmp_dir: Path | None = None
         async_submitted = False
+        _meta_host_cm = meta_graph_host_scope(
+            GRAPH_FACEBOOK_URL if meta_config_id else None
+        )
+        _meta_host_cm.__enter__()
         try:
             if (
                 camouflage_cover_key
@@ -1752,6 +1773,10 @@ def _execute_publish(
                 _release_meta_inflight(account_id, owner_user_id)
                 raise
         finally:
+            try:
+                _meta_host_cm.__exit__(None, None, None)
+            except Exception:
+                pass
             # Async: Meta ainda baixa o MP4 — só limpa temp no poll finalize/timeout.
             if temp_camu_key and not async_submitted:
                 try:

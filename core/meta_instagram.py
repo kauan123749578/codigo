@@ -18,11 +18,14 @@ from app.config import settings
 
 OAUTH_AUTHORIZE_URL = "https://api.instagram.com/oauth/authorize"
 OAUTH_TOKEN_URL = "https://api.instagram.com/oauth/access_token"
+OAUTH_FB_DIALOG_URL = "https://www.facebook.com/dialog/oauth"
 GRAPH_BASE_URL = "https://graph.instagram.com"
+GRAPH_FACEBOOK_URL = "https://graph.facebook.com"
 
 _log = logging.getLogger(__name__)
 # Proxy residencial da conta — todas as calls Graph/OAuth saem por ele (não pelo IP do Railway).
 _meta_proxy_cv: ContextVar[str | None] = ContextVar("meta_http_proxy", default=None)
+_meta_graph_host_cv: ContextVar[str | None] = ContextVar("meta_graph_host", default=None)
 
 
 def proxies_for(proxy: str | None = None) -> dict[str, str] | None:
@@ -544,26 +547,69 @@ class MetaAppCredentials:
     ig_app_id: str
     ig_app_secret: str
     redirect_uri: str
+    config_id: str | None = None
+
+    @property
+    def uses_unified_login(self) -> bool:
+        return bool((self.config_id or "").strip())
 
 
-def _graph_url(path: str) -> str:
-    version = settings.meta_instagram_graph_version.strip().lstrip("/")
+def _graph_version() -> str:
+    return settings.meta_instagram_graph_version.strip().lstrip("/")
+
+
+def _graph_host_for(creds: MetaAppCredentials | None = None, *, unified: bool | None = None) -> str:
+    if unified is None:
+        unified = bool(creds and creds.uses_unified_login)
+    return GRAPH_FACEBOOK_URL if unified else GRAPH_BASE_URL
+
+
+def _graph_url(path: str, *, host: str | None = None) -> str:
+    version = _graph_version()
     prefix = f"/{version}" if version else ""
-    return f"{GRAPH_BASE_URL}{prefix}/{path.lstrip('/')}"
+    base = (host or _meta_graph_host_cv.get() or GRAPH_BASE_URL).rstrip("/")
+    return f"{base}{prefix}/{path.lstrip('/')}"
+
+
+@contextmanager
+def meta_graph_host_scope(host: str | None) -> Iterator[None]:
+    """Troca o host Graph (instagram vs facebook) no escopo atual."""
+    if not host:
+        yield
+        return
+    token = _meta_graph_host_cv.set(host.rstrip("/"))
+    try:
+        yield
+    finally:
+        _meta_graph_host_cv.reset(token)
 
 
 def meta_app_urls(instablack_app_id: int) -> dict[str, str]:
     origin = public_origin()
     base = f"{origin}/accounts/meta"
     suffix = str(instablack_app_id)
+    callback = f"{base}/callback/{suffix}"
     return {
-        "callback": f"{base}/callback/{suffix}",
+        "callback": callback,
+        # Meta pede os dois campos; no painel usamos a mesma URL (como o fluxo atual)
+        "callback_unified": callback,
+        "callback_instagram": callback,
         "deauthorize": f"{base}/deauthorize/{suffix}",
         "data_deletion": f"{base}/data-deletion/{suffix}",
     }
 
 
 def authorization_url(creds: MetaAppCredentials, state: str) -> str:
+    if creds.uses_unified_login:
+        params = {
+            "client_id": creds.ig_app_id,
+            "config_id": (creds.config_id or "").strip(),
+            "redirect_uri": creds.redirect_uri,
+            "response_type": "code",
+            "override_default_response_type": "true",
+            "state": state,
+        }
+        return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"
     params = {
         "client_id": creds.ig_app_id,
         "redirect_uri": creds.redirect_uri,
@@ -644,6 +690,33 @@ def exchange_code(
 def _exchange_code_inner(
     creds: MetaAppCredentials, code: str
 ) -> tuple[str, dt.datetime | None]:
+    if creds.uses_unified_login:
+        # Instagram API with Unified Login (Facebook Login for Business + config_id)
+        version = _graph_version() or "v25.0"
+        token_url = f"{GRAPH_FACEBOOK_URL}/{version}/oauth/access_token"
+        short_response = _http(
+            "GET",
+            token_url,
+            params={
+                "client_id": creds.ig_app_id,
+                "client_secret": creds.ig_app_secret,
+                "redirect_uri": creds.redirect_uri,
+                "code": code,
+            },
+            timeout=30,
+        )
+        data = _json_or_error(short_response, "Falha ao trocar código OAuth (Login Unificado)")
+        token = str(data.get("access_token") or "")
+        if not token:
+            raise MetaInstagramError("A Meta não retornou access_token (Login Unificado).")
+        expires_in = int(data.get("expires_in") or 0)
+        expires_at = (
+            dt.datetime.utcnow() + dt.timedelta(seconds=expires_in)
+            if expires_in > 0
+            else None
+        )
+        return token, expires_at
+
     short_response = _http(
         "POST",
         OAUTH_TOKEN_URL,
@@ -682,8 +755,54 @@ def _exchange_code_inner(
     return token, expires_at
 
 
-def account_profile(access_token: str, *, proxy: str | None = None) -> dict[str, str]:
+def account_profile(
+    access_token: str,
+    *,
+    proxy: str | None = None,
+    unified: bool = False,
+) -> dict[str, str]:
     with meta_proxy_scope(proxy):
+        if unified:
+            # Login Unificado → Graph Facebook (conta IG vinculada à Page/Business)
+            response = _http(
+                "GET",
+                _graph_url("me/accounts", host=GRAPH_FACEBOOK_URL),
+                params={
+                    "fields": "name,instagram_business_account{id,username}",
+                    "access_token": access_token,
+                },
+                timeout=30,
+            )
+            if response.ok:
+                payload = response.json() if response.content else {}
+                pages = payload.get("data") if isinstance(payload, dict) else None
+                if isinstance(pages, list):
+                    for page in pages:
+                        ig = (page or {}).get("instagram_business_account") or {}
+                        user_id = str(ig.get("id") or "")
+                        username = str(ig.get("username") or "")
+                        if user_id and username:
+                            return {"id": user_id, "username": username}
+            # Fallback: alguns tokens já são de usuário IG
+            response = _http(
+                "GET",
+                _graph_url("me", host=GRAPH_FACEBOOK_URL),
+                params={
+                    "fields": "id,username,name",
+                    "access_token": access_token,
+                },
+                timeout=30,
+            )
+            data = _json_or_error(response, "Falha ao consultar conta Instagram (Unificado)")
+            user_id = str(data.get("id") or "")
+            username = str(data.get("username") or data.get("name") or "")
+            if user_id and username:
+                return {"id": user_id, "username": username}
+            raise MetaInstagramError(
+                "Login Unificado OK, mas não achamos a conta Instagram vinculada. "
+                "Confira se a configuração na Meta inclui Instagram e tente de novo."
+            )
+
         response = _http(
             "GET",
             _graph_url("me"),

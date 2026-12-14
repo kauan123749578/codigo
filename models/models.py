@@ -132,7 +132,7 @@ class AccountFolder(Base):
 
 
 class UserMetaApp(Base):
-    """App Meta cadastrado pelo usuário (Instagram API with Instagram Login)."""
+    """App Meta do usuário — Login Unificado (config_id) ou Instagram Login legado."""
 
     __tablename__ = "user_meta_apps"
     __table_args__ = (
@@ -144,6 +144,8 @@ class UserMetaApp(Base):
     name: Mapped[str] = mapped_column(String(255))
     ig_app_id: Mapped[str] = mapped_column(String(64))
     encrypted_ig_app_secret: Mapped[str] = mapped_column(Text)
+    # Facebook Login for Business / Instagram API with Unified Login
+    config_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

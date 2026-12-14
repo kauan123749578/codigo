@@ -21,6 +21,7 @@ def credentials_from_app(app: UserMetaApp) -> MetaAppCredentials:
         ig_app_id=app.ig_app_id.strip(),
         ig_app_secret=decrypt_secret(app.encrypted_ig_app_secret),
         redirect_uri=meta_app_urls(app.id)["callback"],
+        config_id=(getattr(app, "config_id", None) or "").strip() or None,
     )
 
 

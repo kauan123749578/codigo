@@ -957,6 +957,7 @@ def _ensure_dest_meta_app(
         name=source_app.name or f"App {source_app.ig_app_id}",
         ig_app_id=source_app.ig_app_id,
         encrypted_ig_app_secret=source_app.encrypted_ig_app_secret,
+        config_id=(getattr(source_app, "config_id", None) or None),
     )
     db.add(clone)
     db.flush()

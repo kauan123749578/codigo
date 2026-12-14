@@ -350,9 +350,6 @@
       <p class="billing-lock-hint" style="margin-top:0">
         Conta extra: Pro R$&nbsp;5,00 · Master R$&nbsp;3,50 · Creator R$&nbsp;2,65
       </p>
-      <a class="btn" href="https://wa.me/5521985126480" target="_blank" rel="noopener noreferrer" style="margin-bottom:12px;background:#25d366;color:#04140a;border:none">
-        WhatsApp suporte
-      </a>
       <form action="/logout" method="post" class="billing-lock-logout">
         <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
         <button type="submit" class="btn">Sair da conta</button>

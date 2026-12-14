@@ -841,6 +841,11 @@ def _postgres_migrate(bind=None) -> None:
 
         _add_columns_safe(
             conn,
+            "user_meta_apps",
+            [("config_id", "VARCHAR(64)")],
+        )
+        _add_columns_safe(
+            conn,
             "app_notifications",
             [("publish_log_id", "INTEGER")],
         )

@@ -43,8 +43,9 @@ def meta_apps_page(
     )
     error_msg = {
         "name": "Informe um nome para o app.",
-        "ig_app_id": "Informe o Instagram App ID.",
+        "ig_app_id": "Informe o Meta App ID.",
         "ig_app_secret": "Informe o App Secret.",
+        "config_id": "Informe o Config ID do Login Unificado.",
         "duplicate": "Você já cadastrou este App ID.",
         "not_found": "App não encontrado.",
         "linked": "Remova ou reconecte as contas ligadas a este app antes de excluir.",
@@ -98,12 +99,14 @@ def create_meta_app(
     name: str = Form(...),
     ig_app_id: str = Form(...),
     ig_app_secret: str = Form(...),
+    config_id: str = Form(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     name = name.strip()
     ig_app_id = ig_app_id.strip()
     ig_app_secret = ig_app_secret.strip()
+    config_id = config_id.strip()
     if not name:
         return RedirectResponse(
             "/accounts/meta-apps?error=name",
@@ -117,6 +120,11 @@ def create_meta_app(
     if len(ig_app_secret) < 8:
         return RedirectResponse(
             "/accounts/meta-apps?error=ig_app_secret",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    if not config_id:
+        return RedirectResponse(
+            "/accounts/meta-apps?error=config_id",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     exists = db.scalar(
@@ -136,6 +144,7 @@ def create_meta_app(
             name=name,
             ig_app_id=ig_app_id,
             encrypted_ig_app_secret=encrypt_secret(ig_app_secret),
+            config_id=config_id,
         )
     )
     db.commit()
@@ -151,6 +160,7 @@ def update_meta_app(
     name: str = Form(...),
     ig_app_id: str = Form(...),
     ig_app_secret: str = Form(""),
+    config_id: str = Form(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -163,9 +173,15 @@ def update_meta_app(
     name = name.strip()
     ig_app_id = ig_app_id.strip()
     secret = ig_app_secret.strip()
+    config_id = config_id.strip()
     if not name or not ig_app_id:
         return RedirectResponse(
             f"/accounts/meta-apps?edit={app_id}&error=name",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    if not config_id:
+        return RedirectResponse(
+            f"/accounts/meta-apps?edit={app_id}&error=config_id",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     conflict = db.scalar(
@@ -182,6 +198,7 @@ def update_meta_app(
         )
     app.name = name
     app.ig_app_id = ig_app_id
+    app.config_id = config_id
     if secret:
         if len(secret) < 8:
             return RedirectResponse(

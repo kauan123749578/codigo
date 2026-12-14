@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-header">
   <h2><i data-lucide="boxes" class="inline-icon"></i> Meus Apps Meta</h2>
-  <p class="muted page-header-sub">Configure o app no painel da Meta para conectar contas do Instagram.</p>
+  <p class="muted page-header-sub">Login Unificado da Meta: App ID, App Secret e Config ID.</p>
 </div>
 
 {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
@@ -16,27 +16,22 @@
 
 {% if tab == 'setup' %}
 <div class="og-glass-card" style="padding:20px;margin-bottom:16px">
-  <h3 style="margin-top:0">Configure o app no painel da Meta para conectar contas do Instagram.</h3>
+  <h3 style="margin-top:0">Configure o app no Meta for Developers (Login Unificado)</h3>
   <ol class="muted" style="line-height:1.75;font-size:14px;padding-left:20px;margin-bottom:20px">
-    <li>Acesse <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> e crie um app do tipo <strong>Business</strong>.</li>
-    <li>Adicione o produto <strong>"Instagram API with Instagram Login"</strong>.</li>
-    <li>Em <strong>Instagram → API setup with Instagram login</strong>, cole estas URLs nos <strong>3 campos de callback</strong>:</li>
+    <li>Acesse <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> e crie um app <strong>Business</strong> (portfólio comercial).</li>
+    <li>Use o caso de uso <strong>Manage messaging &amp; content on Instagram</strong> e abra <strong>API setup with Unified login</strong>.</li>
+    <li>Crie uma <strong>configuration</strong> (Facebook Login for Business) e copie o <strong>Config ID</strong>.</li>
+    <li>Em Redirect URL da configuração, cole o <strong>Callback do Login Unificado</strong> do app (aba Meus apps).</li>
+    <li>Se a Meta ainda mostrar campos de Instagram Login, use o mesmo callback também em <strong>Callback do Instagram Login</strong>.</li>
+    <li>Copie <strong>Meta App ID</strong> e <strong>App Secret</strong> em Configurações do app → Básico.</li>
+    <li>Cole tudo no formulário <strong>Adicionar app Meta</strong> e depois conecte a conta em <a href="/accounts" data-nav="/accounts">Adicionar conta</a>.</li>
   </ol>
-
-  <p class="muted" style="font-size:13px;margin-bottom:8px">
-    As URLs exatas de cada app ficam na aba <strong>Meus apps</strong> (não listamos seus apps aqui).
-    O padrão é:
+  <p class="muted" style="font-size:13px;margin:0">
+    Padrão das URLs (o <em>id</em> é o ID interno do app no zayonflow):
   </p>
   <code style="font-size:11px;display:block;margin:8px 0">{{ public_origin }}/accounts/meta/callback/<em>id_do_app</em></code>
   <code style="font-size:11px;display:block;margin:8px 0">{{ public_origin }}/accounts/meta/deauthorize/<em>id_do_app</em></code>
   <code style="font-size:11px;display:block;margin:8px 0">{{ public_origin }}/accounts/meta/data-deletion/<em>id_do_app</em></code>
-
-  <ol class="muted" style="line-height:1.75;font-size:14px;padding-left:20px;margin-top:16px" start="4">
-    <li>Adicione as permissões: <code>instagram_business_basic</code>, <code>instagram_business_content_publish</code>, <code>instagram_business_manage_insights</code>.</li>
-    <li>Para mostrar seguidores + views Reels no painel, habilite também <code>instagram_business_manage_insights</code>.</li>
-    <li>Copie o <strong>Instagram App ID</strong> e o <strong>Instagram App Secret</strong> e cole no formulário <strong>"Novo App"</strong>.</li>
-    <li>Depois de salvar o app, vá em <a href="/accounts" data-nav="/accounts">Adicionar conta</a>: cole o <strong>token de longa duração</strong> (token manual) e selecione o app.</li>
-  </ol>
 </div>
 
 {% if youtube_url %}
@@ -56,27 +51,45 @@
 </div>
 {% endif %}
 
-<div class="og-glass-card" style="padding:20px;margin-bottom:16px">
-  <h3 style="margin-top:0"><i data-lucide="youtube" class="inline-icon"></i> Vídeo: como pegar o token da conta</h3>
-  <p class="muted" style="font-size:13px;margin:0 0 8px">Use este token em <strong>Adicionar conta → Conectar com token manual</strong>.</p>
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-    <input type="text" readonly value="{{ token_youtube_url }}" class="meta-copy-input" style="flex:1;min-width:200px;font-size:12px">
-    <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ token_youtube_url }}" data-copy-label="Copiar link">Copiar link</button>
-    <a href="{{ token_youtube_url }}" target="_blank" rel="noopener" class="btn btn-sm">Abrir no YouTube</a>
-  </div>
-  {% set tok = token_youtube_url %}
-  {% if 'youtu.be/' in tok %}{% set tok_id = tok.split('youtu.be/')[-1].split('?')[0] %}
-  {% elif 'watch?v=' in tok %}{% set tok_id = tok.split('watch?v=')[-1].split('&')[0] %}
-  {% else %}{% set tok_id = 'EA0iEb92sZg' %}{% endif %}
-  <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:12px;margin-top:12px">
-    <iframe src="https://www.youtube.com/embed/{{ tok_id }}" title="Token da conta" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allowfullscreen></iframe>
-  </div>
-</div>
-
 {% else %}
 
-<div style="margin-bottom:12px">
-  <button type="button" class="btn btn-primary" id="meta-app-new-btn"><i data-lucide="plus"></i> Novo App</button>
+{% if app_rows %}
+<div class="og-glass-card" style="padding:18px;margin-bottom:16px">
+  <h3 style="margin:0 0 12px;font-size:15px">Callbacks para colar na Meta</h3>
+  <p class="muted" style="font-size:12px;margin:0 0 12px">Use as URLs do app abaixo. Os dois callbacks do Login Unificado e Instagram Login apontam para a mesma rota.</p>
+  {% set first = app_rows[0] %}
+  <div class="meta-callback-grid">
+    <label class="meta-callback-field">
+      <span>Callback do Login Unificado</span>
+      <div class="meta-callback-row">
+        <input type="text" readonly value="{{ first.urls.callback_unified }}" />
+        <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ first.urls.callback_unified }}" data-copy-label="Copiar" title="Copiar">Copiar</button>
+      </div>
+    </label>
+    <label class="meta-callback-field">
+      <span>Callback do Instagram Login</span>
+      <div class="meta-callback-row">
+        <input type="text" readonly value="{{ first.urls.callback_instagram }}" />
+        <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ first.urls.callback_instagram }}" data-copy-label="Copiar" title="Copiar">Copiar</button>
+      </div>
+    </label>
+  </div>
+  {% if app_rows|length > 1 %}
+  <p class="muted" style="font-size:11px;margin:10px 0 0">Mostrando o 1º app ({{ first.app.name }}). Cada app tem URL própria na tabela.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="og-glass-card meta-app-add-card" style="padding:16px;margin-bottom:16px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+    <div>
+      <h3 style="margin:0;font-size:15px">Adicionar outro app Meta</h3>
+      <p class="muted" style="margin:6px 0 0;font-size:13px">Copie o App ID, o App Secret e o Config ID do Login Unificado no Meta for Developers.</p>
+    </div>
+    <button type="button" class="btn btn-primary" id="meta-app-new-btn" title="Novo app" aria-label="Adicionar app Meta">
+      <i data-lucide="plus"></i>
+    </button>
+  </div>
 </div>
 
 <div class="og-glass-card og-table-panel">
@@ -85,8 +98,8 @@
       <thead>
         <tr>
           <th>Nome</th>
-          <th>IG App ID</th>
-          <th>Secret</th>
+          <th>App ID</th>
+          <th>Config ID</th>
           <th>URLs (copiar)</th>
           <th></th>
         </tr>
@@ -97,12 +110,17 @@
         <tr>
           <td><strong>{{ a.name }}</strong></td>
           <td><code>{{ a.ig_app_id }}</code></td>
-          <td class="og-muted">{{ row.secret_masked }}</td>
+          <td>{% if a.config_id %}<code>{{ a.config_id }}</code>{% else %}<span class="og-muted">—</span>{% endif %}</td>
           <td>
-            <div style="display:flex;flex-direction:column;gap:6px;font-size:11px;min-width:280px">
-              {% for label, url in [('Callback', row.urls.callback), ('Deauthorize', row.urls.deauthorize), ('Data deletion', row.urls.data_deletion)] %}
+            <div style="display:flex;flex-direction:column;gap:6px;font-size:11px;min-width:300px">
+              {% for label, url in [
+                ('Login Unificado', row.urls.callback_unified),
+                ('Instagram Login', row.urls.callback_instagram),
+                ('Deauthorize', row.urls.deauthorize),
+                ('Data deletion', row.urls.data_deletion)
+              ] %}
               <div style="display:flex;gap:6px;align-items:center">
-                <span class="og-muted" style="width:72px">{{ label }}</span>
+                <span class="og-muted" style="width:110px;flex-shrink:0">{{ label }}</span>
                 <input type="text" readonly value="{{ url }}" style="flex:1;font-size:10px;min-width:0">
                 <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ url }}" data-copy-label="Copiar">Copiar</button>
               </div>
@@ -117,25 +135,32 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="5" class="og-muted">Nenhum app cadastrado. Use a aba Como configurar ou clique em Novo App.</td></tr>
+        <tr><td colspan="5" class="og-muted">Nenhum app cadastrado. Clique em + para adicionar com Config ID do Login Unificado.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
 
-<dialog id="meta-app-dialog" class="og-glass-card" style="border:none;max-width:480px;width:92%;padding:20px">
+<dialog id="meta-app-dialog" class="og-glass-card" style="border:none;max-width:520px;width:94%;padding:22px">
   {% if edit_app %}
-  <h3 style="margin-top:0">Editar app</h3>
+  <h3 style="margin-top:0">Editar app Meta</h3>
   <form method="post" action="/accounts/meta-apps/{{ edit_app.id }}/update" class="form-grid">
-    <label>Nome
-      <input type="text" name="name" required maxlength="255" value="{{ edit_app.name }}">
+    <label>1 · Nome interno
+      <input type="text" name="name" required maxlength="255" value="{{ edit_app.name }}" placeholder="Ex.: App Instagram 01">
+      <span class="muted" style="font-size:12px">Um nome para você identificar este app no painel.</span>
     </label>
-    <label>Instagram App ID
-      <input type="text" name="ig_app_id" required value="{{ edit_app.ig_app_id }}">
+    <label>2 · Meta App ID <span class="muted">(obrigatório)</span>
+      <input type="text" name="ig_app_id" required value="{{ edit_app.ig_app_id }}" placeholder="Ex.: 123456789012345">
+      <span class="muted" style="font-size:12px">Use o App ID em Configurações do app — Básico.</span>
     </label>
-    <label>App Secret <span class="muted">(deixe vazio para manter)</span>
-      <input type="password" name="ig_app_secret" autocomplete="off" placeholder="••••••••">
+    <label>3 · Meta App Secret <span class="muted">(deixe vazio para manter)</span>
+      <input type="password" name="ig_app_secret" autocomplete="off" placeholder="Cole aqui o App Secret">
+      <span class="muted" style="font-size:12px">O Secret fica oculto e não será exibido novamente.</span>
+    </label>
+    <label>4 · Config ID (Login Unificado) <span class="muted">(obrigatório)</span>
+      <input type="text" name="config_id" required value="{{ edit_app.config_id or '' }}" placeholder="Ex.: 123456789012345">
+      <span class="muted" style="font-size:12px">Na Meta, copie a Identificação da configuração em API setup with Unified login.</span>
     </label>
     <div style="display:flex;gap:8px">
       <button type="submit" class="btn btn-primary">Salvar</button>
@@ -143,25 +168,61 @@
     </div>
   </form>
   {% else %}
-  <h3 style="margin-top:0">Novo app Meta</h3>
-  <p class="muted" style="font-size:13px;margin:0 0 12px">Cole o ID e o Secret do app que você configurou na Meta (passo a passo na aba Como configurar).</p>
+  <h3 style="margin-top:0">Adicionar outro app Meta</h3>
+  <p class="muted" style="font-size:13px;margin:0 0 14px">Copie o App ID, o App Secret e o Config ID do Login Unificado no Meta for Developers.</p>
   <form method="post" action="/accounts/meta-apps" class="form-grid">
-    <label>Nome (ex.: Meu app Reels)
-      <input type="text" name="name" required maxlength="255" placeholder="Meu app Instagram">
+    <label>1 · Nome interno
+      <input type="text" name="name" required maxlength="255" placeholder="Ex.: App Instagram 01">
+      <span class="muted" style="font-size:12px">Um nome para você identificar este app no painel.</span>
     </label>
-    <label>Instagram App ID
-      <input type="text" name="ig_app_id" required placeholder="1234567890">
+    <label>2 · Meta App ID <span class="muted">(obrigatório)</span>
+      <input type="text" name="ig_app_id" required placeholder="Ex.: 123456789012345">
+      <span class="muted" style="font-size:12px">Use o App ID em Configurações do app — Básico.</span>
     </label>
-    <label>Instagram App Secret
-      <input type="password" name="ig_app_secret" required minlength="8" autocomplete="off">
+    <label>3 · Meta App Secret <span class="muted">(obrigatório)</span>
+      <input type="password" name="ig_app_secret" required minlength="8" autocomplete="off" placeholder="Cole aqui o App Secret">
+      <span class="muted" style="font-size:12px">O Secret fica oculto e não será exibido novamente.</span>
     </label>
-    <div style="display:flex;gap:8px">
-      <button type="submit" class="btn btn-primary">Cadastrar</button>
+    <label>4 · Config ID (Login Unificado) <span class="muted">(obrigatório)</span>
+      <input type="text" name="config_id" required placeholder="Ex.: 123456789012345">
+      <span class="muted" style="font-size:12px">Na Meta, copie a Identificação da configuração em API setup with Unified login.</span>
+    </label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button type="submit" class="btn btn-primary">+ Adicionar app Meta</button>
       <button type="button" class="btn" id="meta-app-dialog-close">Cancelar</button>
     </div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Os apps e chaves cadastrados aqui são privados da sua conta.</p>
   </form>
   {% endif %}
 </dialog>
 {% endif %}
+
+<style>
+.meta-callback-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .meta-callback-grid { grid-template-columns: 1fr; }
+}
+.meta-callback-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #a1a1aa;
+}
+.meta-callback-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.meta-callback-row input {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+}
+</style>
 
 {% endblock %}

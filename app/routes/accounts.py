@@ -480,7 +480,10 @@ def connect_meta_account_with_token(
             status_code=status.HTTP_303_SEE_OTHER,
         )
     try:
-        profile = account_profile(token, proxy=normalized)
+        creds = credentials_from_app(meta_app)
+        profile = account_profile(
+            token, proxy=normalized, unified=creds.uses_unified_login
+        )
     except MetaInstagramError:
         return RedirectResponse(
             "/accounts?error=meta_token_invalid",
@@ -546,7 +549,9 @@ def meta_oauth_callback(
     creds = credentials_from_app(meta_app)
     try:
         token, expires_at = exchange_code(creds, code, proxy=oauth_proxy)
-        profile = account_profile(token, proxy=oauth_proxy)
+        profile = account_profile(
+            token, proxy=oauth_proxy, unified=creds.uses_unified_login
+        )
     except MetaInstagramError:
         return RedirectResponse(
             "/accounts?error=meta_exchange",
