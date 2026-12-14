@@ -624,8 +624,9 @@ def authorization_url(
     """
     use_unified = creds.uses_unified_login and not force_instagram_login
     if use_unified:
-        # Igual doc + URL do painel Meta. display=page = mesma aba (AdsPower).
-        # prompt=login = mostra Continuar com Instagram (sem ficar preso no FB).
+        # display=page = mesma aba (AdsPower). Sem prompt=login: esse param
+        # manda pra business.facebook.com/loginpage e estoura "Ocorreu um erro"
+        # no AdsPower. Com Facebook já logado no perfil, segue direto.
         params = {
             "client_id": creds.ig_app_id,
             "config_id": (creds.config_id or "").strip(),
@@ -633,7 +634,6 @@ def authorization_url(
             "response_type": "code",
             "state": state,
             "display": "page",
-            "prompt": "login",
         }
         return f"{OAUTH_FB_DIALOG_URL}?{urlencode(params)}"
     params = {

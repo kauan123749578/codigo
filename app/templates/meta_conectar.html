@@ -149,9 +149,10 @@
     </div>
 
     <div class="tip">
-      <h2>Se der erro de Mensagens</h2>
-      <p>No Meta Developers → configuração do Config ID → Edit permissions → <strong>desliga Mensagens</strong> (deixa publicar). Salva. Gera link de novo. Sem isso o botão quebra igual na Meta.</p>
+      <h2>AdsPower / Multilogin</h2>
+      <p>No perfil: entra no <strong>facebook.com</strong> (conta do portfólio) <em>antes</em> de colar o link. Sem isso a Meta abre uma tela de login que dá “Ocorreu um erro”.</p>
     </div>
+
 
     <form method="post" action="/accounts/meta/conectar/start">
       <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}" />
