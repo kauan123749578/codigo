@@ -624,14 +624,14 @@ def authorization_url(
     """
     use_unified = creds.uses_unified_login and not force_instagram_login
     if use_unified:
-        # display=page = mesma aba (AdsPower). Sem prompt=login: esse param
-        # manda pra business.facebook.com/loginpage e estoura "Ocorreu um erro"
-        # no AdsPower. Com Facebook já logado no perfil, segue direto.
+        # Igual Avança: facebook dialog + config_id + override_default_response_type.
+        # (Eles também caem em business.facebook.com/loginpage — mesmo fluxo Meta.)
         params = {
             "client_id": creds.ig_app_id,
             "config_id": (creds.config_id or "").strip(),
             "redirect_uri": creds.redirect_uri,
             "response_type": "code",
+            "override_default_response_type": "true",
             "state": state,
             "display": "page",
         }
