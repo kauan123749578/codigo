@@ -38,8 +38,8 @@ log = logging.getLogger(__name__)
 
 OFFLINE_STATUSES = frozenset({"needs_login", "proxy_down", "banned"})
 
-# Recovery one-shot após bug health+Phantom (Meta/aiograpi marcadas needs_login à toa).
-RECOVER_REDIS_KEY = "recover:post_phantom_publish_v1"
+# Recovery one-shot após bug health+Phantom / insights host errado (needs_login à toa).
+RECOVER_REDIS_KEY = "recover:post_phantom_publish_v2"
 RECOVER_REDIS_TTL = 30 * 24 * 3600
 
 # Senha do cofre no máximo 1× a cada 6h por conta (Redis). Evita martelar login.

@@ -31,6 +31,14 @@ from models.models import InstagramAccount, PublishLog
 
 log = logging.getLogger(__name__)
 
+
+def _account_uses_unified_login(account: InstagramAccount) -> bool:
+    """Login Unificado = app com config_id (BISUAT só no graph.facebook.com)."""
+    app = getattr(account, "meta_app", None)
+    if app is None:
+        return False
+    return bool((getattr(app, "config_id", None) or "").strip())
+
 STALE_HOURS = 1
 MAX_LOGS_PER_RUN = 80
 MAX_META_ACCOUNTS_PER_RUN = 40
@@ -166,13 +174,20 @@ def _sync_meta_followers() -> int:
 
 
 def _sync_one_meta_followers(account_id: int) -> bool:
+    from sqlalchemy.orm import selectinload
+
     with session_scope() as db:
-        account = db.get(InstagramAccount, account_id)
+        account = db.scalars(
+            select(InstagramAccount)
+            .options(selectinload(InstagramAccount.meta_app))
+            .where(InstagramAccount.id == account_id)
+        ).first()
         if not account or account.provider != "meta":
             return False
         token = decrypt_secret(account.encrypted_meta_access_token)
         ig_user_id = account.meta_ig_user_id
         proxy = (account.proxy or "").strip() or None
+        unified = _account_uses_unified_login(account)
         if not token or not ig_user_id:
             return False
 
@@ -181,9 +196,12 @@ def _sync_one_meta_followers(account_id: int) -> bool:
         proxy = None
 
     try:
-        metrics = fetch_ig_user_metrics(token, ig_user_id, proxy=proxy)
+        metrics = fetch_ig_user_metrics(
+            token, ig_user_id, proxy=proxy, unified=unified
+        )
     except MetaInstagramError as exc:
-        log.warning("meta followers %s: %s", account_id, exc)
+        log.warning("meta followers %s unified=%s: %s", account_id, unified, exc)
+        # Com host certo (facebook se Unificado), 102/190 = token morto de verdade.
         if getattr(exc, "code", None) in (102, 190):
             with session_scope() as db:
                 acc = db.get(InstagramAccount, account_id)
@@ -212,6 +230,21 @@ def _sync_one_meta_followers(account_id: int) -> bool:
         if cached_pic:
             acc.profile_pic_url = cached_pic[:1024]
         acc.followers_updated_at = dt.datetime.utcnow()
+        # Métricas OK no host certo = token vivo → tira needs_login fantasma.
+        if acc.status == "needs_login":
+            prev_err = (acc.last_error or "").lower()
+            if (
+                "cannot parse" in prev_err
+                or "invalid oauth" in prev_err
+                or "falha ao consultar métricas" in prev_err
+            ):
+                acc.status = "active"
+                acc.last_error = None
+                log.info(
+                    "meta followers revived account=%s (métricas OK unified=%s)",
+                    account_id,
+                    unified,
+                )
     return True
 
 
@@ -313,12 +346,19 @@ def _sync_one_log(log_id: int, account_id: int, media_id: str) -> bool:
 
 
 def _sync_one_log_meta(log_id: int, account_id: int, media_id: str) -> bool:
+    from sqlalchemy.orm import selectinload
+
     with session_scope() as db:
-        account = db.get(InstagramAccount, account_id)
+        account = db.scalars(
+            select(InstagramAccount)
+            .options(selectinload(InstagramAccount.meta_app))
+            .where(InstagramAccount.id == account_id)
+        ).first()
         if not account:
             return False
         token = decrypt_secret(account.encrypted_meta_access_token)
         proxy = (account.proxy or "").strip() or None
+        unified = _account_uses_unified_login(account)
         if not token:
             return False
 
@@ -327,14 +367,18 @@ def _sync_one_log_meta(log_id: int, account_id: int, media_id: str) -> bool:
         proxy = None
 
     try:
-        stats = fetch_media_insights(token, media_id, proxy=proxy)
+        stats = fetch_media_insights(
+            token, media_id, proxy=proxy, unified=unified
+        )
     except MetaInstagramError as exc:
-        log.warning("meta insights %s: %s", media_id, exc)
+        log.warning("meta insights %s unified=%s: %s", media_id, unified, exc)
         return False
 
     permalink: str | None = None
     try:
-        permalink = fetch_media_permalink(token, media_id, proxy=proxy)
+        permalink = fetch_media_permalink(
+            token, media_id, proxy=proxy, unified=unified
+        )
     except MetaInstagramError:
         permalink = None
 

@@ -104,6 +104,8 @@ Não usar `Client()` stock no connect (TLS `requests` + `/accounts/login/` morto
 
 Token inválido / checkpoint (“You cannot access the app till you log in”). Afeta publish e Insights (0 views). **Não** é o mesmo bug de KPI/timezone. Conta fica `needs_login`; skip silencioso sem log ainda pode confundir — preferir `PublishLog` skipped/failed ao pular.
 
+**Armadilha Unificado vs IG Graph (2026-12-15):** Login Unificado (`config_id` / BISUAT) só autentica em `graph.facebook.com`. Health/publish já usavam host facebook; **insights** (`fetch_ig_user_metrics`) ia em `graph.instagram.com` → `Invalid OAuth access token - Cannot parse access token` → marcava `needs_login` à toa (ex.: `@cstcauew213`). Sempre passar `unified=True` / host facebook nas métricas/permalinks Unificados. Recover one-shot: chave Redis `recover:post_phantom_publish_v2`.
+
 ---
 
 ### 5) Cofre senha + TOTP (Authenticator)
@@ -185,6 +187,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-15 | fix Meta host | Insights Unificado usava `graph.instagram.com` → falso “Sessão expirada” / Cannot parse. `unified` em metrics/insights/permalink; revive se métricas OK; recover Redis `v2`. Redeploy **web + worker-misc**. |
 | 2026-12-14 | `91abbde` + push `instablack` | Favicon: `/favicon.ico` + PNG na aba (não na saudação). Globo/planeta `display:none` + skip JS ≤1100px. Deploy real = remote **instablack**, não só `origin`/viralyze. |
 | 2026-12-14 | dash | Dashboard `.ib2` saiu do teto fixo `1400px` → `min(100%, 2200px)` + breakpoints 1500/1800/2200 (hero/globo/grid). Em monitor largo não deixar faixa preta; não voltar `max-width: 1400px` sem media query. |
 | 2026-12-12 | dash | Globo entrega por região **revertido** (usuário preferiu globo decorativo original). Sidebar alinhada ao bot de vendas — sem vidro nos `nav-link`. |

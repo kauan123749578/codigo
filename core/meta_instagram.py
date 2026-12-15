@@ -989,18 +989,27 @@ def fetch_ig_user_metrics(
     ig_user_id: str,
     *,
     proxy: str | None = None,
+    unified: bool = False,
 ) -> dict[str, int | str | None]:
+    """Métricas do perfil IG.
+
+    Login Unificado (BISUAT) → graph.facebook.com; IG Login → graph.instagram.com.
+    Token unificado em host errado vira OAuth 190 "Cannot parse access token".
+    """
+    token = (access_token or "").strip()
+    host = _graph_host_for(unified=unified)
     with meta_proxy_scope(proxy):
-        response = _http(
-            "GET",
-            _graph_url(ig_user_id),
-            params={
-                "fields": "followers_count,media_count,profile_picture_url,username",
-                "access_token": access_token,
-            },
-            timeout=30,
-        )
-        data = _json_or_error(response, "Falha ao consultar métricas da conta")
+        with meta_graph_host_scope(host if unified else None):
+            response = _http(
+                "GET",
+                _graph_url(ig_user_id, host=host if unified else None),
+                params={
+                    "fields": "followers_count,media_count,profile_picture_url,username",
+                    "access_token": token,
+                },
+                timeout=30,
+            )
+            data = _json_or_error(response, "Falha ao consultar métricas da conta")
     followers = data.get("followers_count")
     media_count = data.get("media_count")
     pic = str(data.get("profile_picture_url") or "").strip() or None
@@ -1046,6 +1055,7 @@ def fetch_media_insights(
     media_id: str,
     *,
     proxy: str | None = None,
+    unified: bool = False,
 ) -> dict[str, int | None]:
     """Busca views do media. Sem `likes` — Meta rejeita likes em Reels (code 100)."""
     metric_sets = (
@@ -1056,23 +1066,26 @@ def fetch_media_insights(
     )
     parsed: dict[str, int] = {}
     last_error: MetaInstagramError | None = None
+    token = (access_token or "").strip()
+    host = _graph_host_for(unified=unified)
     with meta_proxy_scope(proxy):
-        for metrics in metric_sets:
-            response = _http(
-                "GET",
-                _graph_url(f"{media_id}/insights"),
-                params={"metric": metrics, "access_token": access_token},
-                timeout=30,
-            )
-            try:
-                parsed = _parse_insights_payload(
-                    _json_or_error(response, "Falha ao consultar insights")
+        with meta_graph_host_scope(host if unified else None):
+            for metrics in metric_sets:
+                response = _http(
+                    "GET",
+                    _graph_url(f"{media_id}/insights", host=host if unified else None),
+                    params={"metric": metrics, "access_token": token},
+                    timeout=30,
                 )
-                if parsed:
-                    break
-            except MetaInstagramError as exc:
-                last_error = exc
-                continue
+                try:
+                    parsed = _parse_insights_payload(
+                        _json_or_error(response, "Falha ao consultar insights")
+                    )
+                    if parsed:
+                        break
+                except MetaInstagramError as exc:
+                    last_error = exc
+                    continue
     if not parsed and last_error is not None:
         raise last_error
 
@@ -1091,20 +1104,27 @@ def fetch_media_insights(
 
 
 def fetch_media_permalink(
-    access_token: str, media_id: str, *, proxy: str | None = None
+    access_token: str,
+    media_id: str,
+    *,
+    proxy: str | None = None,
+    unified: bool = False,
 ) -> str | None:
     """Permalink público do post (para abrir no Instagram)."""
+    token = (access_token or "").strip()
+    host = _graph_host_for(unified=unified)
     with meta_proxy_scope(proxy):
-        response = _http(
-            "GET",
-            _graph_url(media_id),
-            params={
-                "fields": "permalink,shortcode",
-                "access_token": access_token,
-            },
-            timeout=30,
-        )
-        data = _json_or_error(response, "Falha ao consultar permalink da mídia")
+        with meta_graph_host_scope(host if unified else None):
+            response = _http(
+                "GET",
+                _graph_url(media_id, host=host if unified else None),
+                params={
+                    "fields": "permalink,shortcode",
+                    "access_token": token,
+                },
+                timeout=30,
+            )
+            data = _json_or_error(response, "Falha ao consultar permalink da mídia")
     permalink = str(data.get("permalink") or "").strip()
     if permalink:
         return permalink
