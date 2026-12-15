@@ -38,22 +38,22 @@
     let W = 0;
     let H = 0;
     const mouse = { x: -9999, y: -9999, active: false };
-    const COUNT = reduce ? 40 : 110;
+    const COUNT = reduce ? 55 : 160;
     const stars = [];
 
     function spawn() {
-      const right = Math.random() > 0.22;
+      // Espalha no hero inteiro (antes concentrava à direita e sumia atrás do globo)
       return {
-        x: right ? W * (0.35 + Math.random() * 0.65) : Math.random() * W * 0.45,
+        x: Math.random() * W,
         y: Math.random() * H,
         vx: (Math.random() - 0.5) * 0.22,
         vy: (Math.random() - 0.5) * 0.22,
-        size: 0.35 + Math.random() * 0.85,
-        a: 0.18 + Math.random() * 0.42,
+        size: 0.45 + Math.random() * 1.05,
+        a: 0.28 + Math.random() * 0.55,
         tw: Math.random() * Math.PI * 2,
         tws: 0.02 + Math.random() * 0.04,
         rot: Math.random() * Math.PI,
-        spikes: Math.random() > 0.62 ? 4 : 0,
+        spikes: Math.random() > 0.55 ? 4 : 0,
         drift: 0.08 + Math.random() * 0.18,
       };
     }
@@ -316,10 +316,11 @@
   window.initDashGlobe = async function initDashGlobe() {
     stop();
     const myGen = ++initGen;
-    // Sem planeta no mobile/tablet — layout limpo
+    // Sem planeta no mobile/tablet — layout limpo (estrelas do hero continuam)
     if (window.matchMedia("(max-width: 1100px)").matches) {
       const wrap = document.querySelector(".ib2-hero__globe");
       if (wrap) wrap.setAttribute("hidden", "");
+      if (typeof window.initDashHeroFx === "function") window.initDashHeroFx();
       return;
     }
     const root = document.getElementById("dash-globe");
@@ -361,8 +362,12 @@
 
     const spinToggle = document.getElementById("dash-globe-spin");
     try {
-      alwaysSpin = localStorage.getItem(SPIN_KEY) === "1";
-    } catch (_) {}
+      const saved = localStorage.getItem(SPIN_KEY);
+      // Default ligado (planeta vive); só desliga se o user salvou "0"
+      alwaysSpin = saved === null ? true : saved === "1";
+    } catch (_) {
+      alwaysSpin = true;
+    }
     if (spinToggle) {
       spinToggle.checked = alwaysSpin;
       spinToggle.onchange = function () {

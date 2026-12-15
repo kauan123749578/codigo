@@ -109,17 +109,17 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.85fr);
   align-items: stretch;
-  column-gap: 8px;
-  min-height: 460px;
-  height: 460px;
+  column-gap: 4px;
+  min-height: 380px;
+  height: 380px;
   border-radius: 20px;
   border: 1px solid rgba(255, 255, 255, 0.07);
   background: #0D0D0F;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset;
   overflow: hidden;
-  padding: 28px 8px 0 28px;
+  padding: 22px 8px 0 24px;
   transition: border-color 0.25s, opacity 0.35s ease;
 }
 .ib2-hero__fx {
@@ -150,18 +150,18 @@ body:has(.ib2) #privacy-blur-btn {
 /* ===== Órbita do dia (substitui métricas à esquerda) ===== */
 .zf-orbit {
   width: 100%;
-  max-width: 560px;
+  max-width: 400px;
 }
 .zf-orbit__top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 4px;
+  gap: 10px;
+  margin-bottom: 2px;
   flex-wrap: wrap;
 }
 .zf-orbit__kicker {
   margin: 0;
-  font-size: 12px;
+  font-size: 11px;
   letter-spacing: 3px;
   color: #8a8a8f;
   font-weight: 600;
@@ -170,12 +170,12 @@ body:has(.ib2) #privacy-blur-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 1px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 99px;
-  padding: 6px 12px;
+  padding: 5px 10px;
   background: rgba(255, 255, 255, 0.03);
   color: #cfcfd4;
 }
@@ -189,7 +189,7 @@ body:has(.ib2) #privacy-blur-btn {
 .zf-orbit__stage {
   position: relative;
   width: 100%;
-  max-width: 560px;
+  max-width: 400px;
   aspect-ratio: 560 / 460;
   margin: 0 auto;
 }
@@ -198,6 +198,7 @@ body:has(.ib2) #privacy-blur-btn {
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
 .zf-orbit__ctr {
   position: absolute;
@@ -205,78 +206,75 @@ body:has(.ib2) #privacy-blur-btn {
   top: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  width: 36%;
+  width: 38%;
   pointer-events: none;
 }
 .zf-orbit__ctr b {
   display: block;
   font-family: var(--font-display), Syne, sans-serif;
   font-weight: 800;
-  font-size: clamp(52px, 9vw, 92px);
+  font-size: clamp(36px, 5.5vw, 56px);
   line-height: 1;
-  background: linear-gradient(180deg, #fff 30%, #8c8c8c);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: #fff;
+  text-shadow: 0 0 28px rgba(255, 255, 255, 0.18);
 }
 .zf-orbit__ctr span {
   display: block;
-  font-size: 10px;
-  letter-spacing: 2.5px;
+  font-size: 9px;
+  letter-spacing: 2px;
   color: #8a8a8f;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 .zf-orbit__ctr small {
   display: block;
-  font-size: 11px;
+  font-size: 10px;
   color: #b9b9be;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .zf-orbit__chip {
   position: absolute;
-  width: 25%;
-  min-width: 112px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  width: 24%;
+  min-width: 96px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
   z-index: 2;
 }
 .zf-orbit__chip:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
   border-color: rgba(255, 255, 255, 0.3);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
 }
 .zf-orbit__chip i {
   font-style: normal;
-  font-size: 10px;
-  letter-spacing: 2px;
+  font-size: 9px;
+  letter-spacing: 1.5px;
   color: #8a8a8f;
 }
 .zf-orbit__chip b {
   display: block;
   font-family: var(--font-display), Syne, sans-serif;
-  font-size: clamp(20px, 3vw, 28px);
-  margin: 4px 0 2px;
+  font-size: clamp(16px, 2.2vw, 22px);
+  margin: 3px 0 1px;
   color: #fff;
   font-weight: 700;
 }
 .zf-orbit__chip small {
-  font-size: 11px;
+  font-size: 10px;
   color: #8a8a8f;
 }
-.zf-orbit__chip--1 { left: 71.4%; top: 3%; }
-.zf-orbit__chip--2 { left: 73.2%; top: 71%; }
-.zf-orbit__chip--3 { left: 0; top: 74%; }
+.zf-orbit__chip--1 { left: 72%; top: 4%; }
+.zf-orbit__chip--2 { left: 73%; top: 68%; }
+.zf-orbit__chip--3 { left: 0; top: 70%; }
 .zf-orbit__bar {
   height: 3px;
   background: rgba(255, 255, 255, 0.1);
   border-radius: 3px;
-  margin-top: 8px;
+  margin-top: 6px;
   overflow: hidden;
 }
 .zf-orbit__bar u {
@@ -296,27 +294,39 @@ body:has(.ib2) #privacy-blur-btn {
   from { transform: scale(1); opacity: 0.7; }
   to { transform: scale(4.5); opacity: 0; }
 }
+.zf-orbit-spin {
+  transform-box: view-box;
+  transform-origin: 250px 230px;
+  animation: zf-orbit-spin 42s linear infinite;
+}
+@keyframes zf-orbit-spin {
+  to { transform: rotate(360deg); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .zf-orbit-pulse { animation: none; }
+  .zf-orbit-pulse,
+  .zf-orbit-spin { animation: none; }
   .zf-orbit__chip { transition: none; }
   .zf-orbit__chip:hover { transform: none; }
   .zf-orbit__bar u { transition: none; }
 }
 @media (max-width: 1100px) {
-  .zf-orbit { max-width: 100%; }
-  .zf-orbit__chip { min-width: 100px; width: 28%; }
+  .zf-orbit { max-width: 360px; margin: 0 auto; }
+  .zf-orbit__stage { max-width: 360px; }
+  .zf-orbit__chip { min-width: 90px; width: 26%; }
 }
 @media (max-width: 720px) {
-  .zf-orbit__ctr b { font-size: clamp(40px, 14vw, 64px); }
+  .zf-orbit { max-width: 320px; }
+  .zf-orbit__stage { max-width: 320px; }
+  .zf-orbit__ctr b { font-size: clamp(32px, 12vw, 48px); }
   .zf-orbit__chip {
-    width: 30%;
-    min-width: 92px;
-    padding: 10px 10px;
+    width: 28%;
+    min-width: 84px;
+    padding: 8px 9px;
   }
-  .zf-orbit__chip b { font-size: clamp(16px, 4.5vw, 22px); }
-  .zf-orbit__chip--1 { left: 68%; top: 2%; }
-  .zf-orbit__chip--2 { left: 66%; top: 70%; }
-  .zf-orbit__chip--3 { left: 0; top: 72%; }
+  .zf-orbit__chip b { font-size: clamp(15px, 4vw, 18px); }
+  .zf-orbit__chip--1 { left: 70%; top: 2%; }
+  .zf-orbit__chip--2 { left: 68%; top: 68%; }
+  .zf-orbit__chip--3 { left: 0; top: 70%; }
 }
 
 .ib2-hero__topline {
@@ -578,11 +588,11 @@ body:has(.ib2) #privacy-blur-btn {
   width: 100%;
   height: 100%;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   overflow: hidden;
   pointer-events: none;
-  padding-bottom: 0;
+  padding: 12px 12px 16px 0;
 }
 
 .ib2-globe-toggle {
@@ -639,14 +649,14 @@ body:has(.ib2) #privacy-blur-btn {
   color: #e8e8e8;
 }
 
-/* Globo maior, encostado na base do card */
+/* Globo compacto — não engole o hero */
 .ib2-globe {
   position: relative;
-  width: min(100%, 480px);
+  width: min(100%, 300px);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  margin: 0 0 -6% 0;
+  margin: 0 0 8px 0;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -1278,17 +1288,21 @@ body:has(.ib2) #privacy-blur-btn {
     gap: 16px;
   }
   .ib2-hero {
-    height: 500px;
-    min-height: 500px;
-    column-gap: 16px;
-    padding: 30px 12px 0 32px;
+    height: 400px;
+    min-height: 400px;
+    column-gap: 12px;
+    padding: 24px 12px 0 28px;
   }
   .ib2-day,
   .ib2-metrics {
     max-width: 520px;
   }
+  .zf-orbit,
+  .zf-orbit__stage {
+    max-width: 420px;
+  }
   .ib2-globe {
-    width: min(100%, 540px);
+    width: min(100%, 320px);
   }
   .ib2-grid {
     gap: 16px;
@@ -1305,16 +1319,20 @@ body:has(.ib2) #privacy-blur-btn {
     padding-right: 40px;
   }
   .ib2-hero {
-    height: 540px;
-    min-height: 540px;
-    grid-template-columns: minmax(0, 1.2fr) minmax(380px, 1fr);
+    height: 420px;
+    min-height: 420px;
+    grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
   }
   .ib2-day,
   .ib2-metrics {
     max-width: 580px;
   }
+  .zf-orbit,
+  .zf-orbit__stage {
+    max-width: 440px;
+  }
   .ib2-globe {
-    width: min(100%, 600px);
+    width: min(100%, 340px);
   }
   .ib2-grid {
     grid-template-columns: 1.35fr 1fr 1fr;
@@ -1334,11 +1352,11 @@ body:has(.ib2) #privacy-blur-btn {
     max-width: min(100%, 2400px);
   }
   .ib2-hero {
-    height: 560px;
-    min-height: 560px;
+    height: 440px;
+    min-height: 440px;
   }
   .ib2-globe {
-    width: min(100%, 640px);
+    width: min(100%, 360px);
   }
 }
 

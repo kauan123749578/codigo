@@ -155,6 +155,30 @@
       stroke: "rgba(255,255,255,.06)",
     });
 
+    // Anel tracejado girando — presença de movimento no design
+    if (!reduced) {
+      var spin = el(svg, "g", { class: "zf-orbit-spin" });
+      el(spin, "circle", {
+        cx: CX,
+        cy: CY,
+        r: R + 10,
+        fill: "none",
+        stroke: "rgba(255,255,255,.28)",
+        "stroke-width": 1.15,
+        "stroke-dasharray": "3 14",
+        "stroke-linecap": "round",
+      });
+      el(spin, "circle", {
+        cx: CX,
+        cy: CY,
+        r: R - 38,
+        fill: "none",
+        stroke: "rgba(255,255,255,.12)",
+        "stroke-width": 0.9,
+        "stroke-dasharray": "1 18",
+      });
+    }
+
     for (var i = 0; i < 96; i++) {
       var m = i * 15;
       var p = pt(m, R);
