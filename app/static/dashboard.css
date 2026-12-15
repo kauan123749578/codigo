@@ -111,18 +111,25 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   opacity: calc(0.88 * var(--og-beam-opacity, 0));
   z-index: 1;
 }
+.ib2-kpi .og-glass-card:hover::after,
+.ib2-reels-main .og-glass-card:hover::after,
 .ib2-bottom .og-glass-card:hover::after {
   opacity: calc(1 * var(--og-beam-opacity, 0));
 }
 
 /* Fallback CSS se o JS não rodar: feixe lento + pausa (não gira 360º forever) */
+.ib2-kpi .og-glass-card:not([data-beam-js])::after,
+.ib2-reels-main .og-glass-card:not([data-beam-js])::after,
 .ib2-bottom .og-glass-card:not([data-beam-js])::after {
   --og-beam-opacity: 1;
   opacity: 0.8;
   animation: og-beam-pulse 7.5s ease-in-out infinite;
 }
+.ib2-kpi .og-glass-card:nth-child(2):not([data-beam-js])::after,
 .ib2-bottom .og-glass-card:nth-child(2):not([data-beam-js])::after { animation-delay: -1.5s; }
+.ib2-kpi .og-glass-card:nth-child(3):not([data-beam-js])::after,
 .ib2-bottom .og-glass-card:nth-child(3):not([data-beam-js])::after { animation-delay: -3s; }
+.ib2-kpi .og-glass-card:nth-child(4):not([data-beam-js])::after,
 .ib2-bottom .og-glass-card:nth-child(4):not([data-beam-js])::after { animation-delay: -4.5s; }
 .ib2-bottom .og-glass-card:nth-child(5):not([data-beam-js])::after { animation-delay: -6s; }
 
@@ -139,7 +146,11 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ib2-kpi .og-glass-card::after,
+  .ib2-reels-main .og-glass-card::after,
   .ib2-bottom .og-glass-card::after,
+  .ib2-kpi .og-glass-card:not([data-beam-js])::after,
+  .ib2-reels-main .og-glass-card:not([data-beam-js])::after,
   .ib2-bottom .og-glass-card:not([data-beam-js])::after {
     animation: none;
     opacity: 0.35;

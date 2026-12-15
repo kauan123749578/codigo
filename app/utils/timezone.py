@@ -47,6 +47,29 @@ def days_until_christmas() -> int:
     return (target - today).days
 
 
+def relative_time_brt(value: dt.datetime | None) -> str:
+    """'agora', 'há 1 min', 'há 2 h' — relativo ao agora BRT."""
+    if value is None:
+        return ""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=dt.timezone.utc)
+    now = brt_now()
+    local = value.astimezone(BRT)
+    sec = int((now - local).total_seconds())
+    if sec < 0:
+        sec = 0
+    if sec < 45:
+        return "agora"
+    if sec < 3600:
+        m = max(1, sec // 60)
+        return f"há {m} min"
+    if sec < 86400:
+        h = max(1, sec // 3600)
+        return f"há {h} h"
+    d = max(1, sec // 86400)
+    return f"há {d} d"
+
+
 def _greeting_from_hour(hour: int) -> str:
     if hour < 6:
         return "Boa madrugada"

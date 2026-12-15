@@ -272,7 +272,7 @@
 
   function stopIb2CardBeams(scope) {
     const root = scope || document;
-    root.querySelectorAll(".ib2-bottom .og-glass-card[data-beam-timer]").forEach((card) => {
+    root.querySelectorAll(".ib2-kpi .og-glass-card[data-beam-timer], .ib2-reels-main .og-glass-card[data-beam-timer], .ib2-bottom .og-glass-card[data-beam-timer]").forEach((card) => {
       const id = Number(card.dataset.beamTimer || 0);
       if (id) clearTimeout(id);
       delete card.dataset.beamTimer;
@@ -282,7 +282,7 @@
 
   function startIb2CardBeams(scope) {
     const root = scope || document;
-    const cards = root.querySelectorAll(".ib2-bottom .og-glass-card");
+    const cards = root.querySelectorAll(".ib2-kpi .og-glass-card, .ib2-reels-main .og-glass-card, .ib2-bottom .og-glass-card");
     if (!cards.length) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       cards.forEach((card) => {

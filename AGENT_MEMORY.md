@@ -332,9 +332,9 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 - CSRF: `/webhooks/tichupay` isento. Painel travado ainda pode `POST /billing/checkout`.
 - Docs: https://tichupay.com/docs
 
-### 3.8) Hero do dashboard — Visão geral
+### 3.8) Dashboard — Reels overview
 
-- Órbita SVG + globo **removidos**. Topo = `ib2-overview`: título, stamp BRT, 4 KPIs limpos (sem Natal por enquanto).
-- KPIs: `pubs_today`, `success_rate`, `accounts_count`, `active_automations` (mesmas fontes BRT do §2).
-- Helper: `format_overview_stamp()` em `app/utils/timezone.py`.
-- `_orbit_day_payload` / `dash-orbit.js` / `dash-globe.js` podem existir no repo mas **não** entram no `base.html`/hero.
+- Sem órbita/globo. Topo: 4 KPIs Reels (views / engajamento / publicados / seguidores) + gráfico + atividade ao vivo.
+- Feixe prateado na borda (= “listras” que passam) via `::after` + `startIb2CardBeams` em `.ib2-kpi`, `.ib2-reels-main` e `.ib2-bottom` — **não** hatch diagonal.
+- Períodos: `days` ∈ `{0=ontem,1,7,30,90=tudo}`. Views/likes de `PublishLog` (reel + success) com bounds BRT (§2).
+- `reels` no context de `_dashboard_context` (`_build_reels_overview`).

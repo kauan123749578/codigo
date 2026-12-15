@@ -27,7 +27,8 @@ router = APIRouter(tags=["dashboard"])
 log = logging.getLogger(__name__)
 BRT = ZoneInfo("America/Sao_Paulo")
 WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
-ALLOWED_CHART_DAYS = {1, 7, 15, 30}
+# 0 = ontem (BRT); 90 = “Tudo” (janela prática)
+ALLOWED_CHART_DAYS = {0, 1, 7, 30, 90}
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
 _AUTOMATION_DASH_COLS = (
     Automation.id,
@@ -93,10 +94,216 @@ def _maybe_enqueue_profile_pics(user_id: int, accounts: list[InstagramAccount]) 
 
 def _parse_chart_days(raw: str | int | None) -> int:
     try:
-        days = int(raw or 7)
+        days = int(raw if raw is not None else 7)
     except (TypeError, ValueError):
         return 7
     return days if days in ALLOWED_CHART_DAYS else 7
+
+
+def _period_window(chart_days: int) -> tuple[dt.date, dt.date, str]:
+    """Retorna (start_day, end_day_exclusive_label_day, period_key) em BRT."""
+    today = brt_now().date()
+    if chart_days == 0:
+        y = today - dt.timedelta(days=1)
+        return y, y, "yesterday"
+    if chart_days == 1:
+        return today, today, "today"
+    start = today - dt.timedelta(days=chart_days - 1)
+    return start, today, f"d{chart_days}"
+
+
+def _reels_metric_sums(
+    db: Session,
+    account_ids: list[int],
+    start: dt.date,
+    end: dt.date,
+) -> dict:
+    """Views/likes/count de Reels no intervalo BRT [start, end] inclusive."""
+    if not account_ids:
+        return {"views": 0, "likes": 0, "reels": 0}
+    start_dt, _ = _brt_day_bounds(start)
+    _, end_dt = _brt_day_bounds(end)
+    try:
+        row = db.execute(
+            select(
+                func.coalesce(func.sum(PublishLog.play_count), 0),
+                func.coalesce(func.sum(PublishLog.like_count), 0),
+                func.count(PublishLog.id),
+            ).where(
+                PublishLog.account_id.in_(account_ids),
+                PublishLog.status == "success",
+                PublishLog.content_type == "reel",
+                PublishLog.created_at >= _utc_naive(start_dt),
+                PublishLog.created_at < _utc_naive(end_dt),
+            )
+        ).one()
+        return {
+            "views": int(row[0] or 0),
+            "likes": int(row[1] or 0),
+            "reels": int(row[2] or 0),
+        }
+    except OperationalError as exc:
+        log.warning("reels metric sums timeout: %s", exc)
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        return {"views": 0, "likes": 0, "reels": 0}
+
+
+def _reels_hourly_chart(db: Session, account_ids: list[int], day: dt.date) -> list[dict]:
+    """Buckets 00/03/06/…/21 de views (play_count) no dia BRT."""
+    hours = list(range(0, 24, 3))
+    buckets = {h: 0 for h in hours}
+    if not account_ids:
+        return [{"label": f"{h:02d}h", "views": 0, "eng": 0} for h in hours]
+    start, end = _brt_day_bounds(day)
+    try:
+        rows = db.execute(
+            select(PublishLog.created_at, PublishLog.play_count, PublishLog.like_count).where(
+                PublishLog.account_id.in_(account_ids),
+                PublishLog.status == "success",
+                PublishLog.content_type == "reel",
+                PublishLog.created_at >= _utc_naive(start),
+                PublishLog.created_at < _utc_naive(end),
+            )
+        ).all()
+    except OperationalError as exc:
+        log.warning("reels hourly chart timeout: %s", exc)
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        rows = []
+    likes_buckets = {h: 0 for h in hours}
+    for created_at, plays, likes in rows:
+        if created_at is None:
+            continue
+        local = created_at.replace(tzinfo=dt.timezone.utc) if created_at.tzinfo is None else created_at
+        local = local.astimezone(BRT)
+        h = (local.hour // 3) * 3
+        buckets[h] = buckets.get(h, 0) + int(plays or 0)
+        likes_buckets[h] = likes_buckets.get(h, 0) + int(likes or 0)
+    out = []
+    for h in hours:
+        v = buckets[h]
+        lk = likes_buckets[h]
+        eng = round(lk / v * 100, 1) if v else 0.0
+        out.append({"label": f"{h:02d}h", "views": v, "eng": eng, "success": v})
+    return out
+
+
+def _reels_daily_views_chart(
+    db: Session, account_ids: list[int], start: dt.date, end: dt.date
+) -> list[dict]:
+    day_list = []
+    cur = start
+    while cur <= end:
+        day_list.append(cur)
+        cur += dt.timedelta(days=1)
+    if not account_ids or not day_list:
+        return [
+            {
+                "label": d.strftime("%d/%m"),
+                "views": 0,
+                "eng": 0,
+                "success": 0,
+            }
+            for d in day_list
+        ]
+    start_dt, _ = _brt_day_bounds(start)
+    _, end_dt = _brt_day_bounds(end)
+    by_day: dict[dt.date, dict] = {d: {"views": 0, "likes": 0} for d in day_list}
+    try:
+        rows = db.execute(
+            select(PublishLog.created_at, PublishLog.play_count, PublishLog.like_count).where(
+                PublishLog.account_id.in_(account_ids),
+                PublishLog.status == "success",
+                PublishLog.content_type == "reel",
+                PublishLog.created_at >= _utc_naive(start_dt),
+                PublishLog.created_at < _utc_naive(end_dt),
+            )
+        ).all()
+    except OperationalError as exc:
+        log.warning("reels daily chart timeout: %s", exc)
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        rows = []
+    for created_at, plays, likes in rows:
+        if created_at is None:
+            continue
+        d = _brt_date_from_db(created_at)
+        if d not in by_day:
+            continue
+        by_day[d]["views"] += int(plays or 0)
+        by_day[d]["likes"] += int(likes or 0)
+    out = []
+    for d in day_list:
+        v = by_day[d]["views"]
+        lk = by_day[d]["likes"]
+        eng = round(lk / v * 100, 1) if v else 0.0
+        label = WEEKDAY_LABELS[d.weekday()] if len(day_list) <= 7 else d.strftime("%d/%m")
+        out.append({"label": label, "views": v, "eng": eng, "success": v})
+    return out
+
+
+def _build_reels_overview(
+    db: Session,
+    user: User,
+    *,
+    chart_days: int,
+    account_ids: list[int],
+    active_automations: int,
+    comment_replies_total: int,
+    total_followers: int | None,
+) -> dict:
+    start, end, period_key = _period_window(chart_days)
+    cur = _reels_metric_sums(db, account_ids, start, end)
+    span = (end - start).days + 1
+    prev_end = start - dt.timedelta(days=1)
+    prev_start = prev_end - dt.timedelta(days=span - 1)
+    prev = _reels_metric_sums(db, account_ids, prev_start, prev_end)
+
+    views_growth = _growth_pct(cur["views"], prev["views"])
+    reels_growth = _growth_pct(cur["reels"], prev["reels"])
+    engagement = round(cur["likes"] / cur["views"] * 100, 1) if cur["views"] else 0.0
+    prev_eng = round(prev["likes"] / prev["views"] * 100, 1) if prev["views"] else 0.0
+    eng_delta = round(engagement - prev_eng, 1) if cur["views"] or prev["views"] else None
+
+    if period_key in ("today", "yesterday"):
+        chart_raw = _reels_hourly_chart(db, account_ids, start)
+    else:
+        chart_raw = _reels_daily_views_chart(db, account_ids, start, end)
+
+    chart, line_path, area_path, max_val = attach_chart_paths(
+        chart_raw, value_key="views", width=700, max_h=150, base_y=195
+    )
+    # segunda série (engajamento) normalizada pra overlay discreto
+    eng_chart = [{**pt, "success": pt.get("eng") or 0} for pt in chart_raw]
+    _, eng_line, _, _ = attach_chart_paths(
+        eng_chart, value_key="success", width=700, max_h=90, base_y=195
+    )
+
+    return {
+        "period_key": period_key,
+        "views_total": cur["views"],
+        "views_growth": views_growth,
+        "engagement_pct": engagement,
+        "engagement_delta": eng_delta,
+        "likes_total": cur["likes"],
+        "comment_replies_total": comment_replies_total,
+        "reels_published": cur["reels"],
+        "reels_growth": reels_growth,
+        "active_automations": int(active_automations or 0),
+        "followers_total": total_followers,
+        "chart": chart,
+        "chart_line_path": line_path,
+        "chart_area_path": area_path,
+        "chart_eng_path": eng_line,
+        "chart_max_val": max_val,
+    }
 
 
 def _brt_day_bounds(day: dt.date) -> tuple[dt.datetime, dt.datetime]:
@@ -368,7 +575,12 @@ def _chart_performance(
 ) -> list[dict]:
     days = _parse_chart_days(days)
     today = brt_now().date()
-    day_list = [today - dt.timedelta(days=i) for i in range(days - 1, -1, -1)]
+    if days == 0:
+        day_list = [today - dt.timedelta(days=1)]
+        days_for_label = 1
+    else:
+        day_list = [today - dt.timedelta(days=(days - 1 - i)) for i in range(days)]
+        days_for_label = days
     ids = account_ids if account_ids is not None else _visible_account_ids(db, user_id)
     by_day = _status_counts_for_days(db, user_id, day_list, account_ids=ids)
 
@@ -378,8 +590,8 @@ def _chart_performance(
         stats = by_day.get(d, {"success": 0, "failed": 0, "skipped": 0})
         pubs = stats["success"]
         max_val = max(max_val, pubs, stats["success"], stats["failed"])
-        # 7D: dia da semana; 15/30D: data curta para caber no eixo
-        label = WEEKDAY_LABELS[d.weekday()] if days <= 7 else d.strftime("%d/%m")
+        # 7D: dia da semana; 30/90D: data curta para caber no eixo
+        label = WEEKDAY_LABELS[d.weekday()] if days_for_label <= 7 else d.strftime("%d/%m")
         chart.append({
             "label": label,
             "date": d.strftime("%d/%m"),
@@ -701,6 +913,24 @@ def _dashboard_shell_context(chart_days: int) -> dict:
             "published": 0,
             "scheduled": 0,
         },
+        "reels": {
+            "period_key": "today",
+            "views_total": 0,
+            "views_growth": None,
+            "engagement_pct": 0.0,
+            "engagement_delta": None,
+            "likes_total": 0,
+            "comment_replies_total": 0,
+            "reels_published": 0,
+            "reels_growth": None,
+            "active_automations": 0,
+            "followers_total": None,
+            "chart": [],
+            "chart_line_path": "",
+            "chart_area_path": "",
+            "chart_eng_path": "",
+            "chart_max_val": 1,
+        },
     }
 
 
@@ -733,7 +963,10 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
     yesterday = today - dt.timedelta(days=1)
     month_start = today.replace(day=1)
     chart_days = _parse_chart_days(chart_days)
-    day_list = [today - dt.timedelta(days=i) for i in range(chart_days - 1, -1, -1)]
+    if chart_days == 0:
+        day_list = [yesterday]
+    else:
+        day_list = [today - dt.timedelta(days=(chart_days - 1 - i)) for i in range(chart_days)]
 
     try:
         account_ids = _visible_account_ids(db, user.id)
@@ -889,11 +1122,12 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
         chart_performance
     )
 
+    insights_days = 1 if chart_days in (0, 1) else chart_days
     try:
         official = user_official_insights_summary(
             db,
             user.id,
-            reel_views_days=chart_days,
+            reel_views_days=insights_days,
             include_recent_reels=False,
         )
     except OperationalError as exc:
@@ -904,7 +1138,7 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
             pass
         from app.utils.official_analytics import empty_official_summary
 
-        official = empty_official_summary(reel_views_days=chart_days)
+        official = empty_official_summary(reel_views_days=insights_days)
 
     recent_activity: list[PublishLog] = []
     recent_failures: list[PublishLog] = []
@@ -929,6 +1163,16 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
         accounts_count=len(account_ids),
         success_rate=success_rate,
         active_automations=active_automations,
+    )
+
+    reels = _build_reels_overview(
+        db,
+        user,
+        chart_days=chart_days,
+        account_ids=account_ids,
+        active_automations=active_automations,
+        comment_replies_total=comment_replies_total,
+        total_followers=official.get("total_followers"),
     )
 
     return {
@@ -957,6 +1201,7 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
         "now_brt": brt_now(),
         "official": official,
         "orbit": orbit,
+        "reels": reels,
     }
 
 

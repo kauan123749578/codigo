@@ -25,6 +25,7 @@ from app.utils.timezone import (
     format_overview_stamp,
     greeting_for_user,
     greeting_period,
+    relative_time_brt,
     to_brt,
 )
 
@@ -179,6 +180,7 @@ templates.env.globals["brt_now"] = brt_now
 templates.env.globals["format_date_header"] = format_date_header
 templates.env.globals["format_overview_stamp"] = format_overview_stamp
 templates.env.globals["days_until_christmas"] = days_until_christmas
+templates.env.filters["relative_brt"] = relative_time_brt
 templates.env.globals["user_avatar_url"] = user_avatar_url
 templates.env.globals["user_display_name"] = user_display_name
 templates.env.globals["format_interval"] = format_interval
