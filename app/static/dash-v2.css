@@ -22,22 +22,24 @@ body:has(.ib2) .shark-content {
   /* Preenche a área útil; teto suave só em ultrawide absurdo */
   max-width: min(100%, 2200px);
   margin-inline: auto;
-  isolation: isolate;
 }
 
-/* Marca d'água — estrela atrás / através dos cards (como no mock) */
+/* Marca d'água — fixa no centro da área do painel (não rola com o scroll) */
 .ib2-mark {
-  position: absolute;
-  left: 42%;
-  top: 52%;
+  position: fixed;
+  left: calc(var(--sidebar-w, 58px) + (100vw - var(--sidebar-w, 58px)) / 2);
+  top: 50%;
   transform: translate(-50%, -50%);
-  width: min(85vw, 820px);
+  width: min(70vw, 680px);
   aspect-ratio: 1;
   z-index: 0;
   pointer-events: none;
   user-select: none;
   display: grid;
   place-items: center;
+}
+body:has(.app.sidebar-expanded) .ib2-mark {
+  left: calc(var(--sidebar-w-open, 248px) + (100vw - var(--sidebar-w-open, 248px)) / 2);
 }
 .ib2-mark::before {
   content: "";
@@ -46,8 +48,8 @@ body:has(.ib2) .shark-content {
   border-radius: 50%;
   background: radial-gradient(
     circle at center,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(230, 230, 240, 0.1) 22%,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(230, 230, 240, 0.09) 22%,
     rgba(255, 255, 255, 0.03) 48%,
     transparent 70%
   );
@@ -59,33 +61,32 @@ body:has(.ib2) .shark-content {
   width: 68%;
   height: 68%;
   object-fit: contain;
-  opacity: 0.2;
+  opacity: 0.18;
   filter:
-    drop-shadow(0 0 18px rgba(255, 255, 255, 0.45))
-    drop-shadow(0 0 48px rgba(255, 255, 255, 0.25))
-    drop-shadow(0 0 90px rgba(255, 255, 255, 0.12))
-    brightness(1.25);
+    drop-shadow(0 0 18px rgba(255, 255, 255, 0.4))
+    drop-shadow(0 0 48px rgba(255, 255, 255, 0.2))
+    drop-shadow(0 0 90px rgba(255, 255, 255, 0.1))
+    brightness(1.2);
 }
 .ib2 > :not(.ib2-mark) {
   position: relative;
   z-index: 1;
 }
-@media (max-width: 1100px) {
+@media (max-width: 900px) {
   .ib2-mark {
-    width: min(90vw, 560px);
     left: 50%;
-    top: 44%;
+    width: min(78vw, 480px);
   }
+  body:has(.app.sidebar-expanded) .ib2-mark { left: 50%; }
   .ib2-mark svg,
-  .ib2-mark img { opacity: 0.16; }
+  .ib2-mark img { opacity: 0.14; }
 }
 @media (max-width: 640px) {
   .ib2-mark {
-    width: min(96vw, 400px);
-    top: 34%;
+    width: min(88vw, 360px);
   }
   .ib2-mark svg,
-  .ib2-mark img { opacity: 0.12; }
+  .ib2-mark img { opacity: 0.11; }
 }
 
 /* Topbar: períodos | saudação centro | ações */
