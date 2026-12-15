@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=56" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=57" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -23,65 +23,75 @@
 
 {% block content %}
 {% set dash_empty = (accounts_count|default(0) == 0) %}
+{% set xmas_days = days_until_christmas() %}
 
 <div class="ib2">
 
-  <section class="ib2-hero" id="ib2-hero">
-    <canvas id="dash-hero-fx" class="ib2-hero__fx" aria-hidden="true"></canvas>
-    <div class="ib2-hero__copy">
-      {% set orbit_data = orbit if orbit is defined and orbit else {"contas": accounts_count|default(0), "taxa": success_rate|default(0), "auto": active_automations|default(0), "posts": [], "published": pubs_today|default(0), "scheduled": 0} %}
-      <div
-        class="zf-orbit"
-        id="zf-orbit"
-        data-orbit='{{ orbit_data | tojson }}'
-      >
-        <div class="zf-orbit__top">
-          <h4 class="zf-orbit__kicker">PUBLICAÇÕES</h4>
-          <span class="zf-orbit__pill"><i></i> HOJE · BRT</span>
-        </div>
-        <div class="zf-orbit__stage">
-          <svg
-            id="zf-orbit-svg"
-            class="zf-orbit__svg"
-            viewBox="0 0 560 460"
-            role="img"
-            aria-label="Publicações de hoje"
-          ></svg>
-          <div class="zf-orbit__ctr">
-            <b id="zf-orbit-num">0</b>
-            <span>PUBLICAÇÕES HOJE</span>
-            <small id="zf-orbit-sub">Nenhuma publicação ainda hoje</small>
-          </div>
-          <div class="zf-orbit__chip zf-orbit__chip--1">
-            <i>01 · CONTAS</i>
-            <b id="zf-orbit-v1">0</b>
-            <small>conectadas</small>
-          </div>
-          <div class="zf-orbit__chip zf-orbit__chip--2">
-            <i>02 · TAXA</i>
-            <b id="zf-orbit-v2">0.0%</b>
-            <small>de sucesso</small>
-            <div class="zf-orbit__bar"><u id="zf-orbit-bar"></u></div>
-          </div>
-          <div class="zf-orbit__chip zf-orbit__chip--3">
-            <i>03 · AUTOMAÇÕES</i>
-            <b id="zf-orbit-v3">0</b>
-            <small>ativas hoje</small>
-          </div>
-        </div>
-      </div>
+  <section class="ib2-overview" id="ib2-hero">
+    <div class="ib2-xmas-lights" aria-hidden="true">
+      {% for i in range(18) %}
+      <span class="ib2-xmas-bulb ib2-xmas-bulb--{{ loop.index0 % 5 }}"></span>
+      {% endfor %}
+    </div>
+    <div class="ib2-snowflakes" aria-hidden="true">
+      {% for i in range(12) %}
+      <i style="--d:{{ loop.index0 }};--x:{{ (loop.index0 * 8 + 7) % 100 }}"></i>
+      {% endfor %}
     </div>
 
-    <div class="ib2-hero__globe">
-      <label class="ib2-globe-toggle" title="Girar o planeta o tempo todo">
-        <input type="checkbox" id="dash-globe-spin" />
-        <span class="ib2-globe-toggle__ui" aria-hidden="true"></span>
-        <span class="ib2-globe-toggle__label">Girar</span>
-      </label>
-      <div class="ib2-globe" id="dash-globe" title="Arraste · hover gira · switch = sempre girando" data-br-label="Brasil{% if pubs_today|default(0) > 0 %} · {{ pubs_today }}{% endif %}">
-        <canvas id="dash-globe-canvas" width="640" height="640" aria-hidden="true"></canvas>
-        <div class="ib2-globe-flags" id="dash-globe-flags"></div>
+    <header class="ib2-overview__head">
+      <div class="ib2-overview__titles">
+        <h1 class="ib2-overview__title">Visão geral</h1>
+        <p class="ib2-overview__stamp">{{ format_overview_stamp() }}</p>
       </div>
+      <div class="ib2-overview__aside">
+        <span class="ib2-xmas-pill" title="Contagem regressiva pro Natal">
+          <span class="ib2-xmas-pill__ico" aria-hidden="true">❄</span>
+          {% if xmas_days == 0 %}
+            Feliz Natal!
+          {% elif xmas_days == 1 %}
+            Natal amanhã
+          {% else %}
+            Natal em {{ xmas_days }} dias
+          {% endif %}
+        </span>
+        <span class="ib2-live"><i></i> Ao vivo · BRT</span>
+      </div>
+    </header>
+
+    <div class="ib2-kpi" role="list">
+      <article class="ib2-kpi__card has-snow" role="listitem">
+        <span class="ib2-kpi__label">Publicações hoje</span>
+        <strong class="ib2-kpi__value" id="kpi-pubs">{{ pubs_today|default(0) }}</strong>
+        {% if pubs_growth is not none %}
+        <span class="ib2-kpi__hint {% if pubs_growth >= 0 %}is-up{% else %}is-down{% endif %}">
+          {% if pubs_growth >= 0 %}+{% endif %}{{ pubs_growth }}% vs ontem
+        </span>
+        {% else %}
+        <span class="ib2-kpi__hint">BRT · dia atual</span>
+        {% endif %}
+      </article>
+      <article class="ib2-kpi__card has-snow" role="listitem">
+        <span class="ib2-kpi__label">Taxa de sucesso</span>
+        <strong class="ib2-kpi__value" id="kpi-rate">{{ '%.1f'|format(success_rate|default(0)) }}%</strong>
+        {% if rate_delta is not none %}
+        <span class="ib2-kpi__hint {% if rate_delta >= 0 %}is-up{% else %}is-down{% endif %}">
+          {% if rate_delta >= 0 %}+{% endif %}{{ rate_delta }} pp vs ontem
+        </span>
+        {% else %}
+        <span class="ib2-kpi__hint">Publicações do dia</span>
+        {% endif %}
+      </article>
+      <article class="ib2-kpi__card has-snow" role="listitem">
+        <span class="ib2-kpi__label">Contas conectadas</span>
+        <strong class="ib2-kpi__value" id="kpi-accounts">{{ accounts_count|default(0) }}</strong>
+        <span class="ib2-kpi__hint">Ativas no painel</span>
+      </article>
+      <article class="ib2-kpi__card has-snow" role="listitem">
+        <span class="ib2-kpi__label">Automações ativas</span>
+        <strong class="ib2-kpi__value" id="kpi-autos">{{ active_automations|default(0) }}</strong>
+        <span class="ib2-kpi__hint">Rodando agora</span>
+      </article>
     </div>
   </section>
 
@@ -253,7 +263,7 @@
 <script>
 (function () {
   function bindPeriodFade() {
-    const hero = document.getElementById("ib2-hero");
+    var hero = document.getElementById("ib2-hero");
     if (!hero) return;
     document.querySelectorAll(".ib2-periods a[data-nav]").forEach(function (a) {
       if (a.dataset.fadeBound === "1") return;
@@ -265,9 +275,6 @@
   }
   function boot() {
     bindPeriodFade();
-    if (window.ZayonOrbit && typeof window.ZayonOrbit.boot === "function") {
-      window.ZayonOrbit.boot();
-    }
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

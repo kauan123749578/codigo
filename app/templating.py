@@ -18,7 +18,15 @@ from app.utils.intervals import interval_label
 from app.utils.calendar_schedule import format_calendar_times_label
 from app.utils.formatters import format_count, format_interval, status_badge_class, status_label
 from app.utils.comment_auto_reply import messages_for_textarea as comment_reply_messages_text
-from app.utils.timezone import brt_now, format_date_header, greeting_for_user, greeting_period, to_brt
+from app.utils.timezone import (
+    brt_now,
+    days_until_christmas,
+    format_date_header,
+    format_overview_stamp,
+    greeting_for_user,
+    greeting_period,
+    to_brt,
+)
 
 
 def automation_playlist_names(automation) -> list[str]:
@@ -169,6 +177,8 @@ templates.env.globals["greeting_for_user"] = greeting_for_user
 templates.env.globals["greeting_period"] = greeting_period
 templates.env.globals["brt_now"] = brt_now
 templates.env.globals["format_date_header"] = format_date_header
+templates.env.globals["format_overview_stamp"] = format_overview_stamp
+templates.env.globals["days_until_christmas"] = days_until_christmas
 templates.env.globals["user_avatar_url"] = user_avatar_url
 templates.env.globals["user_display_name"] = user_display_name
 templates.env.globals["format_interval"] = format_interval

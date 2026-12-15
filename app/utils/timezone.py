@@ -12,12 +12,39 @@ MONTHS_PT = [
     "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 ]
 
+WEEKDAYS_PT = [
+    "segunda-feira",
+    "terça-feira",
+    "quarta-feira",
+    "quinta-feira",
+    "sexta-feira",
+    "sábado",
+    "domingo",
+]
+
 
 def format_date_header() -> str:
     """Ex.: '4 DE JULHO DE 2026' em BRT (uppercase)."""
     now = brt_now()
     month = MONTHS_PT[now.month - 1].upper()
     return f"{now.day} DE {month} DE {now.year}"
+
+
+def format_overview_stamp() -> str:
+    """Ex.: 'Segunda-feira, 14 de dezembro · atualizado às 23:05' (BRT)."""
+    now = brt_now()
+    weekday = WEEKDAYS_PT[now.weekday()].capitalize()
+    month = MONTHS_PT[now.month - 1]
+    return f"{weekday}, {now.day} de {month} · atualizado às {now.strftime('%H:%M')}"
+
+
+def days_until_christmas() -> int:
+    """Dias até 25/12 (BRT). Se já passou, conta pro próximo ano."""
+    today = brt_now().date()
+    target = dt.date(today.year, 12, 25)
+    if today > target:
+        target = dt.date(today.year + 1, 12, 25)
+    return (target - today).days
 
 
 def _greeting_from_hour(hour: int) -> str:
