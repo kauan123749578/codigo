@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=57" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=58" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -23,44 +23,22 @@
 
 {% block content %}
 {% set dash_empty = (accounts_count|default(0) == 0) %}
-{% set xmas_days = days_until_christmas() %}
 
 <div class="ib2">
 
   <section class="ib2-overview" id="ib2-hero">
-    <div class="ib2-xmas-lights" aria-hidden="true">
-      {% for i in range(18) %}
-      <span class="ib2-xmas-bulb ib2-xmas-bulb--{{ loop.index0 % 5 }}"></span>
-      {% endfor %}
-    </div>
-    <div class="ib2-snowflakes" aria-hidden="true">
-      {% for i in range(12) %}
-      <i style="--d:{{ loop.index0 }};--x:{{ (loop.index0 * 8 + 7) % 100 }}"></i>
-      {% endfor %}
-    </div>
-
     <header class="ib2-overview__head">
       <div class="ib2-overview__titles">
         <h1 class="ib2-overview__title">Visão geral</h1>
         <p class="ib2-overview__stamp">{{ format_overview_stamp() }}</p>
       </div>
       <div class="ib2-overview__aside">
-        <span class="ib2-xmas-pill" title="Contagem regressiva pro Natal">
-          <span class="ib2-xmas-pill__ico" aria-hidden="true">❄</span>
-          {% if xmas_days == 0 %}
-            Feliz Natal!
-          {% elif xmas_days == 1 %}
-            Natal amanhã
-          {% else %}
-            Natal em {{ xmas_days }} dias
-          {% endif %}
-        </span>
         <span class="ib2-live"><i></i> Ao vivo · BRT</span>
       </div>
     </header>
 
     <div class="ib2-kpi" role="list">
-      <article class="ib2-kpi__card has-snow" role="listitem">
+      <article class="ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Publicações hoje</span>
         <strong class="ib2-kpi__value" id="kpi-pubs">{{ pubs_today|default(0) }}</strong>
         {% if pubs_growth is not none %}
@@ -71,7 +49,7 @@
         <span class="ib2-kpi__hint">BRT · dia atual</span>
         {% endif %}
       </article>
-      <article class="ib2-kpi__card has-snow" role="listitem">
+      <article class="ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Taxa de sucesso</span>
         <strong class="ib2-kpi__value" id="kpi-rate">{{ '%.1f'|format(success_rate|default(0)) }}%</strong>
         {% if rate_delta is not none %}
@@ -82,12 +60,12 @@
         <span class="ib2-kpi__hint">Publicações do dia</span>
         {% endif %}
       </article>
-      <article class="ib2-kpi__card has-snow" role="listitem">
+      <article class="ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Contas conectadas</span>
         <strong class="ib2-kpi__value" id="kpi-accounts">{{ accounts_count|default(0) }}</strong>
         <span class="ib2-kpi__hint">Ativas no painel</span>
       </article>
-      <article class="ib2-kpi__card has-snow" role="listitem">
+      <article class="ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Automações ativas</span>
         <strong class="ib2-kpi__value" id="kpi-autos">{{ active_automations|default(0) }}</strong>
         <span class="ib2-kpi__hint">Rodando agora</span>

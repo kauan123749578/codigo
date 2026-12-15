@@ -332,9 +332,9 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 - CSRF: `/webhooks/tichupay` isento. Painel travado ainda pode `POST /billing/checkout`.
 - Docs: https://tichupay.com/docs
 
-### 3.8) Hero do dashboard — Visão geral (Natal)
+### 3.8) Hero do dashboard — Visão geral
 
-- Órbita SVG + globo **removidos** do topo (user rejeitou). Topo = `ib2-overview`: título, stamp BRT, pill “Natal em X dias”, 4 KPIs com neve + pisca-pisca.
+- Órbita SVG + globo **removidos**. Topo = `ib2-overview`: título, stamp BRT, 4 KPIs limpos (sem Natal por enquanto).
 - KPIs: `pubs_today`, `success_rate`, `accounts_count`, `active_automations` (mesmas fontes BRT do §2).
-- Helpers: `format_overview_stamp()`, `days_until_christmas()` em `app/utils/timezone.py`.
+- Helper: `format_overview_stamp()` em `app/utils/timezone.py`.
 - `_orbit_day_payload` / `dash-orbit.js` / `dash-globe.js` podem existir no repo mas **não** entram no `base.html`/hero.
