@@ -1,4 +1,4 @@
-"""Checkout PIX de planos via TichuPay."""
+"""Checkout PIX de planos via WiinPay (fallback TichuPay legado)."""
 from __future__ import annotations
 
 import base64
@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from app.billing import tichupay
+from app.billing import tichupay, wiinpay
 from app.billing.plans import charge_amount, get_plan, normalize_cycle, paid_days
 from app.config import settings
 from app.deps import get_auth_user, maybe_auth_user
@@ -29,9 +29,22 @@ log = logging.getLogger(__name__)
 
 _POST_LOGIN_NEXT = "post_login_next"
 
+
+def _pix_configured() -> bool:
+    return wiinpay.configured() or tichupay.configured()
+
+
+def _active_gateway() -> str:
+    if wiinpay.configured():
+        return "wiinpay"
+    if tichupay.configured():
+        return "tichupay"
+    return ""
+
+
 @dataclass
 class _DemoPayment:
-    """Pagamento fake só para prévia visual do checkout (sem TichuPay)."""
+    """Pagamento fake só para prévia visual do checkout (sem gateway)."""
 
     external_id: str
     pix_copia_cola: str
@@ -114,7 +127,14 @@ def _public_base(request: Request) -> str:
 
 
 def _webhook_url(request: Request) -> str:
-    return f"{_public_base(request)}/webhooks/tichupay"
+    base = _public_base(request)
+    if _active_gateway() == "wiinpay":
+        url = f"{base}/webhooks/wiinpay"
+        token = (settings.wiinpay_webhook_token or "").strip()
+        if token:
+            url = f"{url}?token={quote(token, safe='')}"
+        return url
+    return f"{base}/webhooks/tichupay"
 
 
 def _parse_expires(raw: object) -> Optional[dt.datetime]:
@@ -240,16 +260,35 @@ def _create_plan_pix(
     guest_name: str | None = None,
 ) -> PlanPayment:
     external_id = f"zf-{user.id}-{plan_obj.id}-{cycle}-{secrets.token_hex(4)}"
-    tx = tichupay.create_pix(
-        amount=amount,
-        external_id=external_id,
-        description=f"ZayonFlow {plan_obj.name} ({'anual' if cycle == 'a' else 'mensal'})",
-        webhook_url=_webhook_url(request),
-        customer_id=str(user.id),
-        customer_name=guest_name or user.display_name or user.username,
-        product_id=f"plan-{plan_obj.id}-{cycle}",
-        product_name=f"Plano {plan_obj.name}",
-    )
+    desc = f"ZayonFlow {plan_obj.name} ({'anual' if cycle == 'a' else 'mensal'})"
+    hook = _webhook_url(request)
+    cust_name = (guest_name or user.display_name or user.username or "Cliente").strip()
+    cust_email = (guest_email or user.email or "").strip() or f"user{user.id}@zayonflow.local"
+    gw = _active_gateway()
+
+    if gw == "wiinpay":
+        tx = wiinpay.create_pix(
+            amount=amount,
+            external_id=external_id,
+            description=desc,
+            webhook_url=hook,
+            customer_name=cust_name,
+            customer_email=cust_email,
+        )
+        dump = wiinpay.dumps_safe(tx)
+    else:
+        tx = tichupay.create_pix(
+            amount=amount,
+            external_id=external_id,
+            description=desc,
+            webhook_url=hook,
+            customer_id=str(user.id),
+            customer_name=cust_name,
+            product_id=f"plan-{plan_obj.id}-{cycle}",
+            product_name=f"Plano {plan_obj.name}",
+        )
+        dump = tichupay.dumps_safe(tx)
+
     payment = PlanPayment(
         user_id=user.id,
         external_id=str(tx.get("external_id") or external_id),
@@ -262,7 +301,7 @@ def _create_plan_pix(
         pix_copia_cola=tx.get("pix_copia_cola"),
         qr_code_base64=tx.get("qr_code_base64"),
         expires_at=_parse_expires(tx.get("expires_at")),
-        response_json=tichupay.dumps_safe(tx),
+        response_json=dump,
         guest_email=(guest_email or user.email or None),
         guest_name=(guest_name or user.display_name or None),
     )
@@ -287,8 +326,8 @@ def checkout_page(
     amount = charge_amount(plan_obj, cycle_n)
     next_url = f"/billing/checkout?plan={plan_obj.id}&cycle={cycle_n}"
 
-    # Sem TichuPay: prévia visual com QR + copia e cola fake.
-    if not tichupay.configured():
+    # Sem gateway: prévia visual com QR + copia e cola fake.
+    if not _pix_configured():
         return templates.TemplateResponse(
             "billing_checkout.html",
             _checkout_ctx(
@@ -316,7 +355,7 @@ def checkout_page(
                     cycle=cycle_n,
                     amount=amount,
                 )
-            except tichupay.TichuPayError as exc:
+            except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
                 log.warning("checkout GET create failed user=%s: %s", user.id, exc)
                 error = f"Não foi possível gerar o PIX: {exc}"
         return templates.TemplateResponse(
@@ -369,7 +408,7 @@ async def checkout_create(
     guest_name = str(form.get("guest_name") or "").strip()[:120]
     guest_email = str(form.get("guest_email") or "").strip()
 
-    if not tichupay.configured():
+    if not _pix_configured():
         return templates.TemplateResponse(
             "billing_checkout.html",
             _checkout_ctx(
@@ -494,7 +533,7 @@ async def checkout_create(
                 guest_email=guest_email or user.email,
                 guest_name=guest_name or user.display_name,
             )
-        except tichupay.TichuPayError as exc:
+        except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
             log.warning("checkout create failed user=%s: %s", user.id, exc)
             error = f"Não foi possível gerar o PIX: {exc}"
 
@@ -566,34 +605,46 @@ def billing_test_pix(
     db: Session = Depends(get_db),
     user: User = Depends(get_auth_user),
 ):
-    """Owner-only: gera PIX avulso via TichuPay (teste de API, não libera plano)."""
+    """Owner-only: gera PIX avulso (teste de API, não libera plano)."""
     if not bool(getattr(user, "is_owner", False)):
         return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
-    if not tichupay.configured():
-        return JSONResponse({"ok": False, "error": "tichupay_not_configured"}, status_code=503)
+    if not _pix_configured():
+        return JSONResponse({"ok": False, "error": "pix_not_configured"}, status_code=503)
     amt = round(float(amount), 2)
-    if amt < 1 or amt > 5000:
+    if amt < 3 or amt > 5000:
         return JSONResponse({"ok": False, "error": "amount_out_of_range"}, status_code=400)
     external_id = f"zf-test-{user.id}-{secrets.token_hex(4)}"
+    gw = _active_gateway()
     try:
-        tx = tichupay.create_pix(
-            amount=amt,
-            external_id=external_id,
-            description=f"ZayonFlow teste PIX R${amt:.2f}",
-            webhook_url=_webhook_url(request),
-            customer_id=str(user.id),
-            customer_name=user.display_name or user.username,
-            product_id="test-pix",
-            product_name="Teste API",
-        )
-    except tichupay.TichuPayError as exc:
+        if gw == "wiinpay":
+            tx = wiinpay.create_pix(
+                amount=amt,
+                external_id=external_id,
+                description=f"ZayonFlow teste PIX R${amt:.2f}",
+                webhook_url=_webhook_url(request),
+                customer_name=user.display_name or user.username or "Owner",
+                customer_email=(user.email or "owner@zayonflow.com"),
+            )
+        else:
+            tx = tichupay.create_pix(
+                amount=amt,
+                external_id=external_id,
+                description=f"ZayonFlow teste PIX R${amt:.2f}",
+                webhook_url=_webhook_url(request),
+                customer_id=str(user.id),
+                customer_name=user.display_name or user.username,
+                product_id="test-pix",
+                product_name="Teste API",
+            )
+    except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
         return JSONResponse(
-            {"ok": False, "error": str(exc), "code": getattr(exc, "code", None)},
+            {"ok": False, "error": str(exc), "code": getattr(exc, "code", None), "gateway": gw},
             status_code=502,
         )
     return JSONResponse(
         {
             "ok": True,
+            "gateway": gw,
             "external_id": tx.get("external_id") or external_id,
             "amount": amt,
             "status": tx.get("status"),
@@ -637,8 +688,85 @@ def checkout_status(
     )
 
 
+def _finalize_paid_payment(
+    request: Request,
+    db: Session,
+    payment: PlanPayment,
+    *,
+    tx_id: str | None,
+    source: str,
+) -> None:
+    if tx_id and not payment.provider_tx_id:
+        payment.provider_tx_id = tx_id
+    already_paid = bool(payment.paid)
+    _activate_payment(db, payment)
+    try:
+        from app.utils.account_activation import send_activation_for_payment
+
+        if not already_paid or not payment.activation_email_sent_at:
+            send_activation_for_payment(
+                db,
+                payment,
+                public_base=_public_base(request),
+                force=False,
+            )
+    except Exception as exc:
+        log.warning(
+            "activation email after webhook failed payment=%s source=%s: %s",
+            payment.id,
+            source,
+            exc,
+        )
+    db.commit()
+    log.info(
+        "%s payment confirmed user=%s plan=%s external_id=%s",
+        source,
+        payment.user_id,
+        payment.plan_id,
+        payment.external_id,
+    )
+
+
+@router.post("/webhooks/wiinpay")
+async def wiinpay_webhook(request: Request, db: Session = Depends(get_db)):
+    token = (request.query_params.get("token") or "").strip()
+    if not wiinpay.verify_webhook_token(token or None):
+        return JSONResponse({"ok": False, "error": "invalid_token"}, status_code=401)
+
+    raw = await request.body()
+    try:
+        body = json.loads(raw.decode("utf-8") or "{}")
+    except Exception:
+        return JSONResponse({"ok": False, "error": "bad_json"}, status_code=400)
+
+    if not isinstance(body, dict):
+        return JSONResponse({"ok": False, "error": "bad_payload"}, status_code=400)
+
+    paid, external_id, tx_id = wiinpay.parse_payment_event(body)
+    if not paid:
+        return JSONResponse({"ok": True, "ignored": "not_paid"})
+
+    payment = None
+    if external_id:
+        payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id))
+    if payment is None and tx_id:
+        payment = db.scalar(select(PlanPayment).where(PlanPayment.provider_tx_id == tx_id))
+
+    if payment is None:
+        log.warning(
+            "wiinpay webhook payment não encontrado external_id=%s tx=%s",
+            external_id,
+            tx_id,
+        )
+        return JSONResponse({"ok": True, "ignored": "unknown_payment"})
+
+    _finalize_paid_payment(request, db, payment, tx_id=tx_id, source="wiinpay")
+    return JSONResponse({"ok": True})
+
+
 @router.post("/webhooks/tichupay")
 async def tichupay_webhook(request: Request, db: Session = Depends(get_db)):
+    """Legado — mantido se ainda houver cobranças TichuPay pendentes."""
     raw = await request.body()
     sig = request.headers.get("x-webhook-signature")
     if not tichupay.verify_webhook_signature(raw, sig):
@@ -672,35 +800,7 @@ async def tichupay_webhook(request: Request, db: Session = Depends(get_db)):
         log.warning("tichupay webhook payment não encontrado external_id=%s", external_id)
         return JSONResponse({"ok": True, "ignored": "unknown_payment"})
 
-    if tx_id and not payment.provider_tx_id:
-        payment.provider_tx_id = tx_id
-
-    already_paid = bool(payment.paid)
-    _activate_payment(db, payment)
-    # E-mail de ativação é best-effort — nunca reverte o pagamento.
-    try:
-        from app.utils.account_activation import send_activation_for_payment
-
-        if not already_paid or not payment.activation_email_sent_at:
-            send_activation_for_payment(
-                db,
-                payment,
-                public_base=_public_base(request),
-                force=False,
-            )
-    except Exception as exc:
-        log.warning(
-            "activation email after webhook failed payment=%s: %s",
-            payment.id,
-            exc,
-        )
-    db.commit()
-    log.info(
-        "tichupay payment confirmed user=%s plan=%s external_id=%s",
-        payment.user_id,
-        payment.plan_id,
-        payment.external_id,
-    )
+    _finalize_paid_payment(request, db, payment, tx_id=tx_id, source="tichupay")
     return JSONResponse({"ok": True})
 
 

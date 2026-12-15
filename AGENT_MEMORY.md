@@ -330,14 +330,14 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 
 ---
 
-### 3.7) TichuPay — gateway PIX dos planos (2026-12-13)
+### 3.7) PIX planos — WiinPay (2026-12-15; TichuPay legado)
 
-- Credenciais: `TICHUPAY_API_KEY`, `TICHUPAY_WEBHOOK_SECRET`, opcional `TICHUPAY_BASE_URL` / `PUBLIC_BASE_URL`.
-- Fluxo: `POST /api/pix/create` → checkout `/billing/checkout` → webhook `POST /webhooks/tichupay` (`payment.confirmed` + HMAC) → libera `billing_blocked`, seta `plan_id` / `plan_paid_until` / `account_limit`.
-- CSRF: `/webhooks/tichupay` isento. Painel travado ainda pode `POST /billing/checkout`.
-- Docs: https://tichupay.com/docs
-- **Armadilha (2026-12-15):** `_issue_exclusive_session` fazia `session.clear()` e apagava `post_login_next` — login com 2FA caía no dashboard em vez do checkout.
-- **Guest checkout + Resend (2026-12-15):** anônimo informa nome/e-mail → cria/associa `User` → PIX → webhook ativa plano → se `must_set_password`, e-mail Resend com token (hash em `password_reset_tokens.purpose=activation`, 30 min) → `/activate-password`. Env: `RESEND_API_KEY`, `EMAIL_FROM`, `APP_BASE_URL`. Histórico: `email_delivery_logs`. Admin: badge “aguardando senha” + reenvio.
+- **Ativo:** WiinPay se `WIINPAY_API_KEY` setada; senão TichuPay se `TICHUPAY_API_KEY`.
+- WiinPay: `POST https://api-v2.wiinpay.com.br/payment/create` (api_key no body) → webhook `POST /webhooks/wiinpay` (URL no create; opcional `?token=` via `WIINPAY_WEBHOOK_TOKEN`). Sem cadastro de webhook no painel WiinPay.
+- TichuPay legado: `/webhooks/tichupay` + HMAC. Conta TichuPay tinha teto ~R$100 — Master/Creator quebravam.
+- Fluxo: checkout → PIX → webhook → libera plano + e-mail ativação se `must_set_password`.
+- Env: `WIINPAY_API_KEY`, `PUBLIC_BASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_BASE_URL`.
+- **Guest checkout + Resend:** nome/e-mail → User → PIX → webhook → `/activate-password`.
 
 ### 3.8) Dashboard — Reels overview
 

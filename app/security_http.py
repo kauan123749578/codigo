@@ -30,6 +30,7 @@ _CSRF_EXEMPT_PREFIXES = (
     "/instagram/conectar",
     "/api/extension/",
     "/webhooks/tichupay",
+    "/webhooks/wiinpay",
 )
 
 # Login/registro: form clássico; atrás de proxy a sessão às vezes não volta no 1º POST.

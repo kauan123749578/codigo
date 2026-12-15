@@ -130,7 +130,13 @@ class Settings(BaseSettings):
     email_from: str = ""  # ex.: ZayonFlow <onboarding@seu-dominio.com>
     app_base_url: str = ""  # ex.: https://zayonflow.com (links nos e-mails)
 
-    # TichuPay (PIX) — https://tichupay.com/docs
+    # WiinPay (PIX planos) — https://api-v2.wiinpay.com.br
+    wiinpay_api_key: str = ""
+    wiinpay_base_url: str = "https://api-v2.wiinpay.com.br"
+    # Opcional: ?token= nas URLs /webhooks/wiinpay
+    wiinpay_webhook_token: str = ""
+
+    # TichuPay (legado; só se WIINPAY_API_KEY vazia)
     tichupay_api_key: str = ""
     tichupay_webhook_secret: str = ""
     tichupay_base_url: str = "https://tichupay.com"
