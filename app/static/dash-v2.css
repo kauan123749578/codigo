@@ -25,26 +25,44 @@ body:has(.ib2) .shark-content {
   isolation: isolate;
 }
 
-/* Marca d'água — estrela atrás dos cards (só na área do conteúdo) */
+/* Marca d'água — estrela luminosa atrás dos cards (estilo mock) */
 .ib2-mark {
   position: absolute;
-  left: 50%;
-  top: 42%;
+  left: 46%;
+  top: 48%;
   transform: translate(-50%, -50%);
-  width: min(58vw, 560px);
+  width: min(72vw, 720px);
   aspect-ratio: 1;
   z-index: 0;
   pointer-events: none;
   user-select: none;
-  opacity: 0.055;
-  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.12) 0%, transparent 62%);
+  display: grid;
+  place-items: center;
+}
+.ib2-mark::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(220, 220, 230, 0.07) 28%,
+    transparent 68%
+  );
+  filter: blur(2px);
 }
 .ib2-mark img {
+  position: relative;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 72%;
+  height: 72%;
   object-fit: contain;
-  filter: brightness(1.05) contrast(0.95);
+  opacity: 0.11;
+  filter:
+    drop-shadow(0 0 28px rgba(255, 255, 255, 0.22))
+    drop-shadow(0 0 64px rgba(255, 255, 255, 0.1))
+    brightness(1.15);
 }
 .ib2 > :not(.ib2-mark) {
   position: relative;
@@ -52,20 +70,24 @@ body:has(.ib2) .shark-content {
 }
 @media (max-width: 1100px) {
   .ib2-mark {
-    width: min(70vw, 420px);
-    top: 36%;
-    opacity: 0.045;
+    width: min(80vw, 520px);
+    left: 50%;
+    top: 40%;
   }
+  .ib2-mark img { opacity: 0.09; }
 }
 @media (max-width: 640px) {
   .ib2-mark {
-    width: min(78vw, 320px);
-    top: 30%;
-    opacity: 0.04;
+    width: min(88vw, 380px);
+    top: 32%;
   }
+  .ib2-mark img { opacity: 0.07; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ib2-mark { opacity: 0.04; }
+  .ib2-mark img {
+    opacity: 0.08;
+    filter: none;
+  }
 }
 
 /* Topbar: períodos | saudação centro | ações */
