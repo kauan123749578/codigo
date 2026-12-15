@@ -3301,14 +3301,6 @@
       const files = videoInput?.files ? Array.from(videoInput.files) : [];
       const isReel = contentType?.value === "reel";
       const isPhoto = contentType?.value === "photo";
-      const captionField = form.querySelector('[name="caption"]');
-      const captionText = (captionField?.value || "").trim();
-      if ((isReel || isPhoto) && !captionText) {
-        e.preventDefault();
-        alert("Legenda obrigatória. Cole o texto do Reel/Foto antes de criar.");
-        captionField?.focus();
-        return;
-      }
       if (!files.length) {
         e.preventDefault();
         alert(isReel

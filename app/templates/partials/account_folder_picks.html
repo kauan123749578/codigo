@@ -1,5 +1,5 @@
 {% if folders %}
-<div class="account-folder-picks">
+<div class="account-folder-picks" data-account-folder-pick>
   <span class="account-folder-picks-label">Pastas</span>
   {% for f in folders %}
   <button type="button" class="folder-pick-chip" data-ids="{{ folder_account_ids.get(f.id, [])|join(',') }}">

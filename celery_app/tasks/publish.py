@@ -1148,22 +1148,7 @@ def publish_to_account(
         content_type = automation.content_type or "reel"
         username = account.username
         owner_user_id = automation.user_id
-        if content_type in ("reel", "photo") and not caption:
-            log.error(
-                "PLAYLIST %s ABORT EMPTY CAPTION automation=%s account=%s — NÃO publica Reel/Foto sem legenda",
-                PLAYLIST_CODE,
-                automation_id,
-                username,
-            )
-            _log_failure(
-                automation_id,
-                account.id,
-                "Abortado: automação sem legenda (não publica Reel/Foto vazio)",
-                content_type=content_type,
-                owner_user_id=owner_user_id,
-                username=username,
-            )
-            return {"error": "empty_caption", "aborted": True}
+        # Legenda opcional — Reel/Foto pode publicar sem texto.
 
         # Mesma legenda em N contas: fingerprint invisível por slot (Meta dropa spam idêntico)
         if caption and content_type in ("reel", "photo"):
@@ -1820,17 +1805,24 @@ def _execute_publish(
 
         # publish_meta_media: True = confirmado; None = Graph atrasou o campo
         # (caption já enviada no /media — aceitamos como sucesso com aviso).
+        # Se a automação não tem legenda, vazio na Graph é sucesso esperado.
+        caption_expected = bool((caption or "").strip()) and (content_type or "reel") in (
+            "reel",
+            "photo",
+        )
         caption_verified = result.get("caption_verified")
         via_comment = caption_verified == "via_comment"
-        if via_comment:
+        if not caption_expected:
             caption_ok: bool | None = True
+        elif via_comment:
+            caption_ok = True
         elif caption_verified is True:
             caption_ok = True
         elif caption_verified is None and (content_type or "reel") in ("reel", "photo"):
             caption_ok = None
         else:
             caption_ok = False
-        if via_comment:
+        if caption_expected and via_comment:
             log.warning(
                 "META caption via COMMENT account=%s media=%s — Graph dropou caption",
                 username,
@@ -1844,7 +1836,7 @@ def _execute_publish(
                 kind="warning",
                 link=str(result.get("url") or "/logs"),
             )
-        elif (content_type or "reel") in ("reel", "photo") and caption_verified is None:
+        elif caption_expected and caption_verified is None:
             log.warning(
                 "META caption não indexou a tempo account=%s media=%s — sucesso com aviso",
                 username,
@@ -1858,7 +1850,7 @@ def _execute_publish(
                 kind="warning",
                 link=str(result.get("url") or "/logs"),
             )
-        elif (content_type or "reel") in ("reel", "photo") and caption_ok is not True:
+        elif caption_expected and caption_ok is not True:
             caption_ok = False
             log.error(
                 "META REEL SEM LEGENDA CONFIRMADA account=%s media=%s",
@@ -1876,7 +1868,7 @@ def _execute_publish(
         publish_log_id: int | None = None
         log_status = "success"
         log_error = None
-        if (content_type or "reel") in ("reel", "photo") and caption_ok is False:
+        if caption_expected and caption_ok is False:
             log_status = "failed"
             log_error = "Abortado: Reel/Foto sem legenda confirmada"
             caption_ok = False
@@ -2680,8 +2672,15 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
 
     caption_verified = result.get("caption_verified")
     via_comment = caption_verified == "via_comment"
-    if via_comment:
+    try:
+        caption_sent_len = int(result.get("caption_sent_len") or job.get("caption_sent_len") or 0)
+    except (TypeError, ValueError):
+        caption_sent_len = 0
+    caption_expected = caption_sent_len > 0 and content_type in ("reel", "photo")
+    if not caption_expected:
         caption_ok: bool | None = True
+    elif via_comment:
+        caption_ok = True
     elif caption_verified is True:
         caption_ok = True
     elif caption_verified is None and content_type in ("reel", "photo"):
@@ -2692,7 +2691,7 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
     publish_log_id: int | None = None
     log_status = "success"
     log_error = None
-    if content_type in ("reel", "photo") and caption_ok is False:
+    if caption_expected and caption_ok is False:
         log_status = "failed"
         log_error = "Abortado: Reel/Foto sem legenda confirmada"
 
@@ -2791,7 +2790,7 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
                 kind="warning",
                 link="/logs",
             )
-        if content_type in ("reel", "photo") and caption_verified is None:
+        if caption_expected and caption_verified is None:
             create_notification(
                 owner_user_id,
                 "Reels: legenda ainda não apareceu na Graph",

@@ -1343,10 +1343,11 @@ def _build_media_payload(
             {
                 "media_type": "REELS",
                 "video_url": media_url,
-                "caption": caption_text,
                 "share_to_feed": "true",
             }
         )
+        if caption_text:
+            body["caption"] = caption_text
         if use_cover and cover_url:
             body["cover_url"] = cover_url
     elif content_type == "story":
@@ -1354,7 +1355,8 @@ def _build_media_payload(
         body["video_url" if is_video else "image_url"] = media_url
     else:
         body["image_url"] = media_url
-        body["caption"] = caption_text
+        if caption_text:
+            body["caption"] = caption_text
     return body
 
 
@@ -1365,10 +1367,6 @@ def _create_media_container(
     body: dict[str, str],
 ) -> str:
     cap = body.get("caption") or ""
-    if content_type in ("reel", "photo") and not cap.strip():
-        raise MetaInstagramError(
-            "Abortado: caption vazia no payload do POST /media (não publica)."
-        )
     _log.info(
         "META POST /{ig}/media caption_len=%s utf8_bytes=%s share_to_feed=%s cover=%s preview=%r",
         len(cap),
@@ -1442,10 +1440,7 @@ def _submit_media_container_inner(
 
     if content_type not in ("reel", "story", "photo"):
         raise MetaInstagramError(f"Tipo de conteúdo não suportado: {content_type}")
-    if content_type in ("reel", "photo") and not caption_text:
-        raise MetaInstagramError(
-            "Abortado: Reel/Foto sem legenda — a Meta não recebe caption vazio."
-        )
+    # Legenda opcional — caption vazio é omitido no payload da Graph.
 
     cover_url, cover_skip_reason = _resolve_cover_url(
         content_type=content_type,
