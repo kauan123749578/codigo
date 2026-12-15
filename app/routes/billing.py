@@ -443,26 +443,41 @@ async def checkout_create(
                 status_code=400,
             )
         except Exception as exc:
-            log.warning("checkout guest user resolve failed: %s", exc)
+            log.exception("checkout guest user resolve failed: %s", exc)
             try:
                 db.rollback()
             except Exception:
                 pass
-            return templates.TemplateResponse(
-                "billing_checkout.html",
-                _checkout_ctx(
-                    request,
-                    plan_obj=plan_obj,
-                    cycle=cycle,
-                    amount=amount,
-                    gateway_ok=True,
-                    guest_mode=True,
-                    guest_name=guest_name,
-                    guest_email=guest_email,
-                    error="Não foi possível iniciar o checkout. Tente de novo.",
-                ),
-                status_code=500,
-            )
+            # Schema novo (must_set_password etc.) pode ter falhado no boot — migra 1x.
+            try:
+                from core.database import init_db
+
+                init_db()
+                user, _created = resolve_checkout_user(
+                    db, email=email_norm, name=guest_name
+                )
+                db.commit()
+            except Exception as exc2:
+                log.exception("checkout guest retry after migrate failed: %s", exc2)
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+                return templates.TemplateResponse(
+                    "billing_checkout.html",
+                    _checkout_ctx(
+                        request,
+                        plan_obj=plan_obj,
+                        cycle=cycle,
+                        amount=amount,
+                        gateway_ok=True,
+                        guest_mode=True,
+                        guest_name=guest_name,
+                        guest_email=guest_email,
+                        error="Atualizando banco… espere 15s, recarregue e tente de novo.",
+                    ),
+                    status_code=503,
+                )
 
     assert user is not None
     payment = _reuse_pending_payment(db, user, plan_obj.id, cycle)

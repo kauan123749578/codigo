@@ -919,6 +919,43 @@ def _postgres_migrate(bind=None) -> None:
         # call_rooms / call_chat_messages removidos do app (Call/LiveKit).
         # Tabelas antigas no Postgres podem permanecer; não recriamos.
 
+        # Catch-up: colunas do modelo que faltaram no ALTER (ex.: lock_timeout).
+        try:
+            from models.models import Base as _ModelBase
+        except Exception:
+            _ModelBase = None
+        if _ModelBase is not None:
+            type_map_extra: list[tuple[str, str, str]] = []
+            for table in _ModelBase.metadata.sorted_tables:
+                if not _table_exists(conn, table.name):
+                    continue
+                existing = _column_names(conn, table.name)
+                for col in table.columns:
+                    if col.name in existing:
+                        continue
+                    coltype = str(col.type).upper()
+                    if coltype.startswith("VARCHAR"):
+                        ddl = coltype
+                    elif "BOOL" in coltype:
+                        ddl = "BOOLEAN DEFAULT FALSE"
+                    elif "INT" in coltype:
+                        ddl = "INTEGER"
+                    elif "FLOAT" in coltype or "REAL" in coltype or "NUMERIC" in coltype:
+                        ddl = "DOUBLE PRECISION"
+                    elif "TIMESTAMP" in coltype or "DATETIME" in coltype:
+                        ddl = "TIMESTAMPTZ"
+                    elif "TEXT" in coltype:
+                        ddl = "TEXT"
+                    else:
+                        ddl = "TEXT"
+                    type_map_extra.append((table.name, col.name, ddl))
+            # Agrupa por tabela
+            by_table: dict[str, list[tuple[str, str]]] = {}
+            for tname, cname, ddl in type_map_extra:
+                by_table.setdefault(tname, []).append((cname, ddl))
+            for tname, cols in by_table.items():
+                _add_columns_safe(conn, tname, cols)
+
 def init_db() -> None:
     """Cria todas as tabelas (uso simples, sem Alembic).
 
