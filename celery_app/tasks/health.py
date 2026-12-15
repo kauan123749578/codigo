@@ -282,8 +282,20 @@ def _notify_offline_if_changed(
     )
 
 
+def _account_uses_unified_login(account: InstagramAccount) -> bool:
+    """Login Unificado = app com config_id (token BISUAT no graph.facebook.com)."""
+    app = getattr(account, "meta_app", None)
+    if app is None:
+        return False
+    return bool((getattr(app, "config_id", None) or "").strip())
+
+
 def _validate_meta_token_resilient(
-    access_token: str, proxy: str | None, *, account_id: int | None = None
+    access_token: str,
+    proxy: str | None,
+    *,
+    account_id: int | None = None,
+    unified: bool = False,
 ) -> None:
     """Valida token Meta — se a proxy estiver fora, tenta pelo IP do servidor."""
     meta_proxy = (proxy or "").strip() or None
@@ -294,7 +306,7 @@ def _validate_meta_token_resilient(
         )
         meta_proxy = None
     try:
-        validate_meta_token(access_token, proxy=meta_proxy)
+        validate_meta_token(access_token, proxy=meta_proxy, unified=unified)
         return
     except MetaInstagramError as exc:
         if not meta_proxy:
@@ -309,7 +321,7 @@ def _validate_meta_token_resilient(
                 account_id,
                 exc,
             )
-            validate_meta_token(access_token, proxy=None)
+            validate_meta_token(access_token, proxy=None, unified=unified)
             return
         raise
 
@@ -365,8 +377,12 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
     nudged_autos: list[int] = []
 
     with session_scope() as db:
+        from sqlalchemy.orm import selectinload
+
         stuck = db.scalars(
-            select(InstagramAccount).where(
+            select(InstagramAccount)
+            .options(selectinload(InstagramAccount.meta_app))
+            .where(
                 InstagramAccount.status == "needs_login",
                 InstagramAccount.provider.in_(("meta", "aiograpi")),
             )
@@ -379,6 +395,7 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
                 "username": a.username,
                 "meta_token": decrypt_secret(a.encrypted_meta_access_token),
                 "meta_app": a.user_meta_app_id,
+                "unified": _account_uses_unified_login(a),
                 "session": deserialize_settings(a.session_json),
                 "password": decrypt_secret(a.encrypted_password),
                 "last_error": a.last_error,
@@ -400,7 +417,10 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
                     continue
                 meta_proxy = (row["proxy"] or "").strip() or None
                 _validate_meta_token_resilient(
-                    row["meta_token"], meta_proxy, account_id=aid
+                    row["meta_token"],
+                    meta_proxy,
+                    account_id=aid,
+                    unified=bool(row.get("unified")),
                 )
                 with session_scope() as db:
                     acc = db.get(InstagramAccount, aid)
@@ -539,7 +559,13 @@ def check_all_accounts() -> dict:
 @celery_app.task(name="celery_app.tasks.health.check_account_health", max_retries=0)
 def check_account_health(account_id: int) -> dict:
     with session_scope() as db:
-        account = db.get(InstagramAccount, account_id)
+        from sqlalchemy.orm import selectinload
+
+        account = db.scalars(
+            select(InstagramAccount)
+            .options(selectinload(InstagramAccount.meta_app))
+            .where(InstagramAccount.id == account_id)
+        ).first()
         if account is None or account.status in ("paused", "deleted"):
             return {"skipped": True}
 
@@ -549,6 +575,7 @@ def check_account_health(account_id: int) -> dict:
         provider = account.provider or "instagrapi"
         meta_token = decrypt_secret(account.encrypted_meta_access_token)
         meta_token_expires_at = account.meta_token_expires_at
+        meta_unified = _account_uses_unified_login(account)
         username = account.username
         encrypted_password = account.encrypted_password
         encrypted_totp = getattr(account, "encrypted_totp_secret", None)
@@ -568,19 +595,24 @@ def check_account_health(account_id: int) -> dict:
                     )
             meta_proxy = (proxy or "").strip() or None
             _validate_meta_token_resilient(
-                meta_token, meta_proxy, account_id=account_id
+                meta_token,
+                meta_proxy,
+                account_id=account_id,
+                unified=meta_unified,
             )
             refreshed_token = None
             refreshed_expires_at = meta_token_expires_at
             expires_cmp = meta_token_expires_at
             if expires_cmp is not None and expires_cmp.tzinfo is not None:
                 expires_cmp = expires_cmp.astimezone(dt.timezone.utc).replace(tzinfo=None)
+            # IG Login: renova perto do vencimento. Unificado (BISUAT): não usa ig_refresh.
             if (
-                expires_cmp is not None
+                not meta_unified
+                and expires_cmp is not None
                 and expires_cmp <= now + dt.timedelta(days=7)
             ):
                 refreshed_token, refreshed_expires_at = refresh_meta_token(
-                    meta_token, proxy=meta_proxy
+                    meta_token, proxy=meta_proxy, unified=False
                 )
             with session_scope() as db:
                 acc = db.get(InstagramAccount, account_id)
@@ -591,7 +623,12 @@ def check_account_health(account_id: int) -> dict:
                     acc.status = "active"
                     acc.last_error = None
                     acc.last_health_check_at = now
-            return {"account_id": account_id, "status": "active", "provider": "meta"}
+            return {
+                "account_id": account_id,
+                "status": "active",
+                "provider": "meta",
+                "unified": meta_unified,
+            }
         except MetaInstagramError as exc:
             with session_scope() as db:
                 acc = db.get(InstagramAccount, account_id)

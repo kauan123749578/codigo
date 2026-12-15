@@ -880,13 +880,26 @@ def account_profile(
     return {"id": user_id, "username": username}
 
 
-def validate_token(access_token: str, *, proxy: str | None = None) -> dict[str, str]:
-    return account_profile(access_token, proxy=proxy)
+def validate_token(
+    access_token: str,
+    *,
+    proxy: str | None = None,
+    unified: bool = False,
+) -> dict[str, str]:
+    """Valida token. Unificado (BISUAT) → graph.facebook.com; IG Login → graph.instagram.com."""
+    return account_profile(access_token, proxy=proxy, unified=unified)
 
 
 def refresh_access_token(
-    access_token: str, *, proxy: str | None = None
+    access_token: str,
+    *,
+    proxy: str | None = None,
+    unified: bool = False,
 ) -> tuple[str, dt.datetime | None]:
+    """Renova token IG Login. Login Unificado (BISUAT) em geral não expira — no-op."""
+    if unified:
+        # Business Integration System User: sem ig_refresh_token.
+        return access_token, None
     with meta_proxy_scope(proxy):
         response = _http(
             "GET",
