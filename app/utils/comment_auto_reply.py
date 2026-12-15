@@ -69,21 +69,11 @@ def comment_auto_reply_from_form(
     delay_raw: object,
     content_type: str,
 ) -> dict[str, object]:
-    enabled = str(enabled_raw or "").strip().lower() in ("1", "true", "on", "yes")
-    messages = parse_messages_raw(str(message_raw or ""))
-    messages_json, first = serialize_messages(messages)
-    try:
-        delay = int(str(delay_raw or "5").strip() or 5)
-    except (TypeError, ValueError):
-        delay = 5
-    delay = max(3, min(120, delay))
-    if content_type not in AUTO_REPLY_CONTENT_TYPES:
-        enabled = False
-        messages_json = None
-        first = None
+    # Feature removida do painel — sempre grava desligado.
+    _ = (enabled_raw, message_raw, delay_raw, content_type)
     return {
-        "comment_auto_reply_enabled": enabled,
-        "comment_auto_reply_message": first,
-        "comment_auto_reply_messages": messages_json,
-        "comment_auto_reply_delay_seconds": delay,
+        "comment_auto_reply_enabled": False,
+        "comment_auto_reply_message": None,
+        "comment_auto_reply_messages": None,
+        "comment_auto_reply_delay_seconds": 5,
     }

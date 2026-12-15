@@ -49,6 +49,9 @@ def poll_auto_replies(self) -> dict:
     Não exige automação ``active``: playlist ``completed`` / ``paused`` continua
     respondendo enquanto ``comment_auto_reply_enabled`` estiver ligado.
     """
+    # Feature removida do produto — no-op (beat também foi desligado).
+    _ = self
+    return {"skipped": True, "reason": "feature_removed"}
     client = None
     try:
         from redis import Redis

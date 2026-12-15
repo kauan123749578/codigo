@@ -51,7 +51,6 @@
         <strong class="ib2-kpi__value">{{ '%.1f'|format(R.engagement_pct|default(0)) }}%</strong>
         <span class="ib2-kpi__hint">
           {{ format_count(R.likes_total|default(0)) }} curtidas
-          · {{ format_count(R.comment_replies_total|default(0)) }} comentários resp.
         </span>
         <div class="ib2-kpi__meter" aria-hidden="true">
           {% set _eng = R.engagement_pct|default(0) %}

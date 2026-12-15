@@ -51,6 +51,9 @@ def aquecimento_page(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    # Página removida do produto — redireciona.
+    _ = (request, db, user)
+    return RedirectResponse("/dashboard", status_code=303)
     prefs = get_anti_farm_prefs(user)
     accounts = list(
         db.scalars(

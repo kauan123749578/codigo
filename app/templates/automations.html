@@ -174,9 +174,6 @@
         {% elif playlist_total == 0 %}
         <p class="auto-tile__warn"><i data-lucide="alert-circle"></i> Rascunho sem vídeos — envie na edição</p>
         {% endif %}
-        {% if a.comment_auto_reply_enabled %}
-        <span class="auto-tile__tag">Auto-reply</span>
-        {% endif %}
       </div>
 
       {% if a.caption and a.content_type != 'story' %}

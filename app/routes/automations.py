@@ -131,19 +131,14 @@ def _assert_studio_account(account: InstagramAccount, *, user: User) -> str:
 
 
 def _story_link_value(content_type: str, story_link: str) -> str | None:
-    if content_type != "story":
-        return None
-    link = story_link.strip()
-    return link or None
+    # Link clicável no Story removido do painel.
+    _ = (content_type, story_link)
+    return None
 
 
 def _story_sticker_text_value(content_type: str, story_sticker_text: str) -> str | None:
-    if content_type != "story":
-        return None
-    text = (story_sticker_text or "").strip()
-    if not text:
-        return None
-    return text[:60]
+    _ = (content_type, story_sticker_text)
+    return None
 
 
 def _collect_upload_files(form, *, field_names: tuple[str, ...]) -> list[UploadFile]:
@@ -507,7 +502,9 @@ def story_studio_page(
     db: Session = Depends(get_db),
     user: User = Depends(get_effective_user),
 ):
-    """Editor visual de Story com link (cookies web + login clássico liberado)."""
+    """Editor visual de Story com link — removido do produto."""
+    _ = (request, db, user)
+    return RedirectResponse("/automations/new/story", status_code=303)
     all_accounts = db.scalars(
         select(InstagramAccount)
         .where(

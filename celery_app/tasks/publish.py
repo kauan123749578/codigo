@@ -1419,7 +1419,9 @@ def _execute_publish(
                 auto_row = db.get(Automation, automation_id)
                 force_now = bool(auto_row and (auto_row.start_mode or "") == "now")
             anti = get_anti_farm_prefs_by_id(db, owner_user_id) if owner_user_id else {}
-            warmup_on = bool(anti.get("meta_warmup_enabled", True))
+            # Aquecimento Meta removido do produto — nunca aplica intervalo extra.
+            warmup_on = False
+            _ = anti
             meta_min_gap_min = meta_min_interval_for_account(
                 SimpleNamespace(
                     provider="meta",

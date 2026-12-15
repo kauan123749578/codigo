@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -67,18 +67,9 @@ def comments_page(
     user: User = Depends(get_effective_user),
     account: int | None = None,
 ):
-    accounts = _meta_accounts(db, user)
-    release_db_transaction(db)
-    selected = account if account and any(a.id == account for a in accounts) else None
-    return templates.TemplateResponse(
-        "accounts_comments.html",
-        {
-            "request": request,
-            "user": user,
-            "accounts": accounts,
-            "selected_account_id": selected,
-        },
-    )
+    # Feature removida do painel.
+    _ = (request, db, user, account)
+    return RedirectResponse("/accounts/connected", status_code=303)
 
 
 @router.get("/media")

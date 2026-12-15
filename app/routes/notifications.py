@@ -479,8 +479,11 @@ def warmup_page(
     ok: str | None = None,
     error: str | None = None,
 ):
+    # Aquecimento removido do produto.
+    _ = (request, db, ok, error)
     if user is None:
         return RedirectResponse("/login", status_code=303)
+    return RedirectResponse("/dashboard", status_code=303)
     accounts = db.scalars(
         select(InstagramAccount)
         .where(

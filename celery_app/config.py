@@ -202,10 +202,7 @@ celery_app.conf.beat_schedule = {
         "task": "celery_app.tasks.health.purge_old_publish_logs",
         "schedule": schedule(run_every=86400),
     },
-    "comment-auto-reply-every-20s": {
-        "task": "celery_app.tasks.comments.poll_auto_replies",
-        "schedule": schedule(run_every=20),
-    },
+    # comment-auto-reply removido do produto (painel + beat)
     # Demos no Top do Dia: sobem posts ao longo do dia (marketing / parece real)
     "demo-rank-grow-every-5-min": {
         "task": "celery_app.tasks.demo_rank.grow_demo_posts",
