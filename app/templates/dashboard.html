@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=61" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=62" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -27,6 +27,9 @@
 {% set R = reels if reels is defined and reels else {} %}
 
 <div class="ib2">
+  <div class="ib2-mark" aria-hidden="true">
+    <img src="/static/logo-star.svg?v=13" alt="" width="520" height="520" />
+  </div>
 
   <section class="ib2-overview" id="ib2-hero">
     <div class="ib2-kpi" role="list">

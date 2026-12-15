@@ -14,6 +14,7 @@ body:has(.ib2) .shark-content {
 }
 
 .ib2 {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -21,6 +22,50 @@ body:has(.ib2) .shark-content {
   /* Preenche a área útil; teto suave só em ultrawide absurdo */
   max-width: min(100%, 2200px);
   margin-inline: auto;
+  isolation: isolate;
+}
+
+/* Marca d'água — estrela atrás dos cards (só na área do conteúdo) */
+.ib2-mark {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  width: min(58vw, 560px);
+  aspect-ratio: 1;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.055;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.12) 0%, transparent 62%);
+}
+.ib2-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: brightness(1.05) contrast(0.95);
+}
+.ib2 > :not(.ib2-mark) {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 1100px) {
+  .ib2-mark {
+    width: min(70vw, 420px);
+    top: 36%;
+    opacity: 0.045;
+  }
+}
+@media (max-width: 640px) {
+  .ib2-mark {
+    width: min(78vw, 320px);
+    top: 30%;
+    opacity: 0.04;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib2-mark { opacity: 0.04; }
 }
 
 /* Topbar: períodos | saudação centro | ações */
