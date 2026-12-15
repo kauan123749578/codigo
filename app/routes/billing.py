@@ -21,6 +21,7 @@ from app.config import settings
 from app.deps import get_auth_user, maybe_auth_user
 from app.security_http import ensure_csrf_token
 from app.templating import templates
+from app.utils.pix_qr import pix_qr_data_uri
 from core.database import get_db
 from models.models import PlanPayment, User
 
@@ -289,6 +290,11 @@ def _create_plan_pix(
         )
         dump = tichupay.dumps_safe(tx)
 
+    pix_code = (tx.get("pix_copia_cola") or "").strip()
+    qr_img = (tx.get("qr_code_base64") or "").strip() or None
+    if pix_code and (not qr_img or not str(qr_img).startswith(("data:", "http"))):
+        qr_img = pix_qr_data_uri(pix_code)
+
     payment = PlanPayment(
         user_id=user.id,
         external_id=str(tx.get("external_id") or external_id),
@@ -298,8 +304,8 @@ def _create_plan_pix(
         amount=f"{amount:.2f}",
         status=str(tx.get("status") or "pending"),
         paid=False,
-        pix_copia_cola=tx.get("pix_copia_cola"),
-        qr_code_base64=tx.get("qr_code_base64"),
+        pix_copia_cola=pix_code or None,
+        qr_code_base64=qr_img,
         expires_at=_parse_expires(tx.get("expires_at")),
         response_json=dump,
         guest_email=(guest_email or user.email or None),
@@ -308,6 +314,25 @@ def _create_plan_pix(
     db.add(payment)
     db.commit()
     db.refresh(payment)
+    return payment
+
+
+def _ensure_payment_qr(db: Session, payment: PlanPayment | None) -> PlanPayment | None:
+    """Garante QR no pagamento (PIX antigo sem imagem / WiinPay sem base64)."""
+    if payment is None:
+        return None
+    pix = (payment.pix_copia_cola or "").strip()
+    qr = (payment.qr_code_base64 or "").strip()
+    if pix and (not qr or not qr.startswith(("data:", "http"))):
+        generated = pix_qr_data_uri(pix)
+        if generated:
+            payment.qr_code_base64 = generated
+            db.add(payment)
+            try:
+                db.commit()
+                db.refresh(payment)
+            except Exception:
+                db.rollback()
     return payment
 
 
@@ -358,6 +383,7 @@ def checkout_page(
             except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
                 log.warning("checkout GET create failed user=%s: %s", user.id, exc)
                 error = f"Não foi possível gerar o PIX: {exc}"
+        payment = _ensure_payment_qr(db, payment)
         return templates.TemplateResponse(
             "billing_checkout.html",
             _checkout_ctx(
@@ -539,6 +565,7 @@ async def checkout_create(
 
     if payment and payment.external_id:
         _remember_guest_payment(request, payment.external_id)
+    payment = _ensure_payment_qr(db, payment)
 
     return templates.TemplateResponse(
         "billing_checkout.html",

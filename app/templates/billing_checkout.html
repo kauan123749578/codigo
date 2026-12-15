@@ -111,20 +111,14 @@
       margin-top: 10px;
     }
     .qr {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: min(240px, 100%);
+      display: block;
+      width: min(244px, 100%);
+      height: auto;
       margin: 0 auto 16px;
       border-radius: 12px;
       background: #fff;
       padding: 12px;
-    }
-    .qr img, .qr canvas {
-      display: block;
-      width: 220px !important;
-      height: 220px !important;
-      max-width: 100%;
+      box-sizing: border-box;
     }
     .pix-box {
       word-break: break-all;
@@ -199,7 +193,11 @@
       <a class="btn btn-ghost" href="{{ login_url }}">Já tenho conta — entrar</a>
       <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
     {% elif payment and payment.pix_copia_cola %}
-      <div id="pix-qr" class="qr" role="img" aria-label="QR Code PIX"></div>
+      {% if payment.qr_code_base64 %}
+      <img class="qr" src="{{ payment.qr_code_base64 }}" alt="QR Code PIX" width="220" height="220" />
+      {% else %}
+      <img class="qr" id="pix-qr-fallback" alt="QR Code PIX" width="220" height="220" />
+      {% endif %}
       <p class="meta">Escaneie o QR ou copie o código abaixo no app do banco.</p>
       <div class="pix-box" id="pix-code">{{ payment.pix_copia_cola }}</div>
       <button type="button" class="btn" id="copy-pix">Copiar código PIX</button>
@@ -209,28 +207,16 @@
       <p class="wait" id="pay-wait">Aguardando confirmação do pagamento…</p>
       {% endif %}
       <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
-      <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
       <script>
         (function () {
           const copyBtn = document.getElementById("copy-pix");
           const code = document.getElementById("pix-code");
-          const qrHost = document.getElementById("pix-qr");
+          const fallback = document.getElementById("pix-qr-fallback");
           const pixText = (code && code.textContent || "").trim();
-
-          if (qrHost && pixText && typeof QRCode === "function") {
-            qrHost.innerHTML = "";
-            new QRCode(qrHost, {
-              text: pixText,
-              width: 220,
-              height: 220,
-              colorDark: "#000000",
-              colorLight: "#ffffff",
-              correctLevel: QRCode.CorrectLevel.M,
-            });
-          } else if (qrHost) {
-            qrHost.style.display = "none";
+          if (fallback && pixText) {
+            fallback.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data="
+              + encodeURIComponent(pixText);
           }
-
           if (copyBtn && code) {
             copyBtn.addEventListener("click", async () => {
               try {
