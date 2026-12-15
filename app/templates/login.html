@@ -69,6 +69,10 @@
 
         <form method="post" action="/login" class="auth-form" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
+          {% set _next = request.query_params.get('next') or request.session.get('post_login_next') or '' %}
+          {% if _next and _next.startswith('/billing/') %}
+          <input type="hidden" name="next" value="{{ _next }}">
+          {% endif %}
 
           <label class="auth-field">
             <span class="auth-field__label">Usuário</span>

@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.billing import tichupay
@@ -158,6 +158,94 @@ def _activate_payment(db: Session, payment: PlanPayment) -> None:
     db.add(payment)
 
 
+def _checkout_ctx(
+    request: Request,
+    *,
+    plan_obj,
+    cycle: str,
+    amount: float,
+    payment=None,
+    error: str | None = None,
+    gateway_ok: bool = True,
+    demo_mode: bool = False,
+    need_login: bool = False,
+    login_url: str = "/login",
+) -> dict:
+    return {
+        "request": request,
+        "csrf_token": request.session.get("csrf_token", ""),
+        "plan": plan_obj,
+        "cycle": cycle,
+        "amount": amount,
+        "payment": payment,
+        "error": error,
+        "gateway_ok": gateway_ok,
+        "demo_mode": demo_mode,
+        "need_login": need_login,
+        "login_url": login_url,
+    }
+
+
+def _reuse_pending_payment(
+    db: Session, user: User, plan_id: str, cycle: str
+) -> PlanPayment | None:
+    """Reaproveita PIX pendente recente do mesmo plano (evita cobrança a cada refresh)."""
+    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=40)
+    return db.scalar(
+        select(PlanPayment)
+        .where(
+            PlanPayment.user_id == user.id,
+            PlanPayment.plan_id == plan_id,
+            PlanPayment.cycle == cycle,
+            PlanPayment.paid.is_(False),
+            PlanPayment.pix_copia_cola.is_not(None),
+            PlanPayment.created_at >= cutoff,
+        )
+        .order_by(desc(PlanPayment.created_at))
+        .limit(1)
+    )
+
+
+def _create_plan_pix(
+    *,
+    request: Request,
+    db: Session,
+    user: User,
+    plan_obj,
+    cycle: str,
+    amount: float,
+) -> PlanPayment:
+    external_id = f"zf-{user.id}-{plan_obj.id}-{cycle}-{secrets.token_hex(4)}"
+    tx = tichupay.create_pix(
+        amount=amount,
+        external_id=external_id,
+        description=f"ZayonFlow {plan_obj.name} ({'anual' if cycle == 'a' else 'mensal'})",
+        webhook_url=_webhook_url(request),
+        customer_id=str(user.id),
+        customer_name=user.display_name or user.username,
+        product_id=f"plan-{plan_obj.id}-{cycle}",
+        product_name=f"Plano {plan_obj.name}",
+    )
+    payment = PlanPayment(
+        user_id=user.id,
+        external_id=str(tx.get("external_id") or external_id),
+        provider_tx_id=str(tx.get("id") or "") or None,
+        plan_id=plan_obj.id,
+        cycle=cycle,
+        amount=f"{amount:.2f}",
+        status=str(tx.get("status") or "pending"),
+        paid=False,
+        pix_copia_cola=tx.get("pix_copia_cola"),
+        qr_code_base64=tx.get("qr_code_base64"),
+        expires_at=_parse_expires(tx.get("expires_at")),
+        response_json=tichupay.dumps_safe(tx),
+    )
+    db.add(payment)
+    db.commit()
+    db.refresh(payment)
+    return payment
+
+
 @router.get("/billing/checkout")
 def checkout_page(
     request: Request,
@@ -171,45 +259,68 @@ def checkout_page(
     assert plan_obj is not None
     cycle_n = normalize_cycle(cycle)
     amount = charge_amount(plan_obj, cycle_n)
+    next_url = f"/billing/checkout?plan={plan_obj.id}&cycle={cycle_n}"
 
-    # Sem TichuPay: prévia visual com QR + copia e cola fake (não exige login).
+    # Sem TichuPay: prévia visual com QR + copia e cola fake.
     if not tichupay.configured():
         return templates.TemplateResponse(
             "billing_checkout.html",
-            {
-                "request": request,
-                "csrf_token": request.session.get("csrf_token", ""),
-                "plan": plan_obj,
-                "cycle": cycle_n,
-                "amount": amount,
-                "payment": _demo_payment(plan_obj.id, cycle_n, amount),
-                "error": None,
-                "gateway_ok": False,
-                "demo_mode": True,
-            },
+            _checkout_ctx(
+                request,
+                plan_obj=plan_obj,
+                cycle=cycle_n,
+                amount=amount,
+                payment=_demo_payment(plan_obj.id, cycle_n, amount),
+                gateway_ok=False,
+                demo_mode=True,
+            ),
         )
 
+    # Sempre fica no checkout (não manda pra tela de login “seca”).
     if user is None:
-        next_url = f"/billing/checkout?plan={plan_obj.id}&cycle={cycle_n}"
         request.session[_POST_LOGIN_NEXT] = next_url
-        return RedirectResponse(
-            f"/login?next={quote(next_url, safe='')}",
-            status_code=303,
+        login_url = f"/login?next={quote(next_url, safe='')}"
+        return templates.TemplateResponse(
+            "billing_checkout.html",
+            _checkout_ctx(
+                request,
+                plan_obj=plan_obj,
+                cycle=cycle_n,
+                amount=amount,
+                gateway_ok=True,
+                need_login=True,
+                login_url=login_url,
+            ),
         )
+
+    payment = _reuse_pending_payment(db, user, plan_obj.id, cycle_n)
+    error = None
+    if payment is None:
+        try:
+            payment = _create_plan_pix(
+                request=request,
+                db=db,
+                user=user,
+                plan_obj=plan_obj,
+                cycle=cycle_n,
+                amount=amount,
+            )
+        except tichupay.TichuPayError as exc:
+            log.warning("checkout GET create failed user=%s: %s", user.id, exc)
+            error = f"Não foi possível gerar o PIX: {exc}"
 
     return templates.TemplateResponse(
         "billing_checkout.html",
-        {
-            "request": request,
-            "csrf_token": request.session.get("csrf_token", ""),
-            "plan": plan_obj,
-            "cycle": cycle_n,
-            "amount": amount,
-            "payment": None,
-            "error": None,
-            "gateway_ok": True,
-            "demo_mode": False,
-        },
+        _checkout_ctx(
+            request,
+            plan_obj=plan_obj,
+            cycle=cycle_n,
+            amount=amount,
+            payment=payment,
+            error=error,
+            gateway_ok=True,
+        ),
+        status_code=502 if error else 200,
     )
 
 
@@ -231,80 +342,45 @@ async def checkout_create(
     if not tichupay.configured():
         return templates.TemplateResponse(
             "billing_checkout.html",
-            {
-                "request": request,
-                "csrf_token": request.session.get("csrf_token", ""),
-                "plan": plan_obj,
-                "cycle": cycle,
-                "amount": amount,
-                "payment": _demo_payment(plan_obj.id, cycle, amount),
-                "error": None,
-                "gateway_ok": False,
-                "demo_mode": True,
-            },
+            _checkout_ctx(
+                request,
+                plan_obj=plan_obj,
+                cycle=cycle,
+                amount=amount,
+                payment=_demo_payment(plan_obj.id, cycle, amount),
+                gateway_ok=False,
+                demo_mode=True,
+            ),
         )
 
-    external_id = f"zf-{user.id}-{plan_obj.id}-{cycle}-{secrets.token_hex(4)}"
-    try:
-        tx = tichupay.create_pix(
-            amount=amount,
-            external_id=external_id,
-            description=f"ZayonFlow {plan_obj.name} ({'anual' if cycle == 'a' else 'mensal'})",
-            webhook_url=_webhook_url(request),
-            customer_id=str(user.id),
-            customer_name=user.display_name or user.username,
-            product_id=f"plan-{plan_obj.id}-{cycle}",
-            product_name=f"Plano {plan_obj.name}",
-        )
-    except tichupay.TichuPayError as exc:
-        log.warning("checkout create failed user=%s: %s", user.id, exc)
-        return templates.TemplateResponse(
-            "billing_checkout.html",
-            {
-                "request": request,
-                "csrf_token": request.session.get("csrf_token", ""),
-                "plan": plan_obj,
-                "cycle": cycle,
-                "amount": amount,
-                "payment": None,
-                "error": f"Não foi possível gerar o PIX: {exc}",
-                "gateway_ok": True,
-                "demo_mode": False,
-            },
-            status_code=502,
-        )
-
-    payment = PlanPayment(
-        user_id=user.id,
-        external_id=str(tx.get("external_id") or external_id),
-        provider_tx_id=str(tx.get("id") or "") or None,
-        plan_id=plan_obj.id,
-        cycle=cycle,
-        amount=f"{amount:.2f}",
-        status=str(tx.get("status") or "pending"),
-        paid=False,
-        pix_copia_cola=tx.get("pix_copia_cola"),
-        qr_code_base64=tx.get("qr_code_base64"),
-        expires_at=_parse_expires(tx.get("expires_at")),
-        response_json=tichupay.dumps_safe(tx),
-    )
-    db.add(payment)
-    db.commit()
-    db.refresh(payment)
+    payment = _reuse_pending_payment(db, user, plan_obj.id, cycle)
+    error = None
+    if payment is None:
+        try:
+            payment = _create_plan_pix(
+                request=request,
+                db=db,
+                user=user,
+                plan_obj=plan_obj,
+                cycle=cycle,
+                amount=amount,
+            )
+        except tichupay.TichuPayError as exc:
+            log.warning("checkout create failed user=%s: %s", user.id, exc)
+            error = f"Não foi possível gerar o PIX: {exc}"
 
     return templates.TemplateResponse(
         "billing_checkout.html",
-        {
-            "request": request,
-            "csrf_token": request.session.get("csrf_token", ""),
-            "plan": plan_obj,
-            "cycle": cycle,
-            "amount": amount,
-            "payment": payment,
-            "error": None,
-            "gateway_ok": True,
-            "demo_mode": False,
-        },
+        _checkout_ctx(
+            request,
+            plan_obj=plan_obj,
+            cycle=cycle,
+            amount=amount,
+            payment=payment,
+            error=error,
+            gateway_ok=True,
+        ),
+        status_code=502 if error else 200,
     )
 
 

@@ -52,7 +52,6 @@ from app.utils.instagrapi_access import (
 )
 from app.utils.pending_2fa import clear_pending_2fa, load_pending_2fa, save_pending_2fa
 from app.utils.meta_apps import credentials_from_app, get_owned_meta_app, list_user_meta_apps
-from app.utils.platform_settings import META_TOKEN_YOUTUBE_URL, get_platform_setting
 from core.database import get_db, release_db_transaction
 from core.meta_instagram import (
     MetaInstagramError,
@@ -403,16 +402,12 @@ def list_accounts(
         "proxy_invalid": "Proxy inválida ou fora do ar. Teste antes de conectar.",
     }.get(request.query_params.get("error") or "")
     meta_apps_list = list_user_meta_apps(db, user.id)
-    token_youtube_url = get_platform_setting(
-        db, META_TOKEN_YOUTUBE_URL, default="https://youtu.be/EA0iEb92sZg"
-    )
     release_db_transaction(db)
     return templates.TemplateResponse(
         "accounts.html",
         {
             **_accounts_page_context(request, user, accounts, ok=ok_msg, error=error_msg),
             "meta_apps": meta_apps_list,
-            "token_youtube_url": token_youtube_url,
         },
     )
 

@@ -21,11 +21,6 @@ from app.utils.invite_codes import (
 )
 from app.utils.mail import send_signup_approved_email, smtp_configured
 from app.utils.signup_requests import approve_signup_request, list_pending_signup_requests, reject_signup_request
-from app.utils.platform_settings import (
-    META_SETUP_YOUTUBE_URL,
-    META_TOKEN_YOUTUBE_URL,
-    get_platform_setting,
-)
 from core.database import get_db
 from models.models import (
     Automation,
@@ -153,12 +148,6 @@ def admin_dashboard(
             "invites": list_invites(db),
             "invite_base": str(request.base_url).rstrip("/"),
             "new_invite_url": request.query_params.get("link") or "",
-            "meta_setup_youtube_url": get_platform_setting(db, META_SETUP_YOUTUBE_URL)
-            if is_owner
-            else "",
-            "meta_token_youtube_url": get_platform_setting(db, META_TOKEN_YOUTUBE_URL)
-            if is_owner
-            else "",
             "signup_requests": list_pending_signup_requests(db),
             "smtp_ready": smtp_configured(),
         },
@@ -292,23 +281,6 @@ async def admin_delete_invites(
     n = delete_invites(db, to_delete)
     return RedirectResponse(
         f"/admin?ok=invite_deleted&n={n}",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
-
-
-@router.post("/platform/meta-youtube")
-def save_meta_youtube_urls(
-    meta_setup_youtube_url: str = Form(""),
-    meta_token_youtube_url: str = Form(""),
-    db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
-):
-    from app.utils.platform_settings import set_platform_setting
-
-    set_platform_setting(db, META_SETUP_YOUTUBE_URL, meta_setup_youtube_url)
-    set_platform_setting(db, META_TOKEN_YOUTUBE_URL, meta_token_youtube_url)
-    return RedirectResponse(
-        "/admin?ok=meta_youtube",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 

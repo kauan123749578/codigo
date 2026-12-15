@@ -298,9 +298,12 @@ async def login(
     from app.routes.billing import consume_post_login_next
 
     nxt = consume_post_login_next(request)
+    form_next = (await _form_str(request, "next")).strip()
     qnext = (request.query_params.get("next") or "").strip()
-    if not nxt and qnext.startswith("/billing/"):
-        nxt = qnext
+    for candidate in (nxt, form_next, qnext):
+        if candidate.startswith("/billing/"):
+            nxt = candidate
+            break
     return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 

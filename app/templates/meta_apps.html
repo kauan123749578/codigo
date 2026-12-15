@@ -51,23 +51,6 @@
   <code style="font-size:11px;display:block;margin:4px 0">{{ public_origin }}/accounts/meta/data-deletion/<em>id_do_app</em></code>
 </div>
 
-{% if youtube_url %}
-<div class="og-glass-card" style="padding:20px;margin-bottom:16px">
-  <h3 style="margin-top:0"><i data-lucide="youtube" class="inline-icon"></i> Vídeo: configurar app Meta</h3>
-  {% set yt = youtube_url %}
-  {% if 'youtu.be/' in yt %}{% set yt_id = yt.split('youtu.be/')[-1].split('?')[0] %}
-  {% elif 'watch?v=' in yt %}{% set yt_id = yt.split('watch?v=')[-1].split('&')[0] %}
-  {% else %}{% set yt_id = '' %}{% endif %}
-  {% if yt_id %}
-  <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:12px;margin-top:12px">
-    <iframe src="https://www.youtube.com/embed/{{ yt_id }}" title="Tutorial Meta" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allowfullscreen></iframe>
-  </div>
-  {% else %}
-  <a href="{{ youtube_url }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Abrir vídeo</a>
-  {% endif %}
-</div>
-{% endif %}
-
 {% else %}
 
 <div class="og-glass-card" style="padding:18px;margin-bottom:16px">

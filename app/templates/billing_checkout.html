@@ -159,7 +159,12 @@
     <div class="err">{{ error }}</div>
     {% endif %}
 
-    {% if payment and payment.pix_copia_cola %}
+    {% if need_login %}
+      <p class="meta">Entre na sua conta para gerar o PIX deste plano (QR + copia e cola).</p>
+      <a class="btn" href="{{ login_url }}">Entrar e gerar PIX</a>
+      <a class="btn btn-ghost" href="/register">Criar conta</a>
+      <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
+    {% elif payment and payment.pix_copia_cola %}
       {% if payment.qr_code_base64 %}
       <img class="qr" src="{{ payment.qr_code_base64 }}" alt="QR Code PIX" />
       {% endif %}
