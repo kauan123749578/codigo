@@ -1,325 +1,325 @@
 {% extends "base.html" %}
 {% block title %}Meu Perfil{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=68" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=70" />
 {% endblock %}
 {% block content %}
 <div class="profile-page">
-<div class="ib2-stars" aria-hidden="true"></div>
-<div class="page-header profile-page-head">
-  <div>
-    <h2>Meu Perfil</h2>
-    <p class="muted page-header-sub">Gerencie suas informações pessoais, segurança e sessões ativas</p>
+  <div class="ib2-stars" aria-hidden="true"></div>
+
+  <div class="page-header profile-page-head">
+    <div>
+      <h2>Meu Perfil</h2>
+      <p class="muted page-header-sub">Gerencie suas informações pessoais, segurança e sessões ativas</p>
+    </div>
   </div>
-</div>
 
-{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
-{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+  {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+  {% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
 
-{% set prefs = notification_prefs %}
-{% set sessions = login_sessions or [] %}
+  {% set prefs = notification_prefs %}
+  {% set sessions = login_sessions or [] %}
 
-<div class="profile-stack">
-  {# —— Hero —— #}
-  <section class="pf-card pf-hero" id="perfil-hero">
-    <div class="pf-hero-main">
-      <div class="pf-avatar-wrap">
-        {% if user_avatar_url(user) %}
-        <img src="{{ user_avatar_url(user) }}" alt="" class="pf-avatar">
-        {% else %}
-        <span class="pf-avatar pf-avatar--letter">{{ (user.display_name or user.username)[0]|upper }}</span>
-        {% endif %}
-      </div>
-      <div class="pf-hero-copy">
-        <h3 class="pf-hero-name">{{ user.display_name or user.username }}</h3>
-        <p class="pf-hero-email">{{ user.email or '—' }}</p>
-        <div class="pf-hero-tags">
-          <span class="pf-tag">{{ plan_label(user.plan_id) }}</span>
-          <span class="pf-tag pf-tag--muted">{{ ig_count }} / {{ account_limit_label }} contas</span>
-        </div>
-      </div>
-    </div>
-    <div class="pf-hero-stats">
-      <div class="pf-stat">
-        <span class="pf-stat-label">Membro desde</span>
-        <strong>{% if user.created_at %}{{ user.created_at | localtime }}{% else %}—{% endif %}</strong>
-      </div>
-      <div class="pf-stat">
-        <span class="pf-stat-label">Plano válido até</span>
-        <strong>{% if user.plan_paid_until %}{{ user.plan_paid_until | localtime }}{% else %}—{% endif %}</strong>
-      </div>
-      <div class="pf-stat">
-        <span class="pf-stat-label">ID da conta</span>
-        <strong class="pf-stat-mono">#{{ user.id }}</strong>
-      </div>
-    </div>
-    <div class="pf-hero-actions">
-      <a class="btn btn-primary" href="/billing/checkout?plan=master&cycle=m">Ver / mudar plano</a>
-      {% if has_avatar %}
-      <form method="post" action="/perfil/avatar/remover" class="pf-inline-form">
-        <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-        <button type="submit" class="btn pf-btn-danger-ghost">Remover foto de perfil</button>
-      </form>
-      {% endif %}
-    </div>
-  </section>
-
-  {# —— Informações pessoais —— #}
-  <section class="pf-card" id="info-pessoal">
-    <div class="pf-sec-head">
-      <div class="pf-sec-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
-      </div>
-      <h3>Informações pessoais</h3>
-    </div>
-    <form method="post" action="/perfil" enctype="multipart/form-data" class="pf-form">
-      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-      <div class="pf-fields">
-        <label class="pf-field">
-          <span class="pf-field-label">Nome completo</span>
-          <input type="text" name="display_name" value="{{ user.display_name or '' }}" placeholder="{{ user.username }}">
-        </label>
-        <label class="pf-field">
-          <span class="pf-field-label">Apelido</span>
-          <input type="text" value="@{{ user.username }}" disabled>
-        </label>
-        <label class="pf-field">
-          <span class="pf-field-label">E-mail (Gmail)</span>
-          <input type="email" value="{{ user.email or '' }}" disabled>
-        </label>
-        <label class="pf-field">
-          <span class="pf-field-label">Foto de perfil</span>
-          <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
-        </label>
-      </div>
-      <p class="muted pf-hint">Aparece no canto superior do painel. Somente Gmail é aceito no cadastro.</p>
-
-      <div class="pf-divider"></div>
-      <h4 class="pf-subhead">Trocar senha</h4>
-      <div class="pf-fields">
-        <label class="pf-field">
-          <span class="pf-field-label">Senha atual</span>
-          <input type="password" name="current_password" autocomplete="current-password">
-        </label>
-        <label class="pf-field">
-          <span class="pf-field-label">Nova senha</span>
-          <input type="password" name="new_password" autocomplete="new-password" minlength="8">
-        </label>
-        <label class="pf-field pf-field--full">
-          <span class="pf-field-label">Confirmar nova senha</span>
-          <input type="password" name="new_password_confirm" autocomplete="new-password">
-        </label>
-      </div>
-      <button type="submit" class="btn btn-primary">Salvar perfil</button>
-    </form>
-  </section>
-
-  {# —— Segurança —— #}
-  <section class="pf-card" id="seguranca-2fa">
-    <div class="pf-sec-head">
-      <div class="pf-sec-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 9.5C8 19.2 5 15.5 5 11V6l7-3z"/></svg>
-      </div>
-      <h3>Segurança</h3>
-    </div>
-
-    <div class="pf-row">
-      <div class="pf-row-icon pf-row-icon--ok" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 17h4"/></svg>
-      </div>
-      <div class="pf-row-copy">
-        <strong>Autenticação 2FA</strong>
-        <small>Proteção extra para sua conta no login</small>
-      </div>
-      {% if totp_enabled %}
-      <span class="pf-badge pf-badge--on">Ativo</span>
-      {% else %}
-      <span class="pf-badge">Inativo</span>
-      {% endif %}
-    </div>
-
-    {% if totp_enabled %}
-    <form method="post" action="/perfil/2fa/disable" class="pf-form pf-form--tight">
-      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-      <div class="pf-fields">
-        <label class="pf-field">
-          <span class="pf-field-label">Senha atual</span>
-          <input type="password" name="current_password" required autocomplete="current-password">
-        </label>
-        <label class="pf-field">
-          <span class="pf-field-label">Código 2FA</span>
-          <input type="text" name="totp_code" required inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
-        </label>
-      </div>
-      <button type="submit" class="btn pf-btn-danger-ghost">Desativar 2FA</button>
-    </form>
-    {% elif totp_setup_secret %}
-    <p class="muted pf-hint">
-      Escaneie no Google Authenticator ou copie a chave:
-      <code class="pf-code">{{ totp_setup_secret }}</code>
-    </p>
-    {% if totp_setup_uri %}
-    <p class="pf-qr-wrap">
-      <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&amp;data={{ totp_setup_uri | urlencode }}"
-           width="180" height="180" alt="QR code 2FA">
-    </p>
-    {% endif %}
-    <form method="post" action="/perfil/2fa/enable" class="pf-form pf-form--tight">
-      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-      <label class="pf-field">
-        <span class="pf-field-label">Código do app para confirmar</span>
-        <input type="text" name="totp_code" required autofocus inputmode="numeric" placeholder="000000">
-      </label>
-      <button type="submit" class="btn btn-primary">Ativar 2FA</button>
-    </form>
-    {% else %}
-    <form method="post" action="/perfil/2fa/start">
-      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-      <button type="submit" class="btn btn-primary">Gerar chave 2FA</button>
-    </form>
-    {% endif %}
-  </section>
-
-  {# —— Sessões —— #}
-  <section class="pf-card" id="sessoes">
-    <div class="pf-sec-head">
-      <div class="pf-sec-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 9.5C8 19.2 5 15.5 5 11V6l7-3z"/></svg>
-      </div>
-      <h3>Sessões ({{ sessions|length }})</h3>
-      {% if sessions|length > 1 %}
-      <form method="post" action="/perfil/sessoes/encerrar-outras" class="pf-sec-action">
-        <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-        <button type="submit" class="btn btn-sm">Encerrar outras</button>
-      </form>
-      {% endif %}
-    </div>
-
-    <div class="pf-session-list">
-      {% for s in sessions %}
-      <div class="pf-session {% if s.is_current %}pf-session--current{% endif %}">
-        <div class="pf-session-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 19h8"/></svg>
-        </div>
-        <div class="pf-session-body">
-          <div class="pf-session-title">
-            <strong>{{ s.label }}</strong>
-            {% if s.is_current %}<span class="pf-badge pf-badge--on">Atual</span>{% endif %}
-          </div>
-          <p class="pf-session-meta">
-            <span>{{ s.ip }}</span>
-            {% if s.last_seen %}
-            <span>· Visto em {{ s.last_seen | localtime }}</span>
+  <div class="profile-layout">
+    {# —— Linha 1: identidade + plano —— #}
+    <div class="pf-row-top">
+      <section class="pf-card pf-hero" id="perfil-hero">
+        <div class="pf-hero-main">
+          <div class="pf-avatar-wrap">
+            {% if user_avatar_url(user) %}
+            <img src="{{ user_avatar_url(user) }}" alt="" class="pf-avatar">
+            {% else %}
+            <span class="pf-avatar pf-avatar--letter">{{ (user.display_name or user.username)[0]|upper }}</span>
             {% endif %}
-          </p>
+          </div>
+          <div class="pf-hero-copy">
+            <h3 class="pf-hero-name">{{ user.display_name or user.username }}</h3>
+            <p class="pf-hero-email">{{ user.email or '—' }}</p>
+            <div class="pf-hero-tags">
+              <span class="pf-tag">{{ plan_label(user.plan_id) }}</span>
+              <span class="pf-tag pf-tag--muted">#{{ user.id }}</span>
+            </div>
+          </div>
         </div>
-        {% if not s.is_current and s.id %}
-        <form method="post" action="/perfil/sessoes/{{ s.id }}/encerrar" class="pf-session-action">
+        <div class="pf-hero-stats pf-hero-stats--2">
+          <div class="pf-stat">
+            <span class="pf-stat-label">Membro desde</span>
+            <strong>{% if user.created_at %}{{ user.created_at | localtime }}{% else %}—{% endif %}</strong>
+          </div>
+          <div class="pf-stat">
+            <span class="pf-stat-label">Contas Instagram</span>
+            <strong>{{ ig_count }} / {{ account_limit_label }}</strong>
+          </div>
+        </div>
+        {% if has_avatar %}
+        <form method="post" action="/perfil/avatar/remover" class="pf-hero-actions">
           <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-          <button type="submit" class="btn pf-btn-danger-ghost btn-sm">Encerrar</button>
+          <button type="submit" class="btn pf-btn-danger-ghost">Remover foto de perfil</button>
         </form>
         {% endif %}
-      </div>
-      {% endfor %}
+      </section>
+
+      <section class="pf-card pf-plan-card">
+        <div class="pf-plan-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="28" height="28" fill="currentColor">
+            <path d="M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z"/>
+          </svg>
+        </div>
+        <span class="pf-stat-label">Plano atual</span>
+        <strong class="pf-plan-name">{{ plan_label(user.plan_id) }}</strong>
+        <p class="pf-plan-meta">
+          {% if user.plan_paid_until %}
+          Válido até {{ user.plan_paid_until | localtime }}
+          {% else %}
+          Sem data de validade
+          {% endif %}
+        </p>
+        <p class="pf-plan-limit">{{ ig_count }} / {{ account_limit_label }} contas no limite do plano</p>
+        <a class="btn btn-primary pf-plan-cta" href="/billing/checkout?plan=master&cycle=m">Ver / mudar plano</a>
+      </section>
     </div>
-  </section>
 
-  {# —— Notificações —— #}
-  <section class="pf-card" id="notificacoes">
-    <div class="pf-sec-head">
-      <div class="pf-sec-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 7H3s3 0 3-7"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
-      </div>
-      <div>
-        <h3>Notificações</h3>
-        <p class="muted" style="margin:2px 0 0;font-size:13px">Alertas no painel e no celular</p>
-      </div>
+    {# —— Linha 2: dados + senha —— #}
+    <div class="pf-row-mid">
+      <section class="pf-card" id="info-pessoal">
+        <div class="pf-sec-head">
+          <div class="pf-sec-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+          </div>
+          <h3>Informações pessoais</h3>
+        </div>
+        <form method="post" action="/perfil" enctype="multipart/form-data" class="pf-form" id="pf-info-form">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <div class="pf-fields pf-fields--stack">
+            <label class="pf-field">
+              <span class="pf-field-label">Nome completo</span>
+              <input type="text" name="display_name" value="{{ user.display_name or '' }}" placeholder="{{ user.username }}">
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">Apelido</span>
+              <input type="text" value="@{{ user.username }}" disabled>
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">E-mail (Gmail)</span>
+              <input type="email" value="{{ user.email or '' }}" disabled>
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">Foto de perfil</span>
+              <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
+            </label>
+          </div>
+          <p class="muted pf-hint">Somente Gmail (@gmail.com) no cadastro.</p>
+          <button type="submit" class="btn btn-primary">Salvar perfil</button>
+        </form>
+      </section>
+
+      <section class="pf-card" id="trocar-senha">
+        <div class="pf-sec-head">
+          <div class="pf-sec-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          </div>
+          <h3>Trocar senha</h3>
+        </div>
+        <form method="post" action="/perfil" enctype="multipart/form-data" class="pf-form">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <input type="hidden" name="display_name" value="{{ user.display_name or '' }}">
+          <div class="pf-fields pf-fields--stack">
+            <label class="pf-field">
+              <span class="pf-field-label">Senha atual</span>
+              <input type="password" name="current_password" autocomplete="current-password">
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">Nova senha</span>
+              <input type="password" name="new_password" autocomplete="new-password" minlength="8">
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">Confirmar nova senha</span>
+              <input type="password" name="new_password_confirm" autocomplete="new-password">
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary">Atualizar senha</button>
+        </form>
+      </section>
     </div>
 
-    <form method="post" action="/perfil/notificacoes" class="notify-prefs-form" id="notify-prefs-form">
-      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-
-      {% if not vapid_ready %}
-      <p class="alert alert-error" style="margin:0 0 12px">Servidor sem chaves VAPID — configure no Railway.</p>
-      {% endif %}
-
-      <div class="notify-pref-list">
-        <label class="notify-pref-row">
-          <input type="checkbox" name="enabled" value="on"{% if prefs.enabled %} checked{% endif %}>
-          <span class="notify-pref-copy">
-            <strong>Ativar notificações</strong>
-            <small>Controle geral de alertas em tempo real</small>
-          </span>
-        </label>
-
-        <label class="notify-pref-row">
-          <input type="checkbox" name="publish" value="on"{% if prefs.publish %} checked{% endif %}>
-          <span class="notify-pref-copy">
-            <strong>Posts publicados</strong>
-            <small>Sino e celular com o tipo certo: Reels, Story ou Foto</small>
-          </span>
-        </label>
-
-        <div class="notify-copy-fields">
-          <label>Título da notificação de publicação
-            <input type="text" name="publish_title" maxlength="80"
-                   value="{{ prefs.publish_title or '{label} publicado' }}"
-                   placeholder="{label} publicado">
-          </label>
-          <label class="notify-pref-row" style="margin:0;padding:10px 0">
-            <input type="checkbox" name="publish_show_username" value="on"
-              {% if prefs.publish_show_username %} checked{% endif %}>
-            <span class="notify-pref-copy">
-              <strong>Mostrar @ da conta no corpo</strong>
-              <small>Desligado = só o título, sem @ no celular</small>
-            </span>
-          </label>
-          <label>Texto extra do corpo <span class="muted">(opcional)</span>
-            <input type="text" name="publish_body" maxlength="160"
-                   value="{{ prefs.publish_body or '' }}"
-                   placeholder="Deixe vazio ou use {username} se marcou acima">
-          </label>
+    {# —— Linha 3: segurança · sessões · preferências —— #}
+    <div class="pf-row-bottom">
+      <section class="pf-card" id="seguranca-2fa">
+        <div class="pf-sec-head">
+          <div class="pf-sec-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 9.5C8 19.2 5 15.5 5 11V6l7-3z"/></svg>
+          </div>
+          <h3>Segurança</h3>
         </div>
 
-        <label class="notify-pref-row">
-          <input type="checkbox" name="account_offline" value="on"{% if prefs.account_offline %} checked{% endif %}>
-          <span class="notify-pref-copy">
-            <strong>Conta fora do ar</strong>
-            <small>Quando uma conta Instagram cair ou perder sessão</small>
-          </span>
-        </label>
+        <div class="pf-row">
+          <div class="pf-row-icon{% if totp_enabled %} pf-row-icon--ok{% endif %}" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 17h4"/></svg>
+          </div>
+          <div class="pf-row-copy">
+            <strong>Autenticação 2FA</strong>
+            <small>Proteção extra no login</small>
+          </div>
+          {% if totp_enabled %}
+          <span class="pf-badge pf-badge--on">Ativo</span>
+          {% else %}
+          <span class="pf-badge">Inativo</span>
+          {% endif %}
+        </div>
 
-        <label class="notify-pref-row">
-          <input type="checkbox" name="errors" value="on"{% if prefs.errors %} checked{% endif %}>
-          <span class="notify-pref-copy">
-            <strong>Erros de publicação</strong>
-            <small>Quando uma automação falhar ao postar</small>
-          </span>
-        </label>
+        {% if totp_enabled %}
+        <form method="post" action="/perfil/2fa/disable" class="pf-form pf-form--tight">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <div class="pf-fields pf-fields--stack">
+            <label class="pf-field">
+              <span class="pf-field-label">Senha atual</span>
+              <input type="password" name="current_password" required autocomplete="current-password">
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">Código 2FA</span>
+              <input type="text" name="totp_code" required inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
+            </label>
+          </div>
+          <button type="submit" class="btn pf-btn-danger-ghost">Desativar 2FA</button>
+        </form>
+        {% elif totp_setup_secret %}
+        <p class="muted pf-hint">
+          Escaneie no Authenticator ou copie:
+          <code class="pf-code">{{ totp_setup_secret }}</code>
+        </p>
+        {% if totp_setup_uri %}
+        <p class="pf-qr-wrap">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&amp;data={{ totp_setup_uri | urlencode }}"
+               width="160" height="160" alt="QR code 2FA">
+        </p>
+        {% endif %}
+        <form method="post" action="/perfil/2fa/enable" class="pf-form pf-form--tight">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <label class="pf-field">
+            <span class="pf-field-label">Código do app</span>
+            <input type="text" name="totp_code" required autofocus inputmode="numeric" placeholder="000000">
+          </label>
+          <button type="submit" class="btn btn-primary">Ativar 2FA</button>
+        </form>
+        {% else %}
+        <form method="post" action="/perfil/2fa/start">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <button type="submit" class="btn btn-primary">Gerar chave 2FA</button>
+        </form>
+        {% endif %}
+      </section>
 
-        <label class="notify-pref-row">
-          <input type="checkbox" name="desktop" value="on"{% if prefs.desktop %} checked{% endif %}>
-          <span class="notify-pref-copy">
-            <strong>Notificações do navegador</strong>
-            <small>Alertas nativos no celular (iOS e Android)</small>
-          </span>
-        </label>
-      </div>
+      <section class="pf-card" id="sessoes">
+        <div class="pf-sec-head">
+          <div class="pf-sec-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 19h8"/></svg>
+          </div>
+          <h3>Sessões ({{ sessions|length }})</h3>
+          {% if sessions|length > 1 %}
+          <form method="post" action="/perfil/sessoes/encerrar-outras" class="pf-sec-action">
+            <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+            <button type="submit" class="btn btn-sm">Encerrar outras</button>
+          </form>
+          {% endif %}
+        </div>
+        <div class="pf-session-list">
+          {% for s in sessions %}
+          <div class="pf-session {% if s.is_current %}pf-session--current{% endif %}">
+            <div class="pf-session-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 19h8"/></svg>
+            </div>
+            <div class="pf-session-body">
+              <div class="pf-session-title">
+                <strong>{{ s.label }}</strong>
+                {% if s.is_current %}<span class="pf-badge pf-badge--on">Atual</span>{% endif %}
+              </div>
+              <p class="pf-session-meta">
+                <span>{{ s.ip }}</span>
+                {% if s.last_seen %}<span>· {{ s.last_seen | localtime }}</span>{% endif %}
+              </p>
+            </div>
+            {% if not s.is_current and s.id %}
+            <form method="post" action="/perfil/sessoes/{{ s.id }}/encerrar" class="pf-session-action">
+              <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+              <button type="submit" class="btn pf-btn-danger-ghost btn-sm">Encerrar</button>
+            </form>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
 
-      <div class="notify-prefs-actions">
-        <button type="submit" class="btn btn-primary btn-glow">Salvar notificações</button>
-        <button type="button" class="btn" id="btn-pwa-install-profile">Instalar app na tela do celular</button>
-        <button type="button" class="btn" id="btn-test-notify"{% if not vapid_ready %} disabled{% endif %}>Testar notificação no celular</button>
-      </div>
-      <p class="muted notify-prefs-hint">
-        Para push com app fechado: instale o app + aceite notificações.
-        <strong>iOS:</strong> Safari → Compartilhar → Adicionar à Tela de Início.
-      </p>
-      <p class="push-status{% if push_subscribed %} push-status--on{% endif %}" id="push-status-profile">
-        {% if push_subscribed %}Dispositivo registrado no servidor.{% else %}Nenhum dispositivo registrado ainda.{% endif %}
-      </p>
-    </form>
-  </section>
-</div>
+      <section class="pf-card" id="notificacoes">
+        <div class="pf-sec-head">
+          <div class="pf-sec-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 7H3s3 0 3-7"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+          </div>
+          <div>
+            <h3>Preferências</h3>
+            <p class="muted" style="margin:2px 0 0;font-size:12px">Notificações</p>
+          </div>
+        </div>
+
+        <form method="post" action="/perfil/notificacoes" class="notify-prefs-form" id="notify-prefs-form">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          {% if not vapid_ready %}
+          <p class="alert alert-error" style="margin:0 0 10px;font-size:12px">Servidor sem VAPID.</p>
+          {% endif %}
+
+          <div class="notify-pref-list">
+            <label class="notify-pref-row">
+              <input type="checkbox" name="enabled" value="on"{% if prefs.enabled %} checked{% endif %}>
+              <span class="notify-pref-copy">
+                <strong>Ativar notificações</strong>
+                <small>Alertas em tempo real</small>
+              </span>
+            </label>
+            <label class="notify-pref-row">
+              <input type="checkbox" name="publish" value="on"{% if prefs.publish %} checked{% endif %}>
+              <span class="notify-pref-copy">
+                <strong>Posts publicados</strong>
+                <small>Reels, Story ou Foto</small>
+              </span>
+            </label>
+            <label class="notify-pref-row">
+              <input type="checkbox" name="account_offline" value="on"{% if prefs.account_offline %} checked{% endif %}>
+              <span class="notify-pref-copy">
+                <strong>Conta fora do ar</strong>
+                <small>Sessão / queda</small>
+              </span>
+            </label>
+            <label class="notify-pref-row">
+              <input type="checkbox" name="errors" value="on"{% if prefs.errors %} checked{% endif %}>
+              <span class="notify-pref-copy">
+                <strong>Erros de publicação</strong>
+                <small>Falha ao postar</small>
+              </span>
+            </label>
+            <label class="notify-pref-row">
+              <input type="checkbox" name="desktop" value="on"{% if prefs.desktop %} checked{% endif %}>
+              <span class="notify-pref-copy">
+                <strong>Navegador / celular</strong>
+                <small>Push nativo</small>
+              </span>
+            </label>
+          </div>
+
+          <input type="hidden" name="publish_title" value="{{ prefs.publish_title or '{label} publicado' }}">
+          <input type="hidden" name="publish_body" value="{{ prefs.publish_body or '' }}">
+          {% if prefs.publish_show_username %}
+          <input type="hidden" name="publish_show_username" value="on">
+          {% endif %}
+
+          <div class="notify-prefs-actions">
+            <button type="submit" class="btn btn-primary">Salvar</button>
+            <button type="button" class="btn btn-sm" id="btn-test-notify"{% if not vapid_ready %} disabled{% endif %}>Testar</button>
+          </div>
+          <p class="push-status{% if push_subscribed %} push-status--on{% endif %}" id="push-status-profile" style="margin-top:8px">
+            {% if push_subscribed %}Dispositivo registrado.{% else %}Sem dispositivo ainda.{% endif %}
+          </p>
+        </form>
+      </section>
+    </div>
+  </div>
 </div>
 {% endblock %}
