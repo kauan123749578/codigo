@@ -17,11 +17,54 @@ body:has(.ib2) .shark-content {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 22px;
   width: 100%;
   /* Preenche a área útil; teto suave só em ultrawide absurdo */
   max-width: min(100%, 2200px);
   margin-inline: auto;
+}
+
+/* Estrelinhas discretas no fundo (só atmosfera) */
+.ib2-stars {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  background-image:
+    radial-gradient(1px 1px at 8% 18%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1px 1px at 18% 72%, rgba(255, 255, 255, 0.28), transparent),
+    radial-gradient(1.2px 1.2px at 27% 34%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 36% 12%, rgba(255, 255, 255, 0.22), transparent),
+    radial-gradient(1px 1px at 44% 58%, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(1.2px 1.2px at 52% 22%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1px 1px at 61% 81%, rgba(255, 255, 255, 0.25), transparent),
+    radial-gradient(1px 1px at 69% 41%, rgba(255, 255, 255, 0.32), transparent),
+    radial-gradient(1.2px 1.2px at 78% 16%, rgba(255, 255, 255, 0.38), transparent),
+    radial-gradient(1px 1px at 86% 63%, rgba(255, 255, 255, 0.26), transparent),
+    radial-gradient(1px 1px at 93% 29%, rgba(255, 255, 255, 0.34), transparent),
+    radial-gradient(1px 1px at 12% 48%, rgba(255, 255, 255, 0.2), transparent),
+    radial-gradient(1px 1px at 33% 88%, rgba(255, 255, 255, 0.24), transparent),
+    radial-gradient(1.2px 1.2px at 71% 9%, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(1px 1px at 97% 76%, rgba(255, 255, 255, 0.22), transparent);
+  opacity: 0.55;
+}
+.ib2-stars::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 22% 26%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 48% 70%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 74% 52%, rgba(255, 255, 255, 0.28), transparent),
+    radial-gradient(1px 1px at 5% 90%, rgba(255, 255, 255, 0.2), transparent);
+  opacity: 0.45;
+  animation: ib2-stars-twinkle 7.5s ease-in-out infinite alternate;
+}
+@keyframes ib2-stars-twinkle {
+  from { opacity: 0.28; }
+  to { opacity: 0.55; }
 }
 
 /* Marca d'água — fixa no centro da área do painel (não rola com o scroll) */
@@ -48,10 +91,10 @@ body:has(.app.sidebar-expanded) .ib2-mark {
   border-radius: 50%;
   background: radial-gradient(
     circle at center,
-    rgba(255, 255, 255, 0.2) 0%,
-    rgba(230, 230, 240, 0.09) 22%,
-    rgba(255, 255, 255, 0.03) 48%,
-    transparent 70%
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(230, 230, 240, 0.045) 24%,
+    rgba(255, 255, 255, 0.015) 50%,
+    transparent 72%
   );
 }
 .ib2-mark svg,
@@ -61,14 +104,14 @@ body:has(.app.sidebar-expanded) .ib2-mark {
   width: 68%;
   height: 68%;
   object-fit: contain;
-  opacity: 0.18;
+  opacity: 0.1;
   filter:
-    drop-shadow(0 0 18px rgba(255, 255, 255, 0.4))
-    drop-shadow(0 0 48px rgba(255, 255, 255, 0.2))
-    drop-shadow(0 0 90px rgba(255, 255, 255, 0.1))
-    brightness(1.2);
+    drop-shadow(0 0 14px rgba(255, 255, 255, 0.18))
+    drop-shadow(0 0 40px rgba(255, 255, 255, 0.08))
+    brightness(1.08);
+  transition: opacity 0.6s ease;
 }
-.ib2 > :not(.ib2-mark) {
+.ib2 > :not(.ib2-mark):not(.ib2-stars) {
   position: relative;
   z-index: 1;
 }
@@ -79,14 +122,19 @@ body:has(.app.sidebar-expanded) .ib2-mark {
   }
   body:has(.app.sidebar-expanded) .ib2-mark { left: 50%; }
   .ib2-mark svg,
-  .ib2-mark img { opacity: 0.14; }
+  .ib2-mark img { opacity: 0.08; }
+  .ib2-stars { opacity: 0.4; }
 }
 @media (max-width: 640px) {
   .ib2-mark {
     width: min(88vw, 360px);
   }
   .ib2-mark svg,
-  .ib2-mark img { opacity: 0.11; }
+  .ib2-mark img { opacity: 0.07; }
+  .ib2-stars { opacity: 0.32; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib2-stars::after { animation: none; }
 }
 
 /* Topbar: períodos | saudação centro | ações */
@@ -189,14 +237,14 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-kpi .og-glass-card,
 .ib2-reels-main .og-glass-card,
 .ib2-bottom .og-glass-card {
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.045);
   background:
-    radial-gradient(ellipse 100% 75% at 50% 115%, rgba(255, 255, 255, 0.08) 0%, transparent 55%),
-    radial-gradient(ellipse 55% 45% at 0% 0%, rgba(255, 255, 255, 0.04) 0%, transparent 50%),
-    rgba(10, 10, 12, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 0 24px rgba(255, 255, 255, 0.03);
+    radial-gradient(ellipse 100% 75% at 50% 115%, rgba(255, 255, 255, 0.045) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 45% at 0% 0%, rgba(255, 255, 255, 0.025) 0%, transparent 50%),
+    rgba(8, 8, 10, 0.52);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: none;
 }
 
 .ib2-xmas-lights {
@@ -335,15 +383,16 @@ body:has(.ib2) #privacy-blur-btn {
   z-index: 2;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
 }
 .ib2-kpi__card {
   margin: 0;
-  padding: 18px 16px 16px;
+  padding: 20px 18px 18px;
   min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
+  border-radius: 18px;
 }
 .ib2-kpi__card:hover {
   transform: translateY(-1px);
@@ -390,8 +439,8 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-reels-main {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
-  gap: 14px;
-  margin-top: 4px;
+  gap: 18px;
+  margin-top: 2px;
 }
 .ib2-reels-chart,
 .ib2-reels-live {
@@ -1119,7 +1168,15 @@ body:has(.ib2) #privacy-blur-btn {
 
 /* Bottom cards */
 .ib2-bottom {
-  margin-top: 4px;
+  margin-top: 2px;
+}
+.og-problems-list .og-dash-list-item {
+  align-items: flex-start;
+  gap: 12px;
+}
+.og-problems-list .og-badge {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 .ib2-panel {
   border-radius: 20px;

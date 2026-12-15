@@ -30,6 +30,13 @@ WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 # 0 = ontem (BRT); 90 = “Tudo” (janela prática)
 ALLOWED_CHART_DAYS = {0, 1, 7, 30, 90}
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
+PROBLEM_ACCOUNT_STATUSES = ("needs_login", "proxy_down", "banned")
+_PROBLEM_STATUS_HINT = {
+    "needs_login": "Reconecte a sessão para voltar a publicar",
+    "proxy_down": "Proxy offline — verifique a rede da conta",
+    "banned": "Conta bloqueada no Instagram",
+}
+_PROBLEM_STATUS_ORDER = {"needs_login": 0, "proxy_down": 1, "banned": 2}
 _AUTOMATION_DASH_COLS = (
     Automation.id,
     Automation.name,
@@ -45,6 +52,29 @@ _RANK_CACHE: dict[tuple, tuple[float, list[dict]]] = {}
 _RANK_CACHE_TTL = 120.0
 _PROFILE_PIC_ENQUEUE_AT: dict[int, float] = {}
 _PROFILE_PIC_ENQUEUE_COOLDOWN = 90.0
+
+
+def _problem_accounts(accounts: list[InstagramAccount]) -> list[dict]:
+    """Contas que precisam de ação (sessão, proxy ou ban)."""
+    rows: list[dict] = []
+    for acc in accounts:
+        st = (getattr(acc, "status", None) or "").strip()
+        if st not in PROBLEM_ACCOUNT_STATUSES:
+            continue
+        rows.append(
+            {
+                "account": acc,
+                "status": st,
+                "hint": _PROBLEM_STATUS_HINT.get(st, st),
+            }
+        )
+    rows.sort(
+        key=lambda r: (
+            _PROBLEM_STATUS_ORDER.get(r["status"], 9),
+            (r["account"].username or "").lower(),
+        )
+    )
+    return rows
 
 
 def _count_comment_replies(db: Session, user_id: int) -> int:
@@ -902,6 +932,7 @@ def _dashboard_shell_context(chart_days: int) -> dict:
         "recent_failures": [],
         "latest_log_id": 0,
         "accounts_data": [],
+        "problem_accounts": [],
         "official": {"meta_accounts_count": 0, "account_rows": [], "reel_views_days": chart_days},
         "next_publications": [],
         "automation_account_counts": {},
@@ -1093,6 +1124,7 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
         for acc in accounts
     ]
     accounts_data.sort(key=lambda x: (-x["publish_count"], x["account"].username.lower()))
+    problem_accounts = _problem_accounts(accounts)
     _maybe_enqueue_profile_pics(user.id, accounts)
 
     max_val = 1
@@ -1179,6 +1211,7 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
         "chart_days": chart_days,
         "accounts_count": len(account_ids),
         "accounts_data": accounts_data,
+        "problem_accounts": problem_accounts,
         "active_automations": active_automations,
         "comment_replies_total": comment_replies_total,
         "total_automations": total_automations,
@@ -1336,6 +1369,7 @@ def _dashboard_heavy_context(db: Session, user: User, chart_days: int) -> dict:
         for acc in accounts
     ]
     accounts_data.sort(key=lambda x: x["publish_count"], reverse=True)
+    problem_accounts = _problem_accounts(accounts)
     _maybe_enqueue_profile_pics(user.id, accounts)
 
     recent_activity: list[PublishLog] = []
@@ -1366,6 +1400,7 @@ def _dashboard_heavy_context(db: Session, user: User, chart_days: int) -> dict:
     return {
         "chart_days": chart_days,
         "accounts_data": accounts_data,
+        "problem_accounts": problem_accounts,
         "automations": automations,
         "next_publications": next_publications,
         "automation_account_counts": automation_account_counts,

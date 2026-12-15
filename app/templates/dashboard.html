@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=65" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=66" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -27,6 +27,7 @@
 {% set R = reels if reels is defined and reels else {} %}
 
 <div class="ib2">
+  <div class="ib2-stars" aria-hidden="true"></div>
   <div class="ib2-mark" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="520" height="520">
       <path fill="#ffffff" d="M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z"/>
@@ -193,34 +194,30 @@
       {% endif %}
     </article>
 
-    <article class="og-glass-card og-warmup-panel">
+    <article class="og-glass-card og-warmup-panel og-problems-panel">
       <div class="og-card-head">
         <div>
-          <h2 class="og-card-title">Insights API oficial</h2>
-          <p class="og-card-sub og-card-sub--caps">Seguidores + views Reels ({{ official.reel_views_days if official else chart_days }}D)</p>
+          <h2 class="og-card-title">Contas com problema</h2>
+          <p class="og-card-sub og-card-sub--caps">Sessão · proxy · ban</p>
         </div>
-        <a href="/analytics" class="og-link" data-nav="/analytics">Ver detalhes</a>
+        <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Gerenciar</a>
       </div>
-      {% if official and official.meta_accounts_count > 0 %}
-      <ul class="og-dash-list">
-        {% for row in official.account_rows %}
+      {% if problem_accounts %}
+      <ul class="og-dash-list og-problems-list">
+        {% for row in problem_accounts[:10] %}
         <li class="og-dash-list-item">
           <div class="og-dash-list-body">
             <strong class="ig-handle">@{{ row.account.username }}</strong>
-            <span>
-              {% if row.followers is not none %}{{ format_count(row.followers) }} seguidores{% else %}Seguidores —{% endif %}
-              · {{ format_count(row.reel_views_period) }} views Reels
-            </span>
+            <span>{{ row.hint }}</span>
           </div>
+          <span class="og-badge {{ status_badge_class(row.status) }}">{{ status_label(row.status) }}</span>
         </li>
         {% endfor %}
       </ul>
       {% else %}
       <div class="og-empty">
-        Nenhuma conta Meta conectada.
-        <a href="/accounts" class="og-link" data-nav="/accounts">Conectar</a>
-        ·
-        <a href="/accounts/meta-apps?tab=setup" class="og-link" data-nav="/accounts/meta-apps?tab=setup">Meus Apps</a>
+        Nenhuma conta com problema agora.
+        <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Ver contas</a>
       </div>
       {% endif %}
     </article>
