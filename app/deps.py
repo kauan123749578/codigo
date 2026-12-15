@@ -80,6 +80,19 @@ def get_auth_user(
             status_code=status.HTTP_303_SEE_OTHER,
             headers={"Location": "/login?reason=session"},
         )
+    try:
+        from app.utils.login_sessions import session_still_valid
+
+        if not session_still_valid(request, db, user):
+            request.session.clear()
+            raise HTTPException(
+                status_code=status.HTTP_303_SEE_OTHER,
+                headers={"Location": "/login?reason=session"},
+            )
+    except HTTPException:
+        raise
+    except Exception:
+        pass
     from app.utils.billing import is_panel_blocked
 
     if is_panel_blocked(user) and request.method in ("POST", "PUT", "PATCH", "DELETE"):
@@ -139,6 +152,14 @@ def maybe_auth_user(
     if not allow_multi and cookie_ver_int != db_ver:
         request.session.clear()
         return None
+    try:
+        from app.utils.login_sessions import session_still_valid
+
+        if not session_still_valid(request, db, user):
+            request.session.clear()
+            return None
+    except Exception:
+        pass
     return user
 
 

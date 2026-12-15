@@ -464,6 +464,28 @@ def _sqlite_migrate(bind=None) -> None:
                         "ON account_folders (user_id)"
                     )
                 )
+            if "users" in insp.get_table_names() and "user_login_sessions" not in insp.get_table_names():
+                conn.execute(
+                    text(
+                        "CREATE TABLE user_login_sessions ("
+                        "id INTEGER PRIMARY KEY, "
+                        "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+                        "token_hash VARCHAR(64) NOT NULL UNIQUE, "
+                        "user_agent VARCHAR(512), "
+                        "ip_address VARCHAR(64), "
+                        "label VARCHAR(128), "
+                        "created_at DATETIME, "
+                        "last_seen_at DATETIME, "
+                        "revoked_at DATETIME"
+                        ")"
+                    )
+                )
+                conn.execute(
+                    text(
+                        "CREATE INDEX IF NOT EXISTS ix_user_login_sessions_user_id "
+                        "ON user_login_sessions (user_id)"
+                    )
+                )
             if "folder_id" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN folder_id INTEGER"))
             conn.execute(
@@ -915,6 +937,32 @@ def _postgres_migrate(bind=None) -> None:
                 log.info("migrate: created table %s", name)
             except Exception as exc:
                 log.warning("migrate: skip CREATE %s — %s", name, exc)
+
+        _create_table_if_missing(
+            conn,
+            "user_login_sessions",
+            "CREATE TABLE user_login_sessions ("
+            "id SERIAL PRIMARY KEY, "
+            "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+            "token_hash VARCHAR(64) NOT NULL, "
+            "user_agent VARCHAR(512), "
+            "ip_address VARCHAR(64), "
+            "label VARCHAR(128), "
+            "created_at TIMESTAMPTZ DEFAULT NOW(), "
+            "last_seen_at TIMESTAMPTZ, "
+            "revoked_at TIMESTAMPTZ"
+            ")",
+        )
+        if _table_exists(conn, "user_login_sessions"):
+            _create_indexes_safe(
+                conn,
+                [
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_user_login_sessions_token_hash "
+                    "ON user_login_sessions (token_hash)",
+                    "CREATE INDEX IF NOT EXISTS ix_user_login_sessions_user_id "
+                    "ON user_login_sessions (user_id)",
+                ],
+            )
 
         # call_rooms / call_chat_messages removidos do app (Call/LiveKit).
         # Tabelas antigas no Postgres podem permanecer; não recriamos.

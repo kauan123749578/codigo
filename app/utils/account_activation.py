@@ -19,7 +19,7 @@ from app.utils.mail import (
     send_account_ready_email,
     send_welcome_activation_email,
 )
-from app.utils.signup_requests import is_valid_email, normalize_email
+from app.utils.signup_requests import normalize_email
 from models.models import EmailDeliveryLog, PasswordResetToken, PlanPayment, User
 
 log = logging.getLogger(__name__)
@@ -63,9 +63,11 @@ def resolve_checkout_user(
     name: str,
 ) -> tuple[User, bool]:
     """Retorna (user, created). Não duplica e-mail; existentes preservam senha."""
+    from app.utils.signup_requests import is_gmail_address
+
     em = normalize_email(email)
-    if not is_valid_email(em):
-        raise ValueError("E-mail inválido.")
+    if not is_gmail_address(em):
+        raise ValueError("Use um Gmail válido (@gmail.com). Outros e-mails não são aceitos.")
     existing = find_user_by_email(db, em)
     display = (name or "").strip()[:255] or None
     if existing:

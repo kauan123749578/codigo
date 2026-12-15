@@ -185,9 +185,13 @@
           <input type="text" name="guest_name" required autocomplete="name" placeholder="Seu nome" value="{{ guest_name or '' }}" autofocus>
         </label>
         <label>
-          E-mail
-          <input type="email" name="guest_email" required autocomplete="email" placeholder="voce@email.com" value="{{ guest_email or '' }}">
+          Gmail
+          <input type="email" name="guest_email" required autocomplete="email"
+                 placeholder="seu@gmail.com" pattern=".+@gmail\.com"
+                 title="Somente Gmail (@gmail.com)"
+                 value="{{ guest_email or '' }}">
         </label>
+        <p class="meta" style="margin-top:-4px">Somente Gmail (@gmail.com).</p>
         <button type="submit" class="btn" {% if not gateway_ok %}disabled{% endif %}>Gerar PIX</button>
       </form>
       <a class="btn btn-ghost" href="{{ login_url }}">Já tenho conta — entrar</a>

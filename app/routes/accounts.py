@@ -42,6 +42,7 @@ from app.utils.account_limits import (
     account_limit_label,
     accounts_remaining,
     can_add_instagram_account,
+    resolve_account_limit,
 )
 from app.utils.auth_failures import mark_accounts_from_latest_auth_failures
 from app.utils.instagrapi_access import (
@@ -227,7 +228,7 @@ def _accounts_page_context(
         "accounts": accounts,
         "error": error,
         "ok": ok,
-        "account_limit_label": account_limit_label(user.account_limit),
+        "account_limit_label": account_limit_label(resolve_account_limit(user)),
         "accounts_remaining": remaining,
         "can_add_account": can_add,
         "can_use_instagrapi": can_use_instagrapi(user),

@@ -451,7 +451,7 @@ async def checkout_create(
     # Guest checkout (nome + e-mail) quando anônimo.
     if user is None:
         from app.utils.account_activation import resolve_checkout_user
-        from app.utils.signup_requests import is_valid_email, normalize_email
+        from app.utils.signup_requests import is_gmail_address, normalize_email
 
         email_norm = normalize_email(guest_email)
         if len(guest_name) < 2:
@@ -470,7 +470,7 @@ async def checkout_create(
                 ),
                 status_code=400,
             )
-        if not is_valid_email(email_norm):
+        if not is_gmail_address(email_norm):
             return templates.TemplateResponse(
                 "billing_checkout.html",
                 _checkout_ctx(
@@ -482,7 +482,7 @@ async def checkout_create(
                     guest_mode=True,
                     guest_name=guest_name,
                     guest_email=guest_email,
-                    error="Informe um e-mail válido.",
+                    error="Use um Gmail válido (@gmail.com). Outros e-mails não são aceitos.",
                 ),
                 status_code=400,
             )

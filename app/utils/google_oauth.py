@@ -122,6 +122,11 @@ def find_or_prepare_google_user(
     if not email_norm:
         return None, "O Google não enviou e-mail. Libere o e-mail na conta Google.", False
 
+    from app.utils.signup_requests import is_gmail_address
+
+    if not is_gmail_address(email_norm):
+        return None, "Use uma conta Google com Gmail (@gmail.com). Outros e-mails não são aceitos.", False
+
     username = _username_from_email(db, email_norm)
     user = User(
         username=username,

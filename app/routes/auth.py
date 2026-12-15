@@ -89,6 +89,17 @@ def _issue_exclusive_session(
     request.session["session_version"] = int(getattr(user, "session_version", 0) or 0)
     apply_session_ttl(request, remember=remember)
     ensure_csrf_token(request)
+    try:
+        from app.utils.login_sessions import register_login_session
+
+        register_login_session(
+            request,
+            db,
+            user,
+            revoke_others=not _allows_multi_session(user),
+        )
+    except Exception:
+        pass
 
 
 def _billing_next_from_request(request: Request, *, form_next: str = "") -> str | None:

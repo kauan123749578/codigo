@@ -8,8 +8,15 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.deps import get_current_user
+from app.deps import get_auth_user, get_current_user
 from app.security import decrypt_secret, encrypt_secret, hash_password, verify_password
+from app.utils.account_limits import account_limit_label, resolve_account_limit
+from app.utils.login_sessions import (
+    register_login_session,
+    revoke_all_sessions,
+    revoke_session_by_id,
+    session_dicts_for_profile,
+)
 from app.utils.totp import (
     TotpError,
     generate_totp_secret,
@@ -21,7 +28,7 @@ from core.database import get_db
 from core.notification_prefs import get_notification_prefs, prefs_from_form, save_notification_prefs
 from core.storage import get_storage
 from core.webpush import vapid_configured
-from models.models import PushSubscription, User
+from models.models import InstagramAccount, PushSubscription, User, UserLoginSession
 
 router = APIRouter(prefix="/perfil", tags=["perfil"])
 
@@ -54,6 +61,16 @@ def _profile_context(
         except TotpError:
             setup_secret = None
 
+    ig_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(InstagramAccount)
+            .where(InstagramAccount.user_id == user.id)
+        )
+        or 0
+    )
+    limit = resolve_account_limit(user)
+
     return {
         "request": request,
         "user": user,
@@ -65,6 +82,11 @@ def _profile_context(
         "totp_enabled": bool(getattr(user, "totp_enabled", False)),
         "totp_setup_secret": setup_secret,
         "totp_setup_uri": setup_uri,
+        "login_sessions": session_dicts_for_profile(request, db, user),
+        "ig_count": int(ig_count),
+        "account_limit": limit,
+        "account_limit_label": account_limit_label(limit),
+        "has_avatar": bool(getattr(user, "avatar_key", None)),
     }
 
 
@@ -81,6 +103,9 @@ def profile_page(
         "senha": "Senha alterada. Outras sessões foram desconectadas.",
         "2fa_on": "2FA ativado — todo login pedirá o código do autenticador.",
         "2fa_off": "2FA desativado.",
+        "avatar_removido": "Foto de perfil removida.",
+        "sessao": "Sessão encerrada.",
+        "sessoes": "Outras sessões foram encerradas.",
     }.get(ok_key or "")
     return templates.TemplateResponse(
         "profile.html",
@@ -125,7 +150,6 @@ async def profile_update(
                     pass
                 storage = get_storage()
                 key = f"avatars/user/{user.id}{ext}"
-                # R2/local: sobrescreve a chave estável do usuário
                 if hasattr(storage, "save_at_key"):
                     new_avatar_key = storage.save_at_key(
                         key,
@@ -169,12 +193,87 @@ async def profile_update(
     db.refresh(user)
 
     if password_changed:
-        # Invalida outros cookies; mantém esta sessão atualizada.
         request.session["session_version"] = int(user.session_version or 0)
         request.session["user_id"] = user.id
+        try:
+            revoke_all_sessions(db, user.id)
+            db.commit()
+            register_login_session(request, db, user, revoke_others=False)
+        except Exception:
+            pass
         return RedirectResponse("/perfil?ok=senha", status_code=303)
 
     return RedirectResponse("/perfil?ok=perfil", status_code=303)
+
+
+@router.post("/avatar/remover")
+def profile_avatar_remove(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    old_key = getattr(user, "avatar_key", None)
+    if old_key:
+        user.avatar_key = None
+        db.add(user)
+        db.commit()
+        try:
+            get_storage().delete(old_key)
+        except Exception:
+            pass
+    return RedirectResponse("/perfil?ok=avatar_removido#perfil-hero", status_code=303)
+
+
+@router.post("/sessoes/{session_id}/encerrar")
+def profile_session_revoke(
+    session_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth_user: User = Depends(get_auth_user),
+):
+    """Encerra uma sessão. Se for a atual, faz logout."""
+    from app.utils.login_sessions import current_session_row
+
+    current = current_session_row(request, db, auth_user)
+    if session_id <= 0:
+        return RedirectResponse("/perfil#sessoes", status_code=303)
+
+    row = db.get(UserLoginSession, session_id)
+    if row is None or row.user_id != auth_user.id:
+        raise HTTPException(status_code=404, detail="Sessão não encontrada.")
+
+    is_current = current is not None and current.id == row.id
+    ok, _ = revoke_session_by_id(db, auth_user, session_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Sessão não encontrada.")
+
+    if is_current:
+        request.session.clear()
+        return RedirectResponse("/login?reason=session", status_code=303)
+    return RedirectResponse("/perfil?ok=sessao#sessoes", status_code=303)
+
+
+@router.post("/sessoes/encerrar-outras")
+def profile_sessions_revoke_others(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth_user: User = Depends(get_auth_user),
+):
+    from app.utils.login_sessions import current_session_row
+
+    current = current_session_row(request, db, auth_user)
+    except_id = current.id if current else None
+    revoke_all_sessions(db, auth_user.id, except_id=except_id)
+    # Também sobe session_version se não for multi — invalida cookies legados
+    allow_multi = bool(getattr(auth_user, "is_owner", False)) or bool(
+        getattr(auth_user, "allow_multi_session", False)
+    )
+    if not allow_multi:
+        auth_user.session_version = int(getattr(auth_user, "session_version", 0) or 0) + 1
+        db.add(auth_user)
+        request.session["session_version"] = int(auth_user.session_version or 0)
+    db.commit()
+    return RedirectResponse("/perfil?ok=sessoes#sessoes", status_code=303)
 
 
 @router.post("/notificacoes")
