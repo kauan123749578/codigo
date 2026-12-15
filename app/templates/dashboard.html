@@ -47,15 +47,9 @@
         {% endif %}
       </article>
       <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Engajamento médio</span>
-        <strong class="ib2-kpi__value">{{ '%.1f'|format(R.engagement_pct|default(0)) }}%</strong>
-        <span class="ib2-kpi__hint">
-          {{ format_count(R.likes_total|default(0)) }} curtidas
-        </span>
-        <div class="ib2-kpi__meter" aria-hidden="true">
-          {% set _eng = R.engagement_pct|default(0) %}
-          <u style="width: {% if _eng > 100 %}100{% elif _eng < 0 %}0{% else %}{{ '%.1f'|format(_eng) }}{% endif %}%"></u>
-        </div>
+        <span class="ib2-kpi__label">Curtidas</span>
+        <strong class="ib2-kpi__value">{{ format_count(R.likes_total|default(0)) }}</strong>
+        <span class="ib2-kpi__hint">Curtidas no período</span>
       </article>
       <article class="og-glass-card ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Reels publicados</span>
