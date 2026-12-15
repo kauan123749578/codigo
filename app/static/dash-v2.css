@@ -8,9 +8,12 @@ body:has(.ib2) {
 }
 body:has(.ib2) .app,
 body:has(.ib2) .sidebar,
-body:has(.ib2) .main-wrap,
-body:has(.ib2) .shark-content {
+body:has(.ib2) .main-wrap {
   background: #000;
+}
+/* Fundo do conteúdo transparente p/ estrelinhas aparecerem atrás dos cards */
+body:has(.ib2) .shark-content {
+  background: transparent;
 }
 
 .ib2 {
@@ -24,7 +27,10 @@ body:has(.ib2) .shark-content {
   margin-inline: auto;
 }
 
-/* Estrelinhas discretas no fundo (só atmosfera) */
+/*
+ * Estrelinhas de fundo — pontos + mini estrelas de 4 pontas (marca).
+ * Fixed no viewport, atrás dos cards (z-index 0).
+ */
 .ib2-stars {
   position: fixed;
   inset: 0;
@@ -32,39 +38,70 @@ body:has(.ib2) .shark-content {
   pointer-events: none;
   user-select: none;
   overflow: hidden;
+  opacity: 1;
   background-image:
-    radial-gradient(1px 1px at 8% 18%, rgba(255, 255, 255, 0.45), transparent),
-    radial-gradient(1px 1px at 18% 72%, rgba(255, 255, 255, 0.28), transparent),
-    radial-gradient(1.2px 1.2px at 27% 34%, rgba(255, 255, 255, 0.35), transparent),
-    radial-gradient(1px 1px at 36% 12%, rgba(255, 255, 255, 0.22), transparent),
-    radial-gradient(1px 1px at 44% 58%, rgba(255, 255, 255, 0.3), transparent),
-    radial-gradient(1.2px 1.2px at 52% 22%, rgba(255, 255, 255, 0.4), transparent),
-    radial-gradient(1px 1px at 61% 81%, rgba(255, 255, 255, 0.25), transparent),
-    radial-gradient(1px 1px at 69% 41%, rgba(255, 255, 255, 0.32), transparent),
-    radial-gradient(1.2px 1.2px at 78% 16%, rgba(255, 255, 255, 0.38), transparent),
-    radial-gradient(1px 1px at 86% 63%, rgba(255, 255, 255, 0.26), transparent),
-    radial-gradient(1px 1px at 93% 29%, rgba(255, 255, 255, 0.34), transparent),
-    radial-gradient(1px 1px at 12% 48%, rgba(255, 255, 255, 0.2), transparent),
-    radial-gradient(1px 1px at 33% 88%, rgba(255, 255, 255, 0.24), transparent),
-    radial-gradient(1.2px 1.2px at 71% 9%, rgba(255, 255, 255, 0.3), transparent),
-    radial-gradient(1px 1px at 97% 76%, rgba(255, 255, 255, 0.22), transparent);
+    /* pontinhos */
+    radial-gradient(1.5px 1.5px at 6% 14%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 14% 62%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(2px 2px at 22% 28%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 31% 78%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1.5px 1.5px at 39% 18%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(2px 2px at 47% 54%, rgba(255, 255, 255, 0.48), transparent),
+    radial-gradient(1.5px 1.5px at 55% 86%, rgba(255, 255, 255, 0.38), transparent),
+    radial-gradient(1.5px 1.5px at 63% 36%, rgba(255, 255, 255, 0.52), transparent),
+    radial-gradient(2px 2px at 72% 12%, rgba(255, 255, 255, 0.58), transparent),
+    radial-gradient(1.5px 1.5px at 80% 68%, rgba(255, 255, 255, 0.42), transparent),
+    radial-gradient(1.5px 1.5px at 88% 42%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(2px 2px at 94% 22%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 11% 88%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1.5px 1.5px at 58% 8%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1.5px 1.5px at 97% 82%, rgba(255, 255, 255, 0.36), transparent),
+    /* mini estrelas 4 pontas (SVG data-uri) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E");
+  background-size:
+    auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto,
+    9px 9px, 7px 7px, 11px 11px, 6px 6px, 8px 8px, 10px 10px;
+  background-position:
+    6% 14%, 14% 62%, 22% 28%, 31% 78%, 39% 18%, 47% 54%, 55% 86%, 63% 36%, 72% 12%, 80% 68%, 88% 42%, 94% 22%, 11% 88%, 58% 8%, 97% 82%,
+    18% 40%, 42% 70%, 66% 24%, 84% 58%, 28% 8%, 74% 90%;
+  background-repeat: no-repeat;
+}
+.ib2-stars::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   opacity: 0.55;
+  background-image:
+    radial-gradient(1.5px 1.5px at 9% 44%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 26% 16%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(2px 2px at 51% 32%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1.5px 1.5px at 69% 74%, rgba(255, 255, 255, 0.42), transparent),
+    radial-gradient(1.5px 1.5px at 91% 10%, rgba(255, 255, 255, 0.48), transparent),
+    radial-gradient(2px 2px at 35% 92%, rgba(255, 255, 255, 0.36), transparent);
 }
 .ib2-stars::after {
   content: "";
   position: absolute;
   inset: 0;
+  opacity: 0.35;
   background-image:
-    radial-gradient(1px 1px at 22% 26%, rgba(255, 255, 255, 0.5), transparent),
-    radial-gradient(1px 1px at 48% 70%, rgba(255, 255, 255, 0.35), transparent),
-    radial-gradient(1px 1px at 74% 52%, rgba(255, 255, 255, 0.28), transparent),
-    radial-gradient(1px 1px at 5% 90%, rgba(255, 255, 255, 0.2), transparent);
-  opacity: 0.45;
-  animation: ib2-stars-twinkle 7.5s ease-in-out infinite alternate;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23ffffff' d='M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z'/%3E%3C/svg%3E");
+  background-size: 5px 5px, 7px 7px, 6px 6px, 8px 8px;
+  background-position: 12% 55%, 48% 14%, 76% 46%, 90% 78%;
+  background-repeat: no-repeat;
+  animation: ib2-stars-twinkle 8s ease-in-out infinite alternate;
 }
 @keyframes ib2-stars-twinkle {
-  from { opacity: 0.28; }
-  to { opacity: 0.55; }
+  from { opacity: 0.22; }
+  to { opacity: 0.5; }
 }
 
 /* Marca d'água — fixa no centro da área do painel (não rola com o scroll) */
@@ -123,7 +160,6 @@ body:has(.app.sidebar-expanded) .ib2-mark {
   body:has(.app.sidebar-expanded) .ib2-mark { left: 50%; }
   .ib2-mark svg,
   .ib2-mark img { opacity: 0.08; }
-  .ib2-stars { opacity: 0.4; }
 }
 @media (max-width: 640px) {
   .ib2-mark {
@@ -131,7 +167,6 @@ body:has(.app.sidebar-expanded) .ib2-mark {
   }
   .ib2-mark svg,
   .ib2-mark img { opacity: 0.07; }
-  .ib2-stars { opacity: 0.32; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ib2-stars::after { animation: none; }

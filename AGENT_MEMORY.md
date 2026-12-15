@@ -263,6 +263,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 | 2026-12-14 | ui | Dashboard: métricas da esquerda → **Órbita do dia** (`_orbit_day_payload` + `dash-orbit.js`). Globo intacto. Demo `?orbit_demo=1`. |
 | 2026-12-14 | ui | Dashboard: remove órbita+globo; topo **Visão geral** com KPIs + luzes/neve de Natal. Ver §3.8. Redeploy **web**. |
 | 2026-12-15 | ui | Dashboard: KPI Curtidas; card **Contas com problema** no lugar de Insights API; mais gap + cards suaves + estrela/estrelinhas de fundo. Redeploy **web**. |
+| 2026-12-15 | ui | Dashboard: estrelinhas reforçadas (pontos + mini 4 pontas); `shark-content` transparente no ib2. Redeploy **web**. |
 
 | 2026-08-23 | fix | 2FA: retomar Bloks com context Redis (sem CAA restart) + abort UI 95s. Aprovar no celular ≠ sessão no painel. app-v **135**. Redeploy **web**. |
 | 2026-08-23 | fix | Samsung `set_device` sem `bloks_versioning_id` → CAA empty hash + modal 2FA preso. Incluir hash + JSON no fetch auth error. app-v **134**. Redeploy **web**. |
