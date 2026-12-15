@@ -475,10 +475,10 @@
       <thead>
         <tr>
           <th>Usuário</th>
-          <th>Nome</th>
+          <th>Nome / e-mail</th>
+          <th>Plano</th>
+          <th>Pagamento</th>
           <th>Contas IG</th>
-          <th>Limite</th>
-          <th>Automações</th>
           <th>Status</th>
           <th>Cadastro</th>
           <th>Ações</th>
@@ -507,22 +507,33 @@
               {% endif %}
             {% endif %}
           </td>
-          <td class="og-muted">{{ u.display_name or '—' }}</td>
-          <td>{{ row.ig_count }}{% if u.account_limit is not none %} / {{ u.account_limit }}{% endif %}</td>
-          <td>
-            <form method="post" action="/admin/users/{{ u.id }}/limit" class="admin-limit-form">
-              <label class="admin-limit-unlimited">
-                <input type="checkbox" name="unlimited" value="1" {% if u.account_limit is none %}checked{% endif %}
-                       onchange="this.form.querySelector('[name=account_limit]').disabled = this.checked;">
-                ∞
-              </label>
-              <input type="number" name="account_limit" min="0" step="1" class="admin-limit-input"
-                     value="{{ u.account_limit if u.account_limit is not none else 0 }}"
-                     {% if u.account_limit is none %}disabled{% endif %}>
-              <button type="submit" class="btn btn-sm btn-primary">Salvar</button>
-            </form>
+          <td class="og-muted">
+            {{ u.display_name or '—' }}
+            {% if u.email %}<div style="font-size:11px;opacity:.7">{{ u.email }}</div>{% endif %}
           </td>
-          <td>{{ row.auto_count }}</td>
+          <td class="og-muted">
+            {% if u.plan_id %}<strong>{{ u.plan_id }}</strong>{% else %}—{% endif %}
+            {% if u.plan_paid_until %}
+            <div style="font-size:11px;opacity:.7">até {{ u.plan_paid_until.strftime('%d/%m/%Y') }}</div>
+            {% endif %}
+          </td>
+          <td class="og-muted">
+            {% if row.last_payment %}
+              {% if row.last_payment.paid %}
+              <span class="og-badge badge-green">pago</span>
+              {% else %}
+              <span class="og-badge">{{ row.last_payment.status }}</span>
+              {% endif %}
+              <div style="font-size:11px;opacity:.7">R$ {{ row.last_payment.amount }}</div>
+            {% else %}—{% endif %}
+            {% if u.must_set_password %}
+            <div><span class="og-badge badge-yellow">aguardando senha</span></div>
+            {% endif %}
+            {% if row.email_fail_count %}
+            <div><span class="og-badge badge-red">e-mail falhou ×{{ row.email_fail_count }}</span></div>
+            {% endif %}
+          </td>
+          <td>{{ row.ig_count }}{% if u.account_limit is not none %} / {{ u.account_limit }}{% endif %}</td>
           <td>
             {% if u.is_active %}
             <span class="og-badge badge-green">Ativo</span>
@@ -543,6 +554,24 @@
                   <i data-lucide="more-horizontal"></i> Gerenciar
                 </summary>
                 <div class="admin-more-panel">
+                  {% if u.must_set_password %}
+                  <form method="post" action="/admin/users/{{ u.id }}/resend-activation" class="admin-more-form">
+                    <button type="submit" class="admin-more-item admin-more-item--accent">
+                      Reenviar e-mail de ativação
+                    </button>
+                  </form>
+                  {% endif %}
+                  <form method="post" action="/admin/users/{{ u.id }}/limit" class="admin-more-form" style="padding:8px 12px;">
+                    <label class="admin-limit-unlimited" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+                      <input type="checkbox" name="unlimited" value="1" {% if u.account_limit is none %}checked{% endif %}
+                             onchange="this.form.querySelector('[name=account_limit]').disabled = this.checked;">
+                      Limite ∞
+                    </label>
+                    <input type="number" name="account_limit" min="0" step="1" class="admin-limit-input"
+                           value="{{ u.account_limit if u.account_limit is not none else 0 }}"
+                           {% if u.account_limit is none %}disabled{% endif %}>
+                    <button type="submit" class="admin-more-item" style="margin-top:6px;">Salvar limite</button>
+                  </form>
                   <a class="admin-more-item" href="/admin/users/{{ u.id }}/accounts" data-nav="/admin/users/{{ u.id }}/accounts">
                     <i data-lucide="instagram"></i> Ver contas
                   </a>

@@ -384,6 +384,28 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN DEFAULT 0"))
             if "encrypted_totp_secret" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN encrypted_totp_secret TEXT"))
+            if "must_set_password" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN must_set_password BOOLEAN DEFAULT 0"))
+            # password_reset_tokens.purpose + plan_payments guest fields
+            if "password_reset_tokens" in insp.get_table_names():
+                prt = {c["name"] for c in insp.get_columns("password_reset_tokens")}
+                if "purpose" not in prt:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE password_reset_tokens "
+                            "ADD COLUMN purpose VARCHAR(32) DEFAULT 'reset'"
+                        )
+                    )
+            if "plan_payments" in insp.get_table_names():
+                ppc = {c["name"] for c in insp.get_columns("plan_payments")}
+                if "guest_email" not in ppc:
+                    conn.execute(text("ALTER TABLE plan_payments ADD COLUMN guest_email VARCHAR(255)"))
+                if "guest_name" not in ppc:
+                    conn.execute(text("ALTER TABLE plan_payments ADD COLUMN guest_name VARCHAR(255)"))
+                if "activation_email_sent_at" not in ppc:
+                    conn.execute(
+                        text("ALTER TABLE plan_payments ADD COLUMN activation_email_sent_at DATETIME")
+                    )
             conn.execute(text("UPDATE users SET is_admin = 1 WHERE username = 'admin'"))
         if "instagram_accounts" in insp.get_table_names():
             acols = {c["name"] for c in insp.get_columns("instagram_accounts")}
@@ -716,6 +738,23 @@ def _postgres_migrate(bind=None) -> None:
                 ("google_sub", "VARCHAR(64)"),
                 ("totp_enabled", "BOOLEAN DEFAULT FALSE"),
                 ("encrypted_totp_secret", "TEXT"),
+                ("must_set_password", "BOOLEAN DEFAULT FALSE"),
+            ],
+        )
+        _add_columns_safe(
+            conn,
+            "password_reset_tokens",
+            [
+                ("purpose", "VARCHAR(32) DEFAULT 'reset'"),
+            ],
+        )
+        _add_columns_safe(
+            conn,
+            "plan_payments",
+            [
+                ("guest_email", "VARCHAR(255)"),
+                ("guest_name", "VARCHAR(255)"),
+                ("activation_email_sent_at", "TIMESTAMPTZ"),
             ],
         )
         if _table_exists(conn, "users"):

@@ -84,6 +84,8 @@ class User(Base):
     # 2FA do painel (Authenticator) — obrigatório no login quando ativo.
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     encrypted_totp_secret: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Conta criada no checkout guest: só libera login após definir senha pelo e-mail.
+    must_set_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
     instagram_accounts: Mapped[List["InstagramAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -505,7 +507,7 @@ class TrialClaim(Base):
 
 
 class PasswordResetToken(Base):
-    """Token de redefinição de senha (hash SHA-256 do token enviado por e-mail)."""
+    """Token de redefinição/ativação de senha (hash SHA-256 do token enviado por e-mail)."""
 
     __tablename__ = "password_reset_tokens"
 
@@ -514,6 +516,8 @@ class PasswordResetToken(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    # reset | activation
+    purpose: Mapped[str] = mapped_column(String(32), default="reset", server_default="reset")
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
     used_at: Mapped[Optional[dt.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -550,6 +554,12 @@ class PlanPayment(Base):
         DateTime(timezone=True), nullable=True
     )
     response_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Snapshot do checkout guest (auditoria; usuário canônico em user_id).
+    guest_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    guest_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    activation_email_sent_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -558,6 +568,34 @@ class PlanPayment(Base):
     )
 
     user: Mapped["User"] = relationship(back_populates="plan_payments")
+
+
+class EmailDeliveryLog(Base):
+    """Histórico de e-mails transacionais (Resend/SMTP)."""
+
+    __tablename__ = "email_delivery_logs"
+    __table_args__ = (
+        UniqueConstraint(
+            "idempotency_key",
+            name="uq_email_delivery_logs_idempotency",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    to_email: Mapped[str] = mapped_column(String(255), index=True)
+    template: Mapped[str] = mapped_column(String(64), index=True)
+    subject: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
+    provider: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    provider_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
 
 
 class ProxyOrder(Base):

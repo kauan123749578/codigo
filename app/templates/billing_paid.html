@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pagamento confirmado — ZayonFlow</title>
+  <link rel="shortcut icon" href="/static/zf-tab.ico?v=17" />
+  <link rel="icon" href="/static/zf-tab-64.png?v=17" type="image/png" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      margin: 0; min-height: 100vh; background: #000; color: #fff;
+      font-family: Outfit, system-ui, sans-serif;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .card {
+      width: 100%; max-width: 440px; border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 28px 24px; background: rgba(255,255,255,0.03);
+    }
+    h1 { margin: 0 0 10px; font-size: 1.4rem; }
+    p { color: #a1a1aa; line-height: 1.55; font-size: 14px; }
+    .ok { color: #a3e635; font-weight: 600; }
+    .btn {
+      display: inline-flex; width: 100%; justify-content: center; margin-top: 14px;
+      padding: 13px 18px; border-radius: 12px; background: #fff; color: #000;
+      font-weight: 600; text-decoration: none; font-family: inherit; border: 0;
+    }
+    .btn-ghost {
+      background: transparent; border: 1px solid rgba(255,255,255,0.12); color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    {% if not allowed %}
+      <h1>Pedido não encontrado</h1>
+      <p>Abra o link a partir da tela de checkout ou entre na sua conta.</p>
+      <a class="btn" href="/login">Entrar</a>
+    {% elif not paid %}
+      <h1>Aguardando pagamento</h1>
+      <p>Ainda não confirmamos este PIX. Volte ao checkout ou aguarde alguns segundos.</p>
+      <a class="btn" href="/billing/checkout">Voltar ao checkout</a>
+    {% elif await_activation %}
+      <h1 class="ok">Pagamento confirmado</h1>
+      <p>Enviamos um e-mail{% if email_hint %} para <strong style="color:#fff">{{ email_hint }}</strong>{% endif %} com o botão <strong style="color:#fff">Criar minha senha</strong>.</p>
+      <p>O link vale por 30 minutos. Depois disso, peça o reenvio no suporte ou no admin.</p>
+      <a class="btn" href="/login">Ir ao login</a>
+      <a class="btn btn-ghost" href="/">Início</a>
+    {% else %}
+      <h1 class="ok">Pagamento confirmado</h1>
+      <p>Seu plano já está ativo. Entre no painel para continuar.</p>
+      <a class="btn" href="/dashboard">Abrir painel</a>
+    {% endif %}
+  </div>
+</body>
+</html>

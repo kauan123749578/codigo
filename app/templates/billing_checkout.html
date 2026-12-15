@@ -172,26 +172,23 @@
     <div class="err">{{ error }}</div>
     {% endif %}
 
-    {% if need_login %}
-      <p class="meta">Entre na conta nesta tela — depois o QR PIX aparece aqui (sem ir pra outra página).</p>
-      <form method="post" action="/login" class="ck-login" autocomplete="on">
+    {% if guest_mode and not payment %}
+      <p class="meta">Informe seus dados para gerar o PIX. Após o pagamento, você recebe um e-mail para criar a senha.</p>
+      <form method="post" action="/billing/checkout" class="ck-login" autocomplete="on">
         <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
-        <input type="hidden" name="next" value="/billing/checkout?plan={{ plan.id }}&cycle={{ cycle }}">
+        <input type="hidden" name="plan" value="{{ plan.id }}">
+        <input type="hidden" name="cycle" value="{{ cycle }}">
         <label>
-          Usuário
-          <input type="text" name="username" required autocomplete="username" placeholder="seu usuário" autofocus>
+          Nome
+          <input type="text" name="guest_name" required autocomplete="name" placeholder="Seu nome" value="{{ guest_name or '' }}" autofocus>
         </label>
         <label>
-          Senha
-          <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+          E-mail
+          <input type="email" name="guest_email" required autocomplete="email" placeholder="voce@email.com" value="{{ guest_email or '' }}">
         </label>
-        <label style="flex-direction:row;align-items:center;gap:8px;margin:2px 0 4px">
-          <input type="checkbox" name="remember" value="1" style="width:auto">
-          Manter conectado
-        </label>
-        <button type="submit" class="btn">Entrar e gerar PIX</button>
+        <button type="submit" class="btn" {% if not gateway_ok %}disabled{% endif %}>Gerar PIX</button>
       </form>
-      <a class="btn btn-ghost" href="/register">Criar conta</a>
+      <a class="btn btn-ghost" href="{{ login_url }}">Já tenho conta — entrar</a>
       <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
     {% elif payment and payment.pix_copia_cola %}
       {% if payment.qr_code_base64 %}
@@ -205,9 +202,7 @@
       {% else %}
       <p class="wait" id="pay-wait">Aguardando confirmação do pagamento…</p>
       {% endif %}
-      <a class="btn btn-ghost" href="{% if demo_mode %}/#planos{% else %}/dashboard{% endif %}">
-        {% if demo_mode %}Voltar aos planos{% else %}Ir ao painel{% endif %}
-      </a>
+      <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
       <script>
         (function () {
           const copyBtn = document.getElementById("copy-pix");
@@ -225,6 +220,7 @@
           }
           {% if not demo_mode %}
           const externalId = {{ payment.external_id|tojson }};
+          const awaitActivation = {{ (await_activation or false)|tojson }};
           const wait = document.getElementById("pay-wait");
           let tries = 0;
           async function poll() {
@@ -236,9 +232,15 @@
               });
               const j = await r.json();
               if (j && j.paid) {
-                wait.textContent = "Pagamento confirmado! Liberando painel…";
                 wait.classList.add("is-ok");
-                setTimeout(() => { location.href = "/dashboard"; }, 900);
+                if (j.await_activation || awaitActivation) {
+                  wait.textContent = "Pagamento confirmado! Enviamos o e-mail para você criar a senha.";
+                } else {
+                  wait.textContent = "Pagamento confirmado!";
+                }
+                setTimeout(() => {
+                  location.href = "/billing/paid?ext=" + encodeURIComponent(externalId);
+                }, 1000);
                 return;
               }
             } catch (_) {}

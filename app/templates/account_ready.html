@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Conta pronta · ZayonFlow</title>
+  <link rel="shortcut icon" href="/static/zf-tab.ico?v=17" />
+  <link rel="icon" href="/static/zf-tab-64.png?v=17" type="image/png" sizes="64x64" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/login.css?v=24" />
+  <meta name="theme-color" content="#000000" />
+</head>
+<body class="auth-body">
+  <div class="auth-shell">
+    <aside class="auth-visual" aria-hidden="true">
+      <div class="auth-visual__base"></div>
+      <div class="auth-visual__grid"></div>
+      <div class="auth-visual__grain"></div>
+      <div class="auth-visual__vignette"></div>
+      <div class="auth-visual__halo" id="auth-halo"></div>
+      <div class="auth-logo-stage" id="auth-logo-stage">
+        <canvas class="auth-orbit" id="auth-orbit" width="640" height="640"></canvas>
+      </div>
+      <canvas class="auth-dust" id="auth-dust" width="800" height="1200"></canvas>
+      {% include "partials/auth_visual_identity.html" %}
+    </aside>
+
+    <main class="auth-panel">
+      <div class="auth-panel__glow" aria-hidden="true"></div>
+      <div class="auth-panel__inner">
+        <header class="auth-header">
+          <h1>Conta ativada</h1>
+          <p>Sua senha foi criada{% if username %} para <strong>@{{ username }}</strong>{% endif %}. Você já pode entrar.</p>
+        </header>
+        <a class="auth-submit" href="/login" style="display:inline-flex;text-decoration:none;text-align:center;">
+          Acessar plataforma
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </main>
+  </div>
+  <script src="/static/login-fx.js?v=14"></script>
+</body>
+</html>

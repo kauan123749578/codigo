@@ -85,7 +85,7 @@ def get_auth_user(
     if is_panel_blocked(user) and request.method in ("POST", "PUT", "PATCH", "DELETE"):
         path = (request.url.path or "/").rstrip("/") or "/"
         # Checkout PIX precisa funcionar mesmo com painel travado.
-        if path not in ("/logout", "/billing/checkout") and not path.startswith(
+        if path not in ("/logout", "/billing/checkout", "/billing/paid") and not path.startswith(
             "/billing/status/"
         ):
             accept = request.headers.get("accept", "")

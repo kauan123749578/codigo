@@ -336,6 +336,8 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 - Fluxo: `POST /api/pix/create` → checkout `/billing/checkout` → webhook `POST /webhooks/tichupay` (`payment.confirmed` + HMAC) → libera `billing_blocked`, seta `plan_id` / `plan_paid_until` / `account_limit`.
 - CSRF: `/webhooks/tichupay` isento. Painel travado ainda pode `POST /billing/checkout`.
 - Docs: https://tichupay.com/docs
+- **Armadilha (2026-12-15):** `_issue_exclusive_session` fazia `session.clear()` e apagava `post_login_next` — login com 2FA caía no dashboard em vez do checkout.
+- **Guest checkout + Resend (2026-12-15):** anônimo informa nome/e-mail → cria/associa `User` → PIX → webhook ativa plano → se `must_set_password`, e-mail Resend com token (hash em `password_reset_tokens.purpose=activation`, 30 min) → `/activate-password`. Env: `RESEND_API_KEY`, `EMAIL_FROM`, `APP_BASE_URL`. Histórico: `email_delivery_logs`. Admin: badge “aguardando senha” + reenvio.
 
 ### 3.8) Dashboard — Reels overview
 

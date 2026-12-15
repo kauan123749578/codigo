@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
 import logging
 import secrets
 import time
@@ -17,7 +16,15 @@ from app.rate_limit import check_auth_rate_limit, clear_login_rate_limit
 from app.security import decrypt_secret, hash_password, verify_password
 from app.security_http import ensure_csrf_token
 from app.templating import templates
-from app.utils.mail import send_password_reset_email, smtp_configured
+from app.utils.account_activation import (
+    PURPOSE_ACTIVATION,
+    PURPOSE_RESET,
+    complete_password_set,
+    get_valid_token,
+    hash_token,
+    send_ready_email,
+)
+from app.utils.mail import email_configured, send_password_reset_email
 from app.utils.session_ttl import (
     apply_session_ttl,
     pop_pending_remember,
@@ -109,7 +116,7 @@ def _public_base(request: Request) -> str:
 
 
 def _hash_reset_token(raw: str) -> str:
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return hash_token(raw)
 
 
 def _clear_pending_login(request: Request) -> None:
@@ -303,6 +310,18 @@ async def login(
             _auth_page_ctx(request, error="Conta demo — só aparece no ranking (marketing)."),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+    if bool(getattr(user, "must_set_password", False)):
+        return templates.TemplateResponse(
+            "login.html",
+            _auth_page_ctx(
+                request,
+                error=(
+                    "Sua conta ainda não tem senha. Abra o e-mail de ativação "
+                    "(Bem-vindo à ZayonFlow) ou peça o reenvio no suporte/admin."
+                ),
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
 
     clear_login_rate_limit(request, username_norm)
 
@@ -459,7 +478,7 @@ def forgot_password_page(request: Request):
     ensure_csrf_token(request)
     return templates.TemplateResponse(
         "forgot_password.html",
-        _auth_page_ctx(request, error=None, ok_msg=None, smtp_ok=smtp_configured()),
+        _auth_page_ctx(request, error=None, ok_msg=None, smtp_ok=email_configured()),
     )
 
 
@@ -474,7 +493,7 @@ async def forgot_password(request: Request, db: Session = Depends(get_db)):
             _auth_page_ctx(
                 request,
                 error=f"Muitas tentativas. Aguarde {retry_after}s.",
-                smtp_ok=smtp_configured(),
+                smtp_ok=email_configured(),
             ),
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             headers={"Retry-After": str(retry_after)},
@@ -486,7 +505,7 @@ async def forgot_password(request: Request, db: Session = Depends(get_db)):
         "enviamos um link para redefinir a senha."
     )
 
-    if not smtp_configured():
+    if not email_configured():
         return templates.TemplateResponse(
             "forgot_password.html",
             _auth_page_ctx(
@@ -518,11 +537,13 @@ async def forgot_password(request: Request, db: Session = Depends(get_db)):
         and user.is_active
         and not getattr(user, "is_demo", False)
         and (user.email or "").strip()
+        and not bool(getattr(user, "must_set_password", False))
     ):
         raw = secrets.token_urlsafe(32)
         token = PasswordResetToken(
             user_id=user.id,
             token_hash=_hash_reset_token(raw),
+            purpose=PURPOSE_RESET,
             expires_at=dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1),
         )
         db.add(token)
@@ -548,27 +569,14 @@ def reset_password_page(request: Request, token: str = "", db: Session = Depends
     raw = (token or "").strip()
     if not raw:
         return RedirectResponse("/forgot-password", status_code=303)
-    row = db.scalar(
-        select(PasswordResetToken).where(
-            PasswordResetToken.token_hash == _hash_reset_token(raw),
-            PasswordResetToken.used_at.is_(None),
-        )
-    )
-    now = dt.datetime.now(dt.timezone.utc)
-    valid = False
-    if row:
-        exp = row.expires_at
-        if exp.tzinfo is None:
-            exp = exp.replace(tzinfo=dt.timezone.utc)
-        valid = exp > now
-
-    if not valid:
+    row = get_valid_token(db, raw, purpose=PURPOSE_RESET)
+    if not row:
         return templates.TemplateResponse(
             "forgot_password.html",
             _auth_page_ctx(
                 request,
                 error="Link inválido ou expirado. Peça um novo.",
-                smtp_ok=smtp_configured(),
+                smtp_ok=email_configured(),
             ),
             status_code=400,
         )
@@ -585,27 +593,14 @@ async def reset_password(request: Request, db: Session = Depends(get_db)):
     password = await _form_str(request, "password")
     password_confirm = await _form_str(request, "password_confirm")
 
-    row = db.scalar(
-        select(PasswordResetToken).where(
-            PasswordResetToken.token_hash == _hash_reset_token(raw),
-            PasswordResetToken.used_at.is_(None),
-        )
-    )
-    now = dt.datetime.now(dt.timezone.utc)
-    valid = False
-    if row:
-        exp = row.expires_at
-        if exp.tzinfo is None:
-            exp = exp.replace(tzinfo=dt.timezone.utc)
-        valid = exp > now
-
-    if not valid:
+    row = get_valid_token(db, raw, purpose=PURPOSE_RESET)
+    if not row:
         return templates.TemplateResponse(
             "forgot_password.html",
             _auth_page_ctx(
                 request,
                 error="Link inválido ou expirado. Peça um novo.",
-                smtp_ok=smtp_configured(),
+                smtp_ok=email_configured(),
             ),
             status_code=400,
         )
@@ -630,19 +625,90 @@ async def reset_password(request: Request, db: Session = Depends(get_db)):
             _auth_page_ctx(
                 request,
                 error="Conta indisponível. Fale com o suporte.",
-                smtp_ok=smtp_configured(),
+                smtp_ok=email_configured(),
             ),
             status_code=400,
         )
 
-    user.password_hash = hash_password(password)
-    user.session_version = int(getattr(user, "session_version", 0) or 0) + 1
-    row.used_at = now
-    db.add(user)
-    db.add(row)
+    complete_password_set(db, row, user, password)
     db.commit()
     request.session.clear()
     return RedirectResponse("/login?reason=reset_ok", status_code=303)
+
+
+@router.get("/activate-password")
+def activate_password_page(request: Request, token: str = "", db: Session = Depends(get_db)):
+    ensure_csrf_token(request)
+    raw = (token or "").strip()
+    if not raw:
+        return RedirectResponse("/login", status_code=303)
+    row = get_valid_token(db, raw, purpose=PURPOSE_ACTIVATION)
+    if not row:
+        return templates.TemplateResponse(
+            "activate_password.html",
+            _auth_page_ctx(
+                request,
+                error="Link de ativação inválido ou expirado. Peça um novo no suporte.",
+                token="",
+            ),
+            status_code=400,
+        )
+    return templates.TemplateResponse(
+        "activate_password.html",
+        _auth_page_ctx(request, error=None, token=raw),
+    )
+
+
+@router.post("/activate-password")
+async def activate_password(request: Request, db: Session = Depends(get_db)):
+    ensure_csrf_token(request)
+    raw = (await _form_str(request, "token")).strip()
+    password = await _form_str(request, "password")
+    password_confirm = await _form_str(request, "password_confirm")
+
+    row = get_valid_token(db, raw, purpose=PURPOSE_ACTIVATION)
+    if not row:
+        return templates.TemplateResponse(
+            "activate_password.html",
+            _auth_page_ctx(
+                request,
+                error="Link de ativação inválido ou expirado.",
+                token="",
+            ),
+            status_code=400,
+        )
+
+    error = None
+    if len(password) < 8:
+        error = "A senha precisa ter pelo menos 8 caracteres."
+    elif password != password_confirm:
+        error = "As senhas não conferem."
+    if error:
+        return templates.TemplateResponse(
+            "activate_password.html",
+            _auth_page_ctx(request, error=error, token=raw),
+            status_code=400,
+        )
+
+    user = db.get(User, row.user_id)
+    if not user or not user.is_active:
+        return templates.TemplateResponse(
+            "activate_password.html",
+            _auth_page_ctx(request, error="Conta indisponível. Fale com o suporte.", token=""),
+            status_code=400,
+        )
+
+    complete_password_set(db, row, user, password)
+    try:
+        send_ready_email(db, user, public_base=_public_base(request))
+    except Exception as exc:
+        log.warning("account ready email failed user=%s: %s", user.id, exc)
+    db.commit()
+    request.session.clear()
+    return templates.TemplateResponse(
+        "account_ready.html",
+        _auth_page_ctx(request, username=user.username),
+    )
 
 
 @router.post("/logout")

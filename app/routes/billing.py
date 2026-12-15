@@ -170,6 +170,10 @@ def _checkout_ctx(
     demo_mode: bool = False,
     need_login: bool = False,
     login_url: str = "/login",
+    guest_mode: bool = False,
+    guest_name: str = "",
+    guest_email: str = "",
+    await_activation: bool = False,
 ) -> dict:
     return {
         "request": request,
@@ -183,7 +187,25 @@ def _checkout_ctx(
         "demo_mode": demo_mode,
         "need_login": need_login,
         "login_url": login_url,
+        "guest_mode": guest_mode,
+        "guest_name": guest_name,
+        "guest_email": guest_email,
+        "await_activation": await_activation,
     }
+
+
+def _remember_guest_payment(request: Request, external_id: str) -> None:
+    ids = request.session.get("billing_guest_external_ids")
+    if not isinstance(ids, list):
+        ids = []
+    if external_id not in ids:
+        ids = ([external_id] + ids)[:20]
+    request.session["billing_guest_external_ids"] = ids
+
+
+def _guest_owns_payment(request: Request, external_id: str) -> bool:
+    ids = request.session.get("billing_guest_external_ids")
+    return isinstance(ids, list) and external_id in ids
 
 
 def _reuse_pending_payment(
@@ -214,6 +236,8 @@ def _create_plan_pix(
     plan_obj,
     cycle: str,
     amount: float,
+    guest_email: str | None = None,
+    guest_name: str | None = None,
 ) -> PlanPayment:
     external_id = f"zf-{user.id}-{plan_obj.id}-{cycle}-{secrets.token_hex(4)}"
     tx = tichupay.create_pix(
@@ -222,7 +246,7 @@ def _create_plan_pix(
         description=f"ZayonFlow {plan_obj.name} ({'anual' if cycle == 'a' else 'mensal'})",
         webhook_url=_webhook_url(request),
         customer_id=str(user.id),
-        customer_name=user.display_name or user.username,
+        customer_name=guest_name or user.display_name or user.username,
         product_id=f"plan-{plan_obj.id}-{cycle}",
         product_name=f"Plano {plan_obj.name}",
     )
@@ -239,6 +263,8 @@ def _create_plan_pix(
         qr_code_base64=tx.get("qr_code_base64"),
         expires_at=_parse_expires(tx.get("expires_at")),
         response_json=tichupay.dumps_safe(tx),
+        guest_email=(guest_email or user.email or None),
+        guest_name=(guest_name or user.display_name or None),
     )
     db.add(payment)
     db.commit()
@@ -276,10 +302,23 @@ def checkout_page(
             ),
         )
 
-    # Sempre fica no checkout (não manda pra tela de login “seca”).
-    if user is None:
-        request.session[_POST_LOGIN_NEXT] = next_url
-        login_url = f"/login?next={quote(next_url, safe='')}"
+    # Logado: gera/reusa PIX automaticamente.
+    if user is not None:
+        payment = _reuse_pending_payment(db, user, plan_obj.id, cycle_n)
+        error = None
+        if payment is None:
+            try:
+                payment = _create_plan_pix(
+                    request=request,
+                    db=db,
+                    user=user,
+                    plan_obj=plan_obj,
+                    cycle=cycle_n,
+                    amount=amount,
+                )
+            except tichupay.TichuPayError as exc:
+                log.warning("checkout GET create failed user=%s: %s", user.id, exc)
+                error = f"Não foi possível gerar o PIX: {exc}"
         return templates.TemplateResponse(
             "billing_checkout.html",
             _checkout_ctx(
@@ -287,28 +326,17 @@ def checkout_page(
                 plan_obj=plan_obj,
                 cycle=cycle_n,
                 amount=amount,
+                payment=payment,
+                error=error,
                 gateway_ok=True,
-                need_login=True,
-                login_url=login_url,
+                await_activation=bool(getattr(user, "must_set_password", False)),
             ),
+            status_code=502 if error else 200,
         )
 
-    payment = _reuse_pending_payment(db, user, plan_obj.id, cycle_n)
-    error = None
-    if payment is None:
-        try:
-            payment = _create_plan_pix(
-                request=request,
-                db=db,
-                user=user,
-                plan_obj=plan_obj,
-                cycle=cycle_n,
-                amount=amount,
-            )
-        except tichupay.TichuPayError as exc:
-            log.warning("checkout GET create failed user=%s: %s", user.id, exc)
-            error = f"Não foi possível gerar o PIX: {exc}"
-
+    # Guest: formulário nome + e-mail → PIX (sem login prévio).
+    request.session[_POST_LOGIN_NEXT] = next_url
+    login_url = f"/login?next={quote(next_url, safe='')}"
     return templates.TemplateResponse(
         "billing_checkout.html",
         _checkout_ctx(
@@ -316,11 +344,10 @@ def checkout_page(
             plan_obj=plan_obj,
             cycle=cycle_n,
             amount=amount,
-            payment=payment,
-            error=error,
             gateway_ok=True,
+            guest_mode=True,
+            login_url=login_url,
         ),
-        status_code=502 if error else 200,
     )
 
 
@@ -328,7 +355,7 @@ def checkout_page(
 async def checkout_create(
     request: Request,
     db: Session = Depends(get_db),
-    user: User = Depends(get_auth_user),
+    user: Optional[User] = Depends(maybe_auth_user),
 ):
     ensure_csrf_token(request)
     form = await request.form()
@@ -339,6 +366,9 @@ async def checkout_create(
         return RedirectResponse("/billing/checkout?plan=master&cycle=m", status_code=303)
 
     amount = charge_amount(plan_obj, cycle)
+    guest_name = str(form.get("guest_name") or "").strip()[:120]
+    guest_email = str(form.get("guest_email") or "").strip()
+
     if not tichupay.configured():
         return templates.TemplateResponse(
             "billing_checkout.html",
@@ -353,6 +383,88 @@ async def checkout_create(
             ),
         )
 
+    # Guest checkout (nome + e-mail) quando anônimo.
+    if user is None:
+        from app.utils.account_activation import resolve_checkout_user
+        from app.utils.signup_requests import is_valid_email, normalize_email
+
+        email_norm = normalize_email(guest_email)
+        if len(guest_name) < 2:
+            return templates.TemplateResponse(
+                "billing_checkout.html",
+                _checkout_ctx(
+                    request,
+                    plan_obj=plan_obj,
+                    cycle=cycle,
+                    amount=amount,
+                    gateway_ok=True,
+                    guest_mode=True,
+                    guest_name=guest_name,
+                    guest_email=guest_email,
+                    error="Informe seu nome completo.",
+                ),
+                status_code=400,
+            )
+        if not is_valid_email(email_norm):
+            return templates.TemplateResponse(
+                "billing_checkout.html",
+                _checkout_ctx(
+                    request,
+                    plan_obj=plan_obj,
+                    cycle=cycle,
+                    amount=amount,
+                    gateway_ok=True,
+                    guest_mode=True,
+                    guest_name=guest_name,
+                    guest_email=guest_email,
+                    error="Informe um e-mail válido.",
+                ),
+                status_code=400,
+            )
+        try:
+            user, _created = resolve_checkout_user(
+                db, email=email_norm, name=guest_name
+            )
+            db.commit()
+        except ValueError as exc:
+            return templates.TemplateResponse(
+                "billing_checkout.html",
+                _checkout_ctx(
+                    request,
+                    plan_obj=plan_obj,
+                    cycle=cycle,
+                    amount=amount,
+                    gateway_ok=True,
+                    guest_mode=True,
+                    guest_name=guest_name,
+                    guest_email=guest_email,
+                    error=str(exc),
+                ),
+                status_code=400,
+            )
+        except Exception as exc:
+            log.warning("checkout guest user resolve failed: %s", exc)
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            return templates.TemplateResponse(
+                "billing_checkout.html",
+                _checkout_ctx(
+                    request,
+                    plan_obj=plan_obj,
+                    cycle=cycle,
+                    amount=amount,
+                    gateway_ok=True,
+                    guest_mode=True,
+                    guest_name=guest_name,
+                    guest_email=guest_email,
+                    error="Não foi possível iniciar o checkout. Tente de novo.",
+                ),
+                status_code=500,
+            )
+
+    assert user is not None
     payment = _reuse_pending_payment(db, user, plan_obj.id, cycle)
     error = None
     if payment is None:
@@ -364,10 +476,15 @@ async def checkout_create(
                 plan_obj=plan_obj,
                 cycle=cycle,
                 amount=amount,
+                guest_email=guest_email or user.email,
+                guest_name=guest_name or user.display_name,
             )
         except tichupay.TichuPayError as exc:
             log.warning("checkout create failed user=%s: %s", user.id, exc)
             error = f"Não foi possível gerar o PIX: {exc}"
+
+    if payment and payment.external_id:
+        _remember_guest_payment(request, payment.external_id)
 
     return templates.TemplateResponse(
         "billing_checkout.html",
@@ -379,8 +496,51 @@ async def checkout_create(
             payment=payment,
             error=error,
             gateway_ok=True,
+            await_activation=bool(getattr(user, "must_set_password", False)),
+            guest_name=guest_name or (user.display_name or ""),
+            guest_email=guest_email or (user.email or ""),
         ),
         status_code=502 if error else 200,
+    )
+
+
+@router.get("/billing/paid")
+def billing_paid_page(
+    request: Request,
+    ext: str = "",
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(maybe_auth_user),
+):
+    """Pós-pagamento: instruções de e-mail de ativação (guest) ou dashboard."""
+    ensure_csrf_token(request)
+    external_id = (ext or "").strip()
+    payment = None
+    if external_id:
+        payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id))
+    allowed = False
+    if payment and user is not None and payment.user_id == user.id:
+        allowed = True
+    elif payment and _guest_owns_payment(request, external_id):
+        allowed = True
+    pay_user = db.get(User, payment.user_id) if payment else None
+    await_act = bool(pay_user and getattr(pay_user, "must_set_password", False))
+    email_hint = ""
+    if pay_user and (pay_user.email or ""):
+        em = pay_user.email
+        parts = em.split("@", 1)
+        email_hint = (parts[0][:2] + "***@" + parts[1]) if len(parts) == 2 else "***"
+    return templates.TemplateResponse(
+        "billing_paid.html",
+        {
+            "request": request,
+            "csrf_token": request.session.get("csrf_token", ""),
+            "allowed": allowed,
+            "paid": bool(payment and payment.paid),
+            "await_activation": await_act,
+            "email_hint": email_hint,
+            "plan_id": payment.plan_id if payment else "",
+            "external_id": external_id,
+        },
     )
 
 
@@ -432,24 +592,32 @@ def billing_test_pix(
 
 @router.get("/billing/status/{external_id}")
 def checkout_status(
+    request: Request,
     external_id: str,
     db: Session = Depends(get_db),
-    user: User = Depends(get_auth_user),
+    user: Optional[User] = Depends(maybe_auth_user),
 ):
-    payment = db.scalar(
-        select(PlanPayment).where(
-            PlanPayment.external_id == external_id,
-            PlanPayment.user_id == user.id,
-        )
-    )
+    payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id))
     if not payment:
         return JSONResponse({"ok": False, "error": "not_found"}, status_code=404)
+    allowed = False
+    if user is not None and payment.user_id == user.id:
+        allowed = True
+    elif _guest_owns_payment(request, external_id):
+        allowed = True
+    if not allowed:
+        return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
+
+    pay_user = db.get(User, payment.user_id)
+    await_activation = bool(pay_user and getattr(pay_user, "must_set_password", False))
     return JSONResponse(
         {
             "ok": True,
             "paid": bool(payment.paid),
             "status": payment.status,
             "plan_id": payment.plan_id,
+            "await_activation": await_activation,
+            "activation_email_sent": bool(payment.activation_email_sent_at),
         }
     )
 
@@ -492,7 +660,25 @@ async def tichupay_webhook(request: Request, db: Session = Depends(get_db)):
     if tx_id and not payment.provider_tx_id:
         payment.provider_tx_id = tx_id
 
+    already_paid = bool(payment.paid)
     _activate_payment(db, payment)
+    # E-mail de ativação é best-effort — nunca reverte o pagamento.
+    try:
+        from app.utils.account_activation import send_activation_for_payment
+
+        if not already_paid or not payment.activation_email_sent_at:
+            send_activation_for_payment(
+                db,
+                payment,
+                public_base=_public_base(request),
+                force=False,
+            )
+    except Exception as exc:
+        log.warning(
+            "activation email after webhook failed payment=%s: %s",
+            payment.id,
+            exc,
+        )
     db.commit()
     log.info(
         "tichupay payment confirmed user=%s plan=%s external_id=%s",

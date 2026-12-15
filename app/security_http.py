@@ -40,6 +40,8 @@ _CSRF_EXEMPT_PATHS = frozenset({
     "/register",
     "/forgot-password",
     "/reset-password",
+    "/activate-password",
+    "/billing/checkout",
 })
 
 

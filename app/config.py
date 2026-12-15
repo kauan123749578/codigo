@@ -125,6 +125,11 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_use_tls: bool = True
 
+    # Resend (API transacional) — preferido sobre SMTP quando configurado
+    resend_api_key: str = ""
+    email_from: str = ""  # ex.: ZayonFlow <onboarding@seu-dominio.com>
+    app_base_url: str = ""  # ex.: https://zayonflow.com (links nos e-mails)
+
     # TichuPay (PIX) — https://tichupay.com/docs
     tichupay_api_key: str = ""
     tichupay_webhook_secret: str = ""

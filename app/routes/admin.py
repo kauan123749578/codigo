@@ -19,13 +19,15 @@ from app.utils.invite_codes import (
     invite_public_url,
     list_invites,
 )
-from app.utils.mail import send_signup_approved_email, smtp_configured
+from app.utils.mail import email_configured, send_signup_approved_email
 from app.utils.signup_requests import approve_signup_request, list_pending_signup_requests, reject_signup_request
 from core.database import get_db
 from models.models import (
     Automation,
+    EmailDeliveryLog,
     InstagramAccount,
     InviteCode,
+    PlanPayment,
     SignupRequest,
     User,
     UserMetaApp,
@@ -120,14 +122,31 @@ def admin_dashboard(
             users_banned += 1
         ig_total += ig_count
         auto_total += auto_count
+        last_pay = db.scalar(
+            select(PlanPayment)
+            .where(PlanPayment.user_id == u.id)
+            .order_by(PlanPayment.created_at.desc())
+            .limit(1)
+        )
+        email_fail = db.scalar(
+            select(func.count(EmailDeliveryLog.id)).where(
+                EmailDeliveryLog.user_id == u.id,
+                EmailDeliveryLog.status == "failed",
+            )
+        ) or 0
         rows.append({
             "user": u,
             "ig_count": ig_count,
             "auto_count": auto_count,
             "limit_label": account_limit_label(u.account_limit),
+            "last_payment": last_pay,
+            "email_fail_count": int(email_fail),
         })
 
     demo_rows = list_demo_users_with_posts(db) if is_owner else []
+    awaiting_activation = sum(
+        1 for r in rows if bool(getattr(r["user"], "must_set_password", False))
+    )
 
     return templates.TemplateResponse(
         "admin.html",
@@ -141,6 +160,7 @@ def admin_dashboard(
             "users_total": users_total,
             "users_active": users_active,
             "users_banned": users_banned,
+            "awaiting_activation": awaiting_activation,
             "ig_total": ig_total,
             "auto_total": auto_total,
             "ok": request.query_params.get("ok"),
@@ -149,7 +169,7 @@ def admin_dashboard(
             "invite_base": str(request.base_url).rstrip("/"),
             "new_invite_url": request.query_params.get("link") or "",
             "signup_requests": list_pending_signup_requests(db),
-            "smtp_ready": smtp_configured(),
+            "smtp_ready": email_configured(),
         },
     )
 
@@ -811,6 +831,60 @@ def toggle_user_billing(
     return RedirectResponse(
         "/admin?ok=billing_on" if target.billing_blocked else "/admin?ok=billing_off",
         status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/users/{user_id}/resend-activation")
+def resend_activation_email(
+    request: Request,
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_admin_user),
+):
+    """Reenvia e-mail de criar senha (contas must_set_password com pagamento pago)."""
+    target = _require_visible(admin, db.get(User, user_id))
+    if not bool(getattr(target, "must_set_password", False)):
+        return RedirectResponse("/admin?error=activation_not_pending", status_code=303)
+    if not (target.email or "").strip():
+        return RedirectResponse("/admin?error=activation_no_email", status_code=303)
+    if not email_configured():
+        return RedirectResponse("/admin?error=email_not_configured", status_code=303)
+
+    payment = db.scalar(
+        select(PlanPayment)
+        .where(PlanPayment.user_id == target.id, PlanPayment.paid.is_(True))
+        .order_by(PlanPayment.created_at.desc())
+        .limit(1)
+    )
+    from app.utils.account_activation import send_activation_for_payment
+    from app.config import settings as app_settings
+
+    base = (app_settings.app_base_url or app_settings.public_base_url or str(request.base_url)).rstrip("/")
+    if payment is None:
+        # Sem payment pago: emite token avulso via payment fake path — cria log só com user
+        from app.utils.account_activation import issue_activation_token
+        from app.utils.mail import send_welcome_activation_email
+        from app.billing.plans import get_plan
+
+        raw = issue_activation_token(db, target)
+        plan = get_plan(target.plan_id or "master")
+        ok, _, _ = send_welcome_activation_email(
+            to=target.email.strip(),
+            customer_name=target.display_name or target.username,
+            plan_name=plan.name if plan else (target.plan_id or "ZayonFlow"),
+            activate_url=f"{base}/activate-password?token={raw}",
+        )
+        db.commit()
+        return RedirectResponse(
+            "/admin?ok=activation_resent" if ok else "/admin?error=activation_send_failed",
+            status_code=303,
+        )
+
+    ok = send_activation_for_payment(db, payment, public_base=base, force=True)
+    db.commit()
+    return RedirectResponse(
+        "/admin?ok=activation_resent" if ok else "/admin?error=activation_send_failed",
+        status_code=303,
     )
 
 
