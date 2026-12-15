@@ -384,6 +384,52 @@ async def checkout_create(
     )
 
 
+@router.get("/billing/test-pix")
+def billing_test_pix(
+    request: Request,
+    amount: float = 200.0,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_auth_user),
+):
+    """Owner-only: gera PIX avulso via TichuPay (teste de API, não libera plano)."""
+    if not bool(getattr(user, "is_owner", False)):
+        return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
+    if not tichupay.configured():
+        return JSONResponse({"ok": False, "error": "tichupay_not_configured"}, status_code=503)
+    amt = round(float(amount), 2)
+    if amt < 1 or amt > 5000:
+        return JSONResponse({"ok": False, "error": "amount_out_of_range"}, status_code=400)
+    external_id = f"zf-test-{user.id}-{secrets.token_hex(4)}"
+    try:
+        tx = tichupay.create_pix(
+            amount=amt,
+            external_id=external_id,
+            description=f"ZayonFlow teste PIX R${amt:.2f}",
+            webhook_url=_webhook_url(request),
+            customer_id=str(user.id),
+            customer_name=user.display_name or user.username,
+            product_id="test-pix",
+            product_name="Teste API",
+        )
+    except tichupay.TichuPayError as exc:
+        return JSONResponse(
+            {"ok": False, "error": str(exc), "code": getattr(exc, "code", None)},
+            status_code=502,
+        )
+    return JSONResponse(
+        {
+            "ok": True,
+            "external_id": tx.get("external_id") or external_id,
+            "amount": amt,
+            "status": tx.get("status"),
+            "pix_copia_cola": tx.get("pix_copia_cola"),
+            "qr_code_base64": tx.get("qr_code_base64"),
+            "expires_at": tx.get("expires_at"),
+            "note": "PIX de teste — pagamento NÃO libera plano automaticamente",
+        }
+    )
+
+
 @router.get("/billing/status/{external_id}")
 def checkout_status(
     external_id: str,

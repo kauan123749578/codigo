@@ -139,6 +139,19 @@
     }
     .wait.is-ok { color: #a3e635; font-weight: 600; }
     .meta { font-size: 12px; color: var(--mut); margin-bottom: 16px; }
+    .ck-login { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+    .ck-login label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--mut); }
+    .ck-login input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--bd);
+      background: rgba(0,0,0,0.35);
+      color: #fff;
+      font: inherit;
+      font-size: 15px;
+    }
+    .ck-login input:focus { outline: 1px solid rgba(255,255,255,0.35); }
   </style>
 </head>
 <body>
@@ -160,8 +173,24 @@
     {% endif %}
 
     {% if need_login %}
-      <p class="meta">Entre na sua conta para gerar o PIX deste plano (QR + copia e cola).</p>
-      <a class="btn" href="{{ login_url }}">Entrar e gerar PIX</a>
+      <p class="meta">Entre na conta nesta tela — depois o QR PIX aparece aqui (sem ir pra outra página).</p>
+      <form method="post" action="/login" class="ck-login" autocomplete="on">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
+        <input type="hidden" name="next" value="/billing/checkout?plan={{ plan.id }}&cycle={{ cycle }}">
+        <label>
+          Usuário
+          <input type="text" name="username" required autocomplete="username" placeholder="seu usuário" autofocus>
+        </label>
+        <label>
+          Senha
+          <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+        </label>
+        <label style="flex-direction:row;align-items:center;gap:8px;margin:2px 0 4px">
+          <input type="checkbox" name="remember" value="1" style="width:auto">
+          Manter conectado
+        </label>
+        <button type="submit" class="btn">Entrar e gerar PIX</button>
+      </form>
       <a class="btn btn-ghost" href="/register">Criar conta</a>
       <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
     {% elif payment and payment.pix_copia_cola %}

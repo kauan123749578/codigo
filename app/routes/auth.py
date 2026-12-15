@@ -73,11 +73,32 @@ def _issue_exclusive_session(
         db.add(user)
         db.commit()
         db.refresh(user)
+    # Preserva destino pós-login (checkout) — session.clear() apagava e 2FA ia pro dashboard.
+    keep_next = request.session.get("post_login_next")
     request.session.clear()
+    if isinstance(keep_next, str) and keep_next.startswith("/billing/"):
+        request.session["post_login_next"] = keep_next
     request.session["user_id"] = user.id
     request.session["session_version"] = int(getattr(user, "session_version", 0) or 0)
     apply_session_ttl(request, remember=remember)
     ensure_csrf_token(request)
+
+
+def _billing_next_from_request(request: Request, *, form_next: str = "") -> str | None:
+    """Destino seguro pós-login (só /billing/...)."""
+    from app.routes.billing import consume_post_login_next
+
+    candidates = (
+        consume_post_login_next(request),
+        (form_next or "").strip(),
+        (request.query_params.get("next") or "").strip(),
+        (request.session.get("post_login_next") or ""),
+    )
+    for candidate in candidates:
+        if isinstance(candidate, str) and candidate.startswith("/billing/"):
+            request.session.pop("post_login_next", None)
+            return candidate
+    return None
 
 
 def _public_base(request: Request) -> str:
@@ -294,16 +315,9 @@ async def login(
             status_code=status.HTTP_200_OK,
         )
 
-    _issue_exclusive_session(request, db, user, remember=remember)
-    from app.routes.billing import consume_post_login_next
-
-    nxt = consume_post_login_next(request)
     form_next = (await _form_str(request, "next")).strip()
-    qnext = (request.query_params.get("next") or "").strip()
-    for candidate in (nxt, form_next, qnext):
-        if candidate.startswith("/billing/"):
-            nxt = candidate
-            break
+    _issue_exclusive_session(request, db, user, remember=remember)
+    nxt = _billing_next_from_request(request, form_next=form_next)
     return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -317,6 +331,7 @@ async def login_2fa(
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
 
     totp_code = await _form_str(request, "totp_code")
+    form_next = (await _form_str(request, "next")).strip()
     user = db.get(User, pending_id)
     if not user or not user.is_active or not getattr(user, "totp_enabled", False):
         _clear_pending_login(request)
@@ -334,9 +349,7 @@ async def login_2fa(
     remember = pop_pending_remember(request)
     _clear_pending_login(request)
     _issue_exclusive_session(request, db, user, remember=remember)
-    from app.routes.billing import consume_post_login_next
-
-    nxt = consume_post_login_next(request)
+    nxt = _billing_next_from_request(request, form_next=form_next)
     return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 

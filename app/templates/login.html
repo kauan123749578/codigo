@@ -44,6 +44,10 @@
 
         <form method="post" action="/login/2fa" class="auth-form" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
+          {% set _next2 = request.query_params.get('next') or request.session.get('post_login_next') or '' %}
+          {% if _next2 and _next2.startswith('/billing/') %}
+          <input type="hidden" name="next" value="{{ _next2 }}">
+          {% endif %}
 
           <label class="auth-field">
             <span class="auth-field__label">Código de 6 dígitos</span>
