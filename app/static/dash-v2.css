@@ -25,13 +25,13 @@ body:has(.ib2) .shark-content {
   isolation: isolate;
 }
 
-/* Marca d'água — estrela luminosa atrás dos cards (estilo mock) */
+/* Marca d'água — estrela atrás / através dos cards (como no mock) */
 .ib2-mark {
   position: absolute;
-  left: 46%;
-  top: 48%;
+  left: 42%;
+  top: 52%;
   transform: translate(-50%, -50%);
-  width: min(72vw, 720px);
+  width: min(85vw, 820px);
   aspect-ratio: 1;
   z-index: 0;
   pointer-events: none;
@@ -42,27 +42,29 @@ body:has(.ib2) .shark-content {
 .ib2-mark::before {
   content: "";
   position: absolute;
-  inset: 8%;
+  inset: 0;
   border-radius: 50%;
   background: radial-gradient(
     circle at center,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(220, 220, 230, 0.07) 28%,
-    transparent 68%
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(230, 230, 240, 0.1) 22%,
+    rgba(255, 255, 255, 0.03) 48%,
+    transparent 70%
   );
-  filter: blur(2px);
 }
+.ib2-mark svg,
 .ib2-mark img {
   position: relative;
   display: block;
-  width: 72%;
-  height: 72%;
+  width: 68%;
+  height: 68%;
   object-fit: contain;
-  opacity: 0.11;
+  opacity: 0.2;
   filter:
-    drop-shadow(0 0 28px rgba(255, 255, 255, 0.22))
-    drop-shadow(0 0 64px rgba(255, 255, 255, 0.1))
-    brightness(1.15);
+    drop-shadow(0 0 18px rgba(255, 255, 255, 0.45))
+    drop-shadow(0 0 48px rgba(255, 255, 255, 0.25))
+    drop-shadow(0 0 90px rgba(255, 255, 255, 0.12))
+    brightness(1.25);
 }
 .ib2 > :not(.ib2-mark) {
   position: relative;
@@ -70,24 +72,20 @@ body:has(.ib2) .shark-content {
 }
 @media (max-width: 1100px) {
   .ib2-mark {
-    width: min(80vw, 520px);
+    width: min(90vw, 560px);
     left: 50%;
-    top: 40%;
+    top: 44%;
   }
-  .ib2-mark img { opacity: 0.09; }
+  .ib2-mark svg,
+  .ib2-mark img { opacity: 0.16; }
 }
 @media (max-width: 640px) {
   .ib2-mark {
-    width: min(88vw, 380px);
-    top: 32%;
+    width: min(96vw, 400px);
+    top: 34%;
   }
-  .ib2-mark img { opacity: 0.07; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ib2-mark img {
-    opacity: 0.08;
-    filter: none;
-  }
+  .ib2-mark svg,
+  .ib2-mark img { opacity: 0.12; }
 }
 
 /* Topbar: períodos | saudação centro | ações */
@@ -192,9 +190,11 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-bottom .og-glass-card {
   border: 1px solid rgba(255, 255, 255, 0.08);
   background:
-    radial-gradient(ellipse 100% 75% at 50% 115%, rgba(255, 255, 255, 0.1) 0%, transparent 55%),
-    radial-gradient(ellipse 55% 45% at 0% 0%, rgba(255, 255, 255, 0.05) 0%, transparent 50%),
-    #0d0d0f;
+    radial-gradient(ellipse 100% 75% at 50% 115%, rgba(255, 255, 255, 0.08) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 45% at 0% 0%, rgba(255, 255, 255, 0.04) 0%, transparent 50%),
+    rgba(10, 10, 12, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 0 24px rgba(255, 255, 255, 0.03);
 }
 
