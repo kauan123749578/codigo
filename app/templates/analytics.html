@@ -1,18 +1,64 @@
 ﻿{% extends "base.html" %}
 {% block title %}Analytics — zayonflow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/dash-v2.css?v=69" />
+<script src="/static/dash-globe.js?v=21" defer></script>
+{% endblock %}
 {% block content %}
 {% set sel = official.selected_account_id %}
 {% set acc_q = ('&account_id=' ~ sel) if sel else '' %}
-<div class="og-dash analytics-dash">
-  <header class="og-page-header">
+{% set gd = globe_delivery if globe_delivery is defined else {"period_days": chart_days, "total_pubs": 0, "total_views": 0, "regions": []} %}
+<div class="og-dash analytics-dash ib2">
+  <div class="ib2-stars" aria-hidden="true"></div>
+
+  <header class="og-page-header analytics-page-header">
     <div class="og-page-titles">
       <h1 class="og-page-title">Analytics</h1>
-      <p class="og-page-sub">Insights Meta e desempenho das publicações</p>
+      <p class="og-page-sub">Mapa de publicações + insights Meta</p>
     </div>
     <a href="/logs" class="og-btn-primary" data-nav="/logs" style="background:transparent;border:1px solid rgba(255,255,255,0.1);box-shadow:none">
       <i data-lucide="scroll-text"></i> Ver logs
     </a>
   </header>
+
+  <section class="analytics-globe-hero og-glass-card">
+    <div class="analytics-globe-copy">
+      <span class="og-badge badge-green">ENTREGA GLOBAL</span>
+      <h2 class="analytics-insights-title">Onde suas publicações saem</h2>
+      <p class="og-muted" style="margin:6px 0 14px;font-size:13px;line-height:1.45">
+        Regiões baseadas no proxy das contas · últimos {{ gd.period_days }} dias
+      </p>
+      <div class="analytics-globe-kpis">
+        <div>
+          <span class="pf-stat-label">Publicações</span>
+          <strong>{{ format_count(gd.total_pubs|default(0)) }}</strong>
+        </div>
+        <div>
+          <span class="pf-stat-label">Views (Reels)</span>
+          <strong>{{ format_count(gd.total_views|default(0)) }}</strong>
+        </div>
+        <div>
+          <span class="pf-stat-label">Regiões</span>
+          <strong>{{ gd.regions|length }}</strong>
+        </div>
+      </div>
+      <div id="dash-globe-legend" class="ib2-globe-legend"></div>
+    </div>
+    <div class="ib2-hero__globe analytics-globe-stage">
+      <label class="ib2-globe-toggle" title="Girar o planeta o tempo todo">
+        <input type="checkbox" id="dash-globe-spin" />
+        <span class="ib2-globe-toggle__ui" aria-hidden="true"></span>
+        <span class="ib2-globe-toggle__label">Girar</span>
+      </label>
+      <div class="ib2-globe" id="dash-globe"
+           title="Arraste · hover gira · switch = sempre girando"
+           data-br-label="Brasil{% if pubs_today|default(0) > 0 %} · {{ pubs_today }}{% endif %}"
+           data-delivery='{{ gd | tojson }}'>
+        <canvas id="dash-globe-canvas" width="640" height="640" aria-hidden="true"></canvas>
+        <div class="ib2-globe-flags" id="dash-globe-flags"></div>
+      </div>
+    </div>
+  </section>
 
   <section class="analytics-insights-hero">
     <div class="analytics-insights-hero-top">

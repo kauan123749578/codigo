@@ -71,9 +71,8 @@
       </label>
     </fieldset>
     <div class="edit-caption-wrap"{% if automation.content_type == 'story' %} style="display:none"{% endif %}>
-      <label>Legenda (obrigatória · fixa para todos)
-        <textarea name="caption" rows="8" class="edit-caption-field"
-                  {% if automation.content_type != 'story' %}required{% endif %}>{{ automation.caption }}</textarea>
+      <label>Legenda (opcional · fixa para todos)
+        <textarea name="caption" rows="8" class="edit-caption-field">{{ automation.caption }}</textarea>
       </label>
     </div>
     <label>Trocar capa (.jpg/.png)

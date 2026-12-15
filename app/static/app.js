@@ -1145,7 +1145,7 @@
         if (videoList) videoList.style.display = "none";
         if (captionWrap) captionWrap.style.display = "";
         const capFieldPhoto = document.getElementById("caption-field");
-        if (capFieldPhoto) capFieldPhoto.setAttribute("required", "required");
+        if (capFieldPhoto) capFieldPhoto.removeAttribute("required");
         if (thumbWrap) thumbWrap.style.display = "none";
         if (camouflageWrap) camouflageWrap.style.display = "none";
         if (storyLinkWrap) storyLinkWrap.style.display = "none";
@@ -1161,7 +1161,7 @@
         }
         if (captionWrap) captionWrap.style.display = "";
         const capFieldReel = document.getElementById("caption-field");
-        if (capFieldReel) capFieldReel.setAttribute("required", "required");
+        if (capFieldReel) capFieldReel.removeAttribute("required");
         if (thumbWrap) thumbWrap.style.display = "";
         if (camouflageWrap) camouflageWrap.style.display = "";
         if (storyLinkWrap) storyLinkWrap.style.display = "none";
@@ -1205,11 +1205,10 @@
       function sync() {
         if (sel.value === "story") {
           wrap.style.display = "none";
-          field.removeAttribute("required");
         } else {
           wrap.style.display = "";
-          field.setAttribute("required", "required");
         }
+        field.removeAttribute("required");
       }
       sel.addEventListener("change", sync);
       sync();
@@ -4303,7 +4302,11 @@
         initStoryMetaLinkHint();
         initAutomationPlaylistUploads();
       }
-      if (document.getElementById("dashActivityCard") || document.querySelector(".ib2")) {
+      if (
+        document.getElementById("dashActivityCard") ||
+        document.querySelector(".ib2") ||
+        document.getElementById("dash-globe")
+      ) {
         initOgDashboard();
         if (typeof window.initDashGlobe === "function") window.initDashGlobe();
         else if (typeof window.initDashHeroFx === "function") window.initDashHeroFx();

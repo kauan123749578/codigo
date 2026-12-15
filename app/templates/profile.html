@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Meu Perfil{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/dash-v2.css?v=68" />
+{% endblock %}
 {% block content %}
+<div class="profile-page">
+<div class="ib2-stars" aria-hidden="true"></div>
 <div class="page-header profile-page-head">
   <div>
     <h2>Meu Perfil</h2>
@@ -315,5 +320,6 @@
       </p>
     </form>
   </section>
+</div>
 </div>
 {% endblock %}

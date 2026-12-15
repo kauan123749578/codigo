@@ -1098,8 +1098,6 @@ async def create_automation(
     error: str | None = None
     if content_type not in CONTENT_TYPES:
         error = "Tipo de conteúdo inválido."
-    elif content_type in ("reel", "photo") and not caption:
-        error = "Legenda obrigatória para Reel/Foto. Cole o texto antes de criar."
     elif comment_auto_reply["comment_auto_reply_enabled"] and not comment_auto_reply.get(
         "comment_auto_reply_messages"
     ):
@@ -1637,11 +1635,6 @@ async def create_reel_upload_draft(
         caption_rotate_by_reel=caption_rotate_by_reel,
     )
     captions_json = None  # rotação removida — só legenda fixa
-    if not caption:
-        return JSONResponse(
-            {"error": "Legenda obrigatória para Reel. Cole o texto antes de criar."},
-            status_code=400,
-        )
     storage = get_storage()
     thumb_key, thumb_original_name = _save_thumb(storage, thumb)
     want_camu = _want_camouflage(camouflage_enabled, camouflage_cover)
@@ -2371,11 +2364,6 @@ async def edit_automation(
     caption_clean = normalize_caption_text(caption)
     if content_type == "story":
         caption_clean = ""
-    elif content_type in ("reel", "photo") and not caption_clean:
-        raise HTTPException(
-            status_code=400,
-            detail="Legenda obrigatória para Reel/Foto.",
-        )
     a.caption = caption_clean
     a.captions_json = None  # limpa lista de rotação legada
     a.content_type = content_type

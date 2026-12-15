@@ -38,22 +38,22 @@
     let W = 0;
     let H = 0;
     const mouse = { x: -9999, y: -9999, active: false };
-    const COUNT = reduce ? 55 : 160;
+    const COUNT = reduce ? 40 : 110;
     const stars = [];
 
     function spawn() {
-      // Espalha no hero inteiro (antes concentrava à direita e sumia atrás do globo)
+      const right = Math.random() > 0.22;
       return {
-        x: Math.random() * W,
+        x: right ? W * (0.35 + Math.random() * 0.65) : Math.random() * W * 0.45,
         y: Math.random() * H,
         vx: (Math.random() - 0.5) * 0.22,
         vy: (Math.random() - 0.5) * 0.22,
-        size: 0.45 + Math.random() * 1.05,
-        a: 0.28 + Math.random() * 0.55,
+        size: 0.35 + Math.random() * 0.85,
+        a: 0.18 + Math.random() * 0.42,
         tw: Math.random() * Math.PI * 2,
         tws: 0.02 + Math.random() * 0.04,
         rot: Math.random() * Math.PI,
-        spikes: Math.random() > 0.55 ? 4 : 0,
+        spikes: Math.random() > 0.62 ? 4 : 0,
         drift: 0.08 + Math.random() * 0.18,
       };
     }
@@ -179,14 +179,81 @@
     mx: '<svg class="ib2-flag__svg" viewBox="0 0 28 20" aria-hidden="true"><rect width="9.5" height="20" rx="2" fill="#006847"/><rect x="9.5" width="9" height="20" fill="#fff"/><rect x="18.5" width="9.5" height="20" fill="#ce1126"/><circle cx="14" cy="10" r="2" fill="#8b4513"/></svg>',
   };
 
-  /* Poucos marcadores — menos clutter */
-  const MARKERS = [
-    { lat: -15.8, lon: -47.9, code: "br", label: "Brasil", focus: true },
-    { lat: 40.7, lon: -74.0, code: "us", label: "EUA" },
-    { lat: 19.4, lon: -99.1, code: "mx", label: "México" },
-    { lat: 38.7, lon: -9.1, code: "pt", label: "Portugal" },
-    { lat: 51.5, lon: -0.12, code: "gb", label: "UK" },
-  ];
+  function parseDelivery(root) {
+    try {
+      const raw = root.getAttribute("data-delivery");
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return { period_days: 7, total_pubs: 0, total_views: 0, regions: [] };
+  }
+
+  function formatViews(n) {
+    const v = Number(n) || 0;
+    if (v >= 1e6) return (v / 1e6).toFixed(1).replace(".0", "") + "M";
+    if (v >= 1e3) return (v / 1e3).toFixed(1).replace(".0", "") + "k";
+    return String(v);
+  }
+
+  function markerDefsFromDelivery(delivery) {
+    const regions = (delivery && delivery.regions) || [];
+    const withPubs = regions.filter(function (r) {
+      return (r.pubs || 0) > 0;
+    });
+    const list = withPubs.length ? withPubs : regions;
+    return list.slice(0, 3).map(function (r, i) {
+      const suffix = r.pubs ? " · " + r.pubs : "";
+      return {
+        lat: r.lat,
+        lon: r.lon,
+        code: r.flag || "",
+        label: (r.label || r.code || "") + suffix,
+        focus: i === 0,
+        pubs: r.pubs || 0,
+      };
+    });
+  }
+
+  function renderGlobeLegend(delivery) {
+    const leg = document.getElementById("dash-globe-legend");
+    if (!leg) return;
+    const days = delivery.period_days || 7;
+    const isDemo = !!delivery.demo;
+    if (!delivery.total_pubs && !isDemo) {
+      leg.innerHTML =
+        '<p class="ib2-globe-legend__empty">Sem publicações nos últimos ' +
+        days +
+        " dias.</p>";
+      return;
+    }
+    let html = "";
+    if (isDemo) {
+      html +=
+        '<p class="ib2-globe-legend__demo">Demonstração — some quando você publicar de verdade</p>';
+    }
+    html +=
+      '<p class="ib2-globe-legend__title">Onde está saindo conteúdo · ' +
+      days +
+      "d · <strong>" +
+      delivery.total_pubs +
+      "</strong> posts";
+    if (delivery.total_views > 0) {
+      html += " · " + formatViews(delivery.total_views) + " views";
+    }
+    html += '</p><ul class="ib2-globe-legend__list">';
+    const regions = delivery.regions || [];
+    for (let i = 0; i < Math.min(5, regions.length); i++) {
+      const r = regions[i];
+      html +=
+        "<li><span>" +
+        (r.label || r.code) +
+        "</span><strong>" +
+        r.pubs +
+        "</strong></li>";
+    }
+    html +=
+      '</ul><p class="ib2-globe-legend__hint">Região da conta (proxy). Audiência real no app do Instagram.</p>';
+    leg.innerHTML = html;
+  }
 
   function stop() {
     if (raf) cancelAnimationFrame(raf);
@@ -316,13 +383,6 @@
   window.initDashGlobe = async function initDashGlobe() {
     stop();
     const myGen = ++initGen;
-    // Sem planeta no mobile/tablet — layout limpo (estrelas do hero continuam)
-    if (window.matchMedia("(max-width: 1100px)").matches) {
-      const wrap = document.querySelector(".ib2-hero__globe");
-      if (wrap) wrap.setAttribute("hidden", "");
-      if (typeof window.initDashHeroFx === "function") window.initDashHeroFx();
-      return;
-    }
     const root = document.getElementById("dash-globe");
     const canvas = document.getElementById("dash-globe-canvas");
     const flagsEl = document.getElementById("dash-globe-flags");
@@ -362,12 +422,8 @@
 
     const spinToggle = document.getElementById("dash-globe-spin");
     try {
-      const saved = localStorage.getItem(SPIN_KEY);
-      // Default ligado (planeta vive); só desliga se o user salvou "0"
-      alwaysSpin = saved === null ? true : saved === "1";
-    } catch (_) {
-      alwaysSpin = true;
-    }
+      alwaysSpin = localStorage.getItem(SPIN_KEY) === "1";
+    } catch (_) {}
     if (spinToggle) {
       spinToggle.checked = alwaysSpin;
       spinToggle.onchange = function () {
@@ -481,14 +537,29 @@
     if (myGen !== initGen) return;
 
     flagsEl.innerHTML = "";
-    const brLabel = root.getAttribute("data-br-label") || "Brasil";
-    const markers = MARKERS.map(function (m) {
+    const deliveryData = parseDelivery(root);
+    const deliveryRegions = (deliveryData.regions || []).filter(function (r) {
+      return (r.pubs || 0) > 0;
+    });
+    let maxDeliveryPubs = 1;
+    for (let i = 0; i < deliveryRegions.length; i++) {
+      maxDeliveryPubs = Math.max(maxDeliveryPubs, deliveryRegions[i].pubs || 0);
+    }
+    renderGlobeLegend(deliveryData);
+
+    const markerDefs = markerDefsFromDelivery(deliveryData);
+    const markers = markerDefs.map(function (m) {
       const el = document.createElement("div");
       el.className = "ib2-flag" + (m.focus ? " is-focus" : "");
+      const flagSvg = m.code ? FLAGS[m.code] || "" : "";
+      const codeFallback = m.code
+        ? ""
+        : '<span class="ib2-flag__code">' + (m.label || "").slice(0, 2) + "</span>";
       el.innerHTML =
-        (FLAGS[m.code] || "") +
+        flagSvg +
+        codeFallback +
         '<span class="ib2-flag__text">' +
-        (m.focus ? brLabel : m.label) +
+        m.label +
         "</span>";
       flagsEl.appendChild(el);
       return {
@@ -506,7 +577,7 @@
 
     function resize() {
       const rect = root.getBoundingClientRect();
-      const size = Math.max(300, Math.floor(Math.min(rect.width, rect.height, 640)));
+      const size = Math.max(260, Math.floor(Math.min(rect.width, 380, 640)));
       W = size;
       H = size;
       canvas.style.width = size + "px";
@@ -625,23 +696,42 @@
         ctx.fill();
       }
 
-      // Pin Brasil
-      const pin = project((-15.8 * Math.PI) / 180, (-47.9 * Math.PI) / 180, rot, globeTilt);
-      if (pin.z > 0.18) {
-        const px = cx + pin.x * R;
-        const py = cy - pin.y * R;
-        const glow = ctx.createRadialGradient(px, py, 0, px, py, 10);
-        glow.addColorStop(0, "rgba(255,255,255,0.28)");
-        glow.addColorStop(0.45, "rgba(255,255,255,0.06)");
-        glow.addColorStop(1, "rgba(255,255,255,0)");
+      // Pulses — volume de publicação por região
+      const pulseT = now * 0.0022;
+      for (let di = 0; di < deliveryRegions.length; di++) {
+        const r = deliveryRegions[di];
+        const pr = project((r.lat * Math.PI) / 180, (r.lon * Math.PI) / 180, rot, globeTilt);
+        if (pr.z < 0.16) continue;
+        const px = cx + pr.x * R;
+        const py = cy - pr.y * R;
+        const w = (r.pubs || 0) / maxDeliveryPubs;
+        const phase = pulseT + di * 0.65;
+        for (let ring = 0; ring < 2; ring++) {
+          const p = (phase + ring * 0.55) % 1;
+          const rad = (5 + w * 18) * (0.35 + p * 0.95);
+          const a = (1 - p) * 0.38 * w * Math.min(1, pr.z);
+          ctx.beginPath();
+          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(255,255,255," + a.toFixed(3) + ")";
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
         ctx.beginPath();
-        ctx.fillStyle = glow;
-        ctx.arc(px, py, 10, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255," + (0.45 + w * 0.5).toFixed(3) + ")";
+        ctx.arc(px, py, 2 + w * 3.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.beginPath();
-        ctx.fillStyle = "#fff";
-        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-        ctx.fill();
+      }
+
+      if (!deliveryRegions.length) {
+        const pin = project((-15.8 * Math.PI) / 180, (-47.9 * Math.PI) / 180, rot, globeTilt);
+        if (pin.z > 0.18) {
+          const px = cx + pin.x * R;
+          const py = cy - pin.y * R;
+          ctx.beginPath();
+          ctx.fillStyle = "rgba(255,255,255,0.35)";
+          ctx.arc(px, py, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Specular suave
