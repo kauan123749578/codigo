@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=58" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=59" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -38,7 +38,7 @@
     </header>
 
     <div class="ib2-kpi" role="list">
-      <article class="ib2-kpi__card" role="listitem">
+      <article class="og-glass-card ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Publicações hoje</span>
         <strong class="ib2-kpi__value" id="kpi-pubs">{{ pubs_today|default(0) }}</strong>
         {% if pubs_growth is not none %}
@@ -49,7 +49,7 @@
         <span class="ib2-kpi__hint">BRT · dia atual</span>
         {% endif %}
       </article>
-      <article class="ib2-kpi__card" role="listitem">
+      <article class="og-glass-card ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Taxa de sucesso</span>
         <strong class="ib2-kpi__value" id="kpi-rate">{{ '%.1f'|format(success_rate|default(0)) }}%</strong>
         {% if rate_delta is not none %}
@@ -60,12 +60,12 @@
         <span class="ib2-kpi__hint">Publicações do dia</span>
         {% endif %}
       </article>
-      <article class="ib2-kpi__card" role="listitem">
+      <article class="og-glass-card ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Contas conectadas</span>
         <strong class="ib2-kpi__value" id="kpi-accounts">{{ accounts_count|default(0) }}</strong>
         <span class="ib2-kpi__hint">Ativas no painel</span>
       </article>
-      <article class="ib2-kpi__card" role="listitem">
+      <article class="og-glass-card ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Automações ativas</span>
         <strong class="ib2-kpi__value" id="kpi-autos">{{ active_automations|default(0) }}</strong>
         <span class="ib2-kpi__hint">Rodando agora</span>

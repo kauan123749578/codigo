@@ -106,22 +106,32 @@ body:has(.ib2) #privacy-blur-btn {
 }
 
 /* HERO — métricas à esquerda, globo à direita (proporção equilibrada) */
-/* ===== Visão geral (substitui órbita + globo) ===== */
+/* ===== Visão geral — título solto + KPIs como cards (iguais aos de baixo) ===== */
 .ib2-overview {
   position: relative;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: #0d0d0f;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset;
-  overflow: hidden;
-  padding: 22px 24px 20px;
-  transition: border-color 0.25s, opacity 0.35s ease;
-}
-.ib2-overview:hover {
-  border-color: rgba(255, 255, 255, 0.1);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+  padding: 0;
+  transition: opacity 0.35s ease;
 }
 .ib2-overview.is-fading {
   opacity: 0.55;
+}
+
+/* Listras diagonais — KPIs e cards do miolo */
+.ib2-kpi__card.og-glass-card,
+.ib2-bottom .og-glass-card {
+  background:
+    repeating-linear-gradient(
+      -32deg,
+      rgba(255, 255, 255, 0.028) 0 1px,
+      transparent 1px 9px
+    ),
+    radial-gradient(ellipse 100% 75% at 50% 115%, rgba(255, 255, 255, 0.08) 0%, transparent 55%),
+    #0d0d0f !important;
+  border-color: rgba(255, 255, 255, 0.07);
 }
 
 .ib2-xmas-lights {
@@ -260,21 +270,18 @@ body:has(.ib2) #privacy-blur-btn {
   z-index: 2;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 .ib2-kpi__card {
-  position: relative;
-  padding: 16px 16px 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(17, 17, 20, 0.92);
-  overflow: hidden;
-  transition: border-color 0.2s, transform 0.2s, background 0.2s;
+  margin: 0;
+  padding: 18px 16px 16px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
 }
 .ib2-kpi__card:hover {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: #151518;
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 .ib2-kpi__label {
   display: block;
@@ -305,11 +312,8 @@ body:has(.ib2) #privacy-blur-btn {
   .ib2-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .ib2-overview { padding: 24px 16px 16px; }
   .ib2-kpi { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .ib2-kpi__card { padding: 18px 12px 12px; }
-  .ib2-xmas-lights { left: 2%; right: 2%; }
-  .ib2-xmas-bulb:nth-child(n+13) { display: none; }
+  .ib2-kpi__card { padding: 14px 12px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ib2-xmas-bulb,
@@ -970,13 +974,9 @@ body:has(.ib2) #privacy-blur-btn {
   font-size: 12px;
 }
 
-/* Bottom cards sob o planeta */
+/* Bottom cards */
 .ib2-bottom {
   margin-top: 4px;
-}
-.ib2-bottom .og-glass-card {
-  background: #0D0D0F;
-  border-color: rgba(255, 255, 255, 0.07);
 }
 .ib2-panel {
   border-radius: 20px;
