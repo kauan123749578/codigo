@@ -257,6 +257,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 | 2026-09-16 | local | Instablack Local: 2FA loop — 2ª volta usa `_login_with_bloks_two_factor` (não LoginFlow/CAA). Ver §3.5. |
 | 2026-09-16 | local | Manual connect: `auto_totp=False` (não queima challenge); painel 2FA fixo no form (não popup). Lote continua auto. |
 | 2026-09-16 | local | 2FA: context Bloks vem na **exception** CAA (`two_step_verification_context`), não no last_json. Capturar da exc; fallback same-request se pending sem ctx. |
+| 2026-12-14 | ui | Dashboard: métricas da esquerda → **Órbita do dia** (`_orbit_day_payload` + `dash-orbit.js`). Globo intacto. Demo `?orbit_demo=1`. Ver §3.8. Redeploy **web**. |
 
 | 2026-08-23 | fix | 2FA: retomar Bloks com context Redis (sem CAA restart) + abort UI 95s. Aprovar no celular ≠ sessão no painel. app-v **135**. Redeploy **web**. |
 | 2026-08-23 | fix | Samsung `set_device` sem `bloks_versioning_id` → CAA empty hash + modal 2FA preso. Incluir hash + JSON no fetch auth error. app-v **134**. Redeploy **web**. |
@@ -323,9 +324,16 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 
 ---
 
-### 3.7) TichuPay � gateway PIX dos planos (2026-12-13)
+### 3.7) TichuPay — gateway PIX dos planos (2026-12-13)
 
 - Credenciais: `TICHUPAY_API_KEY`, `TICHUPAY_WEBHOOK_SECRET`, opcional `TICHUPAY_BASE_URL` / `PUBLIC_BASE_URL`.
-- Fluxo: `POST /api/pix/create` ? checkout `/billing/checkout` ? webhook `POST /webhooks/tichupay` (`payment.confirmed` + HMAC) ? libera `billing_blocked`, seta `plan_id` / `plan_paid_until` / `account_limit`.
+- Fluxo: `POST /api/pix/create` → checkout `/billing/checkout` → webhook `POST /webhooks/tichupay` (`payment.confirmed` + HMAC) → libera `billing_blocked`, seta `plan_id` / `plan_paid_until` / `account_limit`.
 - CSRF: `/webhooks/tichupay` isento. Painel travado ainda pode `POST /billing/checkout`.
 - Docs: https://tichupay.com/docs
+
+### 3.8) Órbita do dia (hero esquerdo do dashboard)
+
+- UI: `zf-orbit` em `dashboard.html` + `dash-orbit.js` + CSS em `dash-v2.css`. Globo à direita **não** muda.
+- Dados: `_orbit_day_payload` — `PublishLog` success do dia BRT (`_brt_day_bounds` + `_utc_naive`) + `Automation.next_run_at` ainda hoje; chips = contas / taxa KPI / automações ativas.
+- Poll: `GET /api/dashboard/kpi` devolve `orbit` via `_dashboard_fast_context`. Demo: `?orbit_demo=1` ou `window.__ZF_ORBIT_DEMO__ = true`.
+- **Não** usar SQL `timezone('UTC', timestamptz)` para o dia da órbita — mesmo armadilha do §2.

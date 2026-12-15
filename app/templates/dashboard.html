@@ -1,8 +1,8 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=53" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=55" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -29,56 +29,45 @@
   <section class="ib2-hero" id="ib2-hero">
     <canvas id="dash-hero-fx" class="ib2-hero__fx" aria-hidden="true"></canvas>
     <div class="ib2-hero__copy">
-      <div class="ib2-hero__topline">
-        <p class="ib2-kicker">Publicações</p>
-        <span class="ib2-live"><i></i> Hoje · BRT</span>
-      </div>
-
-      <div class="ib2-hero__stage">
-        <span class="ib2-hero__ghost" aria-hidden="true">{{ pubs_today|default(0) }}</span>
-        <div class="ib2-hero__value-row">
-          <h1 class="ib2-hero__value" data-count-up data-to="{{ pubs_today|default(0) }}" data-decimals="0">0</h1>
-          {% if pubs_growth is not none and (pubs_today|default(0) > 0 or pubs_growth != 0) %}
-          <p class="ib2-hero__sub{% if pubs_growth >= 0 %} is-up{% else %} is-down{% endif %}">
-            <span class="ib2-hero__delta" aria-hidden="true"></span>
-            <span class="ib2-hero__sub-num">{{ pubs_growth|abs }}%</span>
-            <span class="ib2-hero__sub-lbl">vs ontem</span>
-          </p>
-          {% else %}
-          <p class="ib2-hero__sub">Performance de hoje</p>
-          {% endif %}
+      {% set orbit_data = orbit if orbit is defined and orbit else {"contas": accounts_count|default(0), "taxa": success_rate|default(0), "auto": active_automations|default(0), "posts": [], "published": pubs_today|default(0), "scheduled": 0} %}
+      <div
+        class="zf-orbit"
+        id="zf-orbit"
+        data-orbit='{{ orbit_data | tojson }}'
+      >
+        <div class="zf-orbit__top">
+          <h4 class="zf-orbit__kicker">PUBLICAÇÕES</h4>
+          <span class="zf-orbit__pill"><i></i> HOJE · BRT</span>
         </div>
-      </div>
-
-      <div class="ib2-day"{% if dash_empty %} hidden{% endif %} aria-hidden="true">
-        <div class="ib2-day__meta">
-          <span>Jornada do dia</span>
-          <span>—</span>
-        </div>
-        <div class="ib2-day__bar">
-          <i class="ib2-day__fill" style="width: 0"></i>
-          <b class="ib2-day__knob" style="left: 0"></b>
-        </div>
-        <div class="ib2-day__ticks">
-          <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
-        </div>
-      </div>
-
-      <div class="ib2-metrics">
-        <div class="ib2-metric">
-          <span class="ib2-metric__idx">01</span>
-          <span class="ib2-metrics__label">Contas</span>
-          <strong data-count-up data-to="{{ accounts_count|default(0) }}" data-decimals="0">0</strong>
-        </div>
-        <div class="ib2-metric">
-          <span class="ib2-metric__idx">02</span>
-          <span class="ib2-metrics__label">Taxa</span>
-          <strong><span data-count-up data-to="{{ success_rate|default(0) }}" data-decimals="1">0</span>%</strong>
-        </div>
-        <div class="ib2-metric">
-          <span class="ib2-metric__idx">03</span>
-          <span class="ib2-metrics__label">Automações</span>
-          <strong data-count-up data-to="{{ automations|length if automations is defined else 0 }}" data-decimals="0">0</strong>
+        <div class="zf-orbit__stage">
+          <svg
+            id="zf-orbit-svg"
+            class="zf-orbit__svg"
+            viewBox="0 0 560 460"
+            role="img"
+            aria-label="Publicações de hoje"
+          ></svg>
+          <div class="zf-orbit__ctr">
+            <b id="zf-orbit-num">0</b>
+            <span>PUBLICAÇÕES HOJE</span>
+            <small id="zf-orbit-sub">Nenhuma publicação ainda hoje</small>
+          </div>
+          <div class="zf-orbit__chip zf-orbit__chip--1">
+            <i>01 · CONTAS</i>
+            <b id="zf-orbit-v1">0</b>
+            <small>conectadas</small>
+          </div>
+          <div class="zf-orbit__chip zf-orbit__chip--2">
+            <i>02 · TAXA</i>
+            <b id="zf-orbit-v2">0.0%</b>
+            <small>de sucesso</small>
+            <div class="zf-orbit__bar"><u id="zf-orbit-bar"></u></div>
+          </div>
+          <div class="zf-orbit__chip zf-orbit__chip--3">
+            <i>03 · AUTOMAÇÕES</i>
+            <b id="zf-orbit-v3">0</b>
+            <small>ativas hoje</small>
+          </div>
         </div>
       </div>
     </div>
@@ -263,25 +252,6 @@
 </div>
 <script>
 (function () {
-  function easeOut(t) {
-    return 1 - Math.pow(1 - t, 3);
-  }
-  function runCountUps(root) {
-    const nodes = (root || document).querySelectorAll("[data-count-up]");
-    nodes.forEach(function (el) {
-      const to = parseFloat(el.getAttribute("data-to") || "0");
-      const decimals = parseInt(el.getAttribute("data-decimals") || "0", 10);
-      const dur = 900;
-      const t0 = performance.now();
-      function tick(now) {
-        const p = Math.min(1, (now - t0) / dur);
-        const v = to * easeOut(p);
-        el.textContent = decimals > 0 ? v.toFixed(decimals) : String(Math.round(v));
-        if (p < 1) requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    });
-  }
   function bindPeriodFade() {
     const hero = document.getElementById("ib2-hero");
     if (!hero) return;
@@ -294,8 +264,10 @@
     });
   }
   function boot() {
-    runCountUps(document);
     bindPeriodFade();
+    if (window.ZayonOrbit && typeof window.ZayonOrbit.boot === "function") {
+      window.ZayonOrbit.boot();
+    }
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

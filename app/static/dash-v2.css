@@ -141,10 +141,182 @@ body:has(.ib2) #privacy-blur-btn {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 22px;
+  gap: 12px;
   min-width: 0;
   z-index: 2;
-  padding: 12px 12px 28px 0;
+  padding: 8px 8px 20px 0;
+}
+
+/* ===== Órbita do dia (substitui métricas à esquerda) ===== */
+.zf-orbit {
+  width: 100%;
+  max-width: 560px;
+}
+.zf-orbit__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+.zf-orbit__kicker {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: #8a8a8f;
+  font-weight: 600;
+}
+.zf-orbit__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 99px;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #cfcfd4;
+}
+.zf-orbit__pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2ecc71;
+  display: inline-block;
+}
+.zf-orbit__stage {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 560 / 460;
+  margin: 0 auto;
+}
+.zf-orbit__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.zf-orbit__ctr {
+  position: absolute;
+  left: 44.6%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  width: 36%;
+  pointer-events: none;
+}
+.zf-orbit__ctr b {
+  display: block;
+  font-family: var(--font-display), Syne, sans-serif;
+  font-weight: 800;
+  font-size: clamp(52px, 9vw, 92px);
+  line-height: 1;
+  background: linear-gradient(180deg, #fff 30%, #8c8c8c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.zf-orbit__ctr span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 2.5px;
+  color: #8a8a8f;
+  margin-top: 8px;
+}
+.zf-orbit__ctr small {
+  display: block;
+  font-size: 11px;
+  color: #b9b9be;
+  margin-top: 6px;
+}
+.zf-orbit__chip {
+  position: absolute;
+  width: 25%;
+  min-width: 112px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  z-index: 2;
+}
+.zf-orbit__chip:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+.zf-orbit__chip i {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #8a8a8f;
+}
+.zf-orbit__chip b {
+  display: block;
+  font-family: var(--font-display), Syne, sans-serif;
+  font-size: clamp(20px, 3vw, 28px);
+  margin: 4px 0 2px;
+  color: #fff;
+  font-weight: 700;
+}
+.zf-orbit__chip small {
+  font-size: 11px;
+  color: #8a8a8f;
+}
+.zf-orbit__chip--1 { left: 71.4%; top: 3%; }
+.zf-orbit__chip--2 { left: 73.2%; top: 71%; }
+.zf-orbit__chip--3 { left: 0; top: 74%; }
+.zf-orbit__bar {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.zf-orbit__bar u {
+  display: block;
+  height: 100%;
+  background: #fff;
+  width: 0;
+  transition: width 1s ease;
+  text-decoration: none;
+}
+.zf-orbit-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zf-orbit-pulse 2s ease-out infinite;
+}
+@keyframes zf-orbit-pulse {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(4.5); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zf-orbit-pulse { animation: none; }
+  .zf-orbit__chip { transition: none; }
+  .zf-orbit__chip:hover { transform: none; }
+  .zf-orbit__bar u { transition: none; }
+}
+@media (max-width: 1100px) {
+  .zf-orbit { max-width: 100%; }
+  .zf-orbit__chip { min-width: 100px; width: 28%; }
+}
+@media (max-width: 720px) {
+  .zf-orbit__ctr b { font-size: clamp(40px, 14vw, 64px); }
+  .zf-orbit__chip {
+    width: 30%;
+    min-width: 92px;
+    padding: 10px 10px;
+  }
+  .zf-orbit__chip b { font-size: clamp(16px, 4.5vw, 22px); }
+  .zf-orbit__chip--1 { left: 68%; top: 2%; }
+  .zf-orbit__chip--2 { left: 66%; top: 70%; }
+  .zf-orbit__chip--3 { left: 0; top: 72%; }
 }
 
 .ib2-hero__topline {

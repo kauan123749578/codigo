@@ -161,6 +161,121 @@ def _count_logs_by_accounts(
     return db.scalar(q) or 0
 
 
+def _minutes_of_day_brt(value: dt.datetime) -> int:
+    """Minutos desde 00:00 em America/Sao_Paulo."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=dt.timezone.utc)
+    local = value.astimezone(BRT)
+    return local.hour * 60 + local.minute
+
+
+def _orbit_day_payload(
+    db: Session,
+    user: User,
+    *,
+    account_ids: list[int] | None = None,
+    accounts_count: int | None = None,
+    success_rate: float | None = None,
+    active_automations: int | None = None,
+) -> dict:
+    """Dados da Órbita do dia — mesmas fontes do KPI (PublishLog + automações)."""
+    today = brt_now().date()
+    ids = account_ids if account_ids is not None else _visible_account_ids(db, user.id)
+    if accounts_count is None:
+        accounts_count = len(ids)
+
+    posts: list[dict] = []
+    if ids:
+        start, end = _brt_day_bounds(today)
+        try:
+            rows = db.execute(
+                select(PublishLog.created_at)
+                .where(
+                    PublishLog.account_id.in_(ids),
+                    PublishLog.status == "success",
+                    PublishLog.created_at >= _utc_naive(start),
+                    PublishLog.created_at < _utc_naive(end),
+                )
+                .order_by(PublishLog.created_at.asc())
+                .limit(96)
+            ).all()
+            for (created_at,) in rows:
+                if created_at is None:
+                    continue
+                posts.append({"m": _minutes_of_day_brt(created_at), "status": "done"})
+        except OperationalError as exc:
+            log.warning("orbit posts today timeout: %s", exc)
+            try:
+                db.rollback()
+            except Exception:
+                pass
+
+    # Agendadas: próximas runs de automações ativas ainda hoje (BRT)
+    try:
+        upcoming = db.scalars(
+            select(Automation)
+            .where(
+                Automation.user_id == user.id,
+                Automation.status == "active",
+                Automation.next_run_at.is_not(None),
+            )
+            .options(load_only(Automation.id, Automation.next_run_at, Automation.status))
+            .order_by(Automation.next_run_at.asc())
+            .limit(24)
+        ).all()
+    except OperationalError as exc:
+        log.warning("orbit scheduled timeout: %s", exc)
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        upcoming = []
+
+    now = brt_now()
+    now_min = now.hour * 60 + now.minute
+    for auto in upcoming:
+        nxt = auto.next_run_at
+        if nxt is None:
+            continue
+        if nxt.tzinfo is None:
+            nxt_aware = nxt.replace(tzinfo=dt.timezone.utc)
+        else:
+            nxt_aware = nxt
+        local = nxt_aware.astimezone(BRT)
+        if local.date() != today:
+            continue
+        m = local.hour * 60 + local.minute
+        if m > now_min:
+            posts.append({"m": m, "status": "sched"})
+
+    if success_rate is None:
+        pubs = _count_logs_by_accounts(db, ids, status="success", day=today)
+        failed = _count_logs_by_accounts(db, ids, status="failed", day=today)
+        skipped = _count_logs_by_accounts(db, ids, status="skipped", day=today)
+        total = pubs + failed + skipped
+        success_rate = round(pubs / total * 100, 1) if total else 0.0
+
+    if active_automations is None:
+        active_automations = _dashboard_safe_scalar(
+            db,
+            select(func.count(Automation.id)).where(
+                Automation.user_id == user.id,
+                Automation.status == "active",
+            ),
+            label="orbit_active_automations",
+        )
+
+    done = sum(1 for p in posts if p.get("status") == "done")
+    return {
+        "contas": int(accounts_count or 0),
+        "taxa": float(success_rate or 0),
+        "auto": int(active_automations or 0),
+        "posts": posts,
+        "published": done,
+        "scheduled": sum(1 for p in posts if p.get("status") == "sched"),
+    }
+
+
 def _count_logs(
     db: Session,
     user_id: int,
@@ -578,6 +693,14 @@ def _dashboard_shell_context(chart_days: int) -> dict:
         "official": {"meta_accounts_count": 0, "account_rows": [], "reel_views_days": chart_days},
         "next_publications": [],
         "automation_account_counts": {},
+        "orbit": {
+            "contas": 0,
+            "taxa": 0.0,
+            "auto": 0,
+            "posts": [],
+            "published": 0,
+            "scheduled": 0,
+        },
     }
 
 
@@ -799,6 +922,15 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
 
     latest_log_id = recent_activity[0].id if recent_activity else 0
 
+    orbit = _orbit_day_payload(
+        db,
+        user,
+        account_ids=account_ids,
+        accounts_count=len(account_ids),
+        success_rate=success_rate,
+        active_automations=active_automations,
+    )
+
     return {
         "chart_days": chart_days,
         "accounts_count": len(account_ids),
@@ -824,6 +956,7 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
         "chart_max_val": chart_max_val,
         "now_brt": brt_now(),
         "official": official,
+        "orbit": orbit,
     }
 
 
@@ -877,13 +1010,23 @@ def _dashboard_fast_context(db: Session, user: User, chart_days: int) -> dict:
         label="new_accounts_month",
     )
 
+    # active_automations no fast path é 0 (evita COUNT sob lock) — órbita conta com timeout curto.
+    orbit = _orbit_day_payload(
+        db,
+        user,
+        account_ids=account_ids,
+        accounts_count=accounts_count,
+        success_rate=success_rate,
+        active_automations=None,
+    )
+
     return {
         "chart_days": chart_days,
         "kpi_lazy": False,
         "accounts_count": accounts_count,
-        "active_automations": active_automations,
+        "active_automations": int(orbit.get("auto") or 0),
         "comment_replies_total": comment_replies_total,
-        "total_automations": total_automations,
+        "total_automations": int(orbit.get("auto") or 0),
         "pubs_today": pubs_today,
         "pubs_growth": pubs_growth,
         "success_rate": success_rate,
@@ -891,6 +1034,7 @@ def _dashboard_fast_context(db: Session, user: User, chart_days: int) -> dict:
         "new_accounts_month": new_accounts_month,
         "new_automations_month": new_automations_month,
         "now_brt": brt_now(),
+        "orbit": orbit,
     }
 
 
