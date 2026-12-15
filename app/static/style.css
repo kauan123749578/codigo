@@ -82,9 +82,7 @@ a:hover { color: var(--primary-hover); }
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 35;
   overflow: hidden;
   height: 100vh;
-  /* Só a sidebar anima — o main NÃO reflow no hover (evita tranco) */
-  transition: width var(--sidebar-motion), box-shadow var(--sidebar-motion);
-  contain: layout paint;
+  transition: width var(--sidebar-motion);
 }
 .sidebar-top { flex-shrink: 0; }
 .sidebar-scroll {
@@ -140,10 +138,10 @@ a:hover { color: var(--primary-hover); }
 .sidebar-pin-btn.is-active .lucide { color: #E5E5E5; stroke: #E5E5E5; }
 .sidebar-pin-label { white-space: nowrap; }
 /* Colapsada: mesmo tamanho/eixo dos nav-links (34px), levemente à esquerda */
-.sidebar:not(:hover):not(.is-pinned) .sidebar-bottom {
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-bottom {
   padding: 12px 0 4px;
 }
-.sidebar:not(:hover):not(.is-pinned) .sidebar-pin-btn {
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-pin-btn {
   width: 34px;
   height: 34px;
   min-width: 34px;
@@ -154,7 +152,7 @@ a:hover { color: var(--primary-hover); }
   justify-content: center;
   border-radius: 999px;
 }
-.sidebar:not(:hover):not(.is-pinned) .sidebar-pin-label { display: none; }
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-pin-label { display: none; }
 
 /* Card de usuário no topo da sidebar (estilo SharkBot) */
 .sidebar-user-card {
@@ -240,39 +238,35 @@ a:hover { color: var(--primary-hover); }
 }
 .sidebar-manage-btn .lucide { width: 14px; height: 14px; opacity: 0.7; }
 .sidebar-manage-btn:hover { color: #fff; border-color: rgba(255, 255, 255,0.35); }
-.sidebar:not(:hover):not(.is-pinned) .sidebar-user-card {
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-user-card {
   padding: 6px;
   margin: 0 auto 10px;
   width: 46px;
 }
-.sidebar:not(:hover):not(.is-pinned) .sidebar-user-meta,
-.sidebar:not(:hover):not(.is-pinned) .sidebar-power-form,
-.sidebar:not(:hover):not(.is-pinned) .sidebar-manage-btn { display: none; }
-.sidebar:not(:hover):not(.is-pinned) .sidebar-user-row { margin: 0; justify-content: center; }
-.sidebar:hover,
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-user-meta,
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-power-form,
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-manage-btn { display: none; }
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-user-row { margin: 0; justify-content: center; }
+.sidebar.is-open,
 .sidebar.is-pinned { width: var(--sidebar-w-open); }
-/* Hover abre por cima do conteúdo (overlay), sem empurrar o painel */
-.sidebar:hover:not(.is-pinned) {
-  box-shadow: 12px 0 40px rgba(0, 0, 0, 0.45);
-}
 
-.sidebar:not(:hover):not(.is-pinned) .brand-text,
-.sidebar:not(:hover):not(.is-pinned) .btn-new-label,
-.sidebar:not(:hover):not(.is-pinned) .nav-text,
-.sidebar:not(:hover):not(.is-pinned) .nav-section-label { display: none; }
-.sidebar:not(:hover):not(.is-pinned) .brand-mark { justify-content: center; }
-.sidebar:not(:hover):not(.is-pinned) .btn-new,
-.sidebar:not(:hover):not(.is-pinned) .btn-story,
-.sidebar:not(:hover):not(.is-pinned) .btn-calendar {
+.sidebar:not(.is-open):not(.is-pinned) .brand-text,
+.sidebar:not(.is-open):not(.is-pinned) .btn-new-label,
+.sidebar:not(.is-open):not(.is-pinned) .nav-text,
+.sidebar:not(.is-open):not(.is-pinned) .nav-section-label { display: none; }
+.sidebar:not(.is-open):not(.is-pinned) .brand-mark { justify-content: center; }
+.sidebar:not(.is-open):not(.is-pinned) .btn-new,
+.sidebar:not(.is-open):not(.is-pinned) .btn-story,
+.sidebar:not(.is-open):not(.is-pinned) .btn-calendar {
   width: 34px; height: 34px; min-width: 34px; padding: 0; margin: 0 auto 8px;
   border-radius: 10px; justify-content: center;
 }
-.sidebar:not(:hover):not(.is-pinned) .nav-link {
+.sidebar:not(.is-open):not(.is-pinned) .nav-link {
   width: 34px; height: 34px; min-width: 34px; padding: 0; margin: 2px auto;
   justify-content: center; border: none; box-shadow: none; background: transparent;
 }
-.sidebar:not(:hover):not(.is-pinned) .btn-story .btn-new-label,
-.sidebar:not(:hover):not(.is-pinned) .btn-calendar .btn-new-label { display: none; }
+.sidebar:not(.is-open):not(.is-pinned) .btn-story .btn-new-label,
+.sidebar:not(.is-open):not(.is-pinned) .btn-calendar .btn-new-label { display: none; }
 
 .btn-calendar {
   display: flex; align-items: center; gap: 10px;
@@ -285,12 +279,12 @@ a:hover { color: var(--primary-hover); }
 
 /* Lucide — ícones profissionais */
 .lucide, [data-lucide] { flex-shrink: 0; stroke-width: 1.75; }
-.sidebar:not(:hover):not(.is-pinned) .nav-link {
+.sidebar:not(.is-open):not(.is-pinned) .nav-link {
   width: 34px; height: 34px; min-width: 34px; padding: 0; margin: 2px auto;
   justify-content: center;
 }
-.sidebar:not(:hover):not(.is-pinned) .nav-icon,
-.sidebar:not(:hover):not(.is-pinned) .nav-svg { width: 18px; height: 18px; }
+.sidebar:not(.is-open):not(.is-pinned) .nav-icon,
+.sidebar:not(.is-open):not(.is-pinned) .nav-svg { width: 18px; height: 18px; }
 
 /* Lucide icons */
 .lucide, [data-lucide] { flex-shrink: 0; }
@@ -343,11 +337,11 @@ a:hover { color: var(--primary-hover); }
   transition: background 0.15s, border-color 0.15s;
 }
 .btn-story:hover { background: rgba(255, 255, 255, 0.2); color: #FFF3C4; border-color: rgba(255, 255, 255, 0.5); }
-.sidebar:not(:hover):not(.is-pinned) .btn-story {
+.sidebar:not(.is-open):not(.is-pinned) .btn-story {
   width: 34px; height: 34px; min-width: 34px; padding: 0; margin: 0 auto 10px;
   border-radius: 10px; justify-content: center;
 }
-.sidebar:not(:hover):not(.is-pinned) .btn-story .btn-new-label { display: none; }
+.sidebar:not(.is-open):not(.is-pinned) .btn-story .btn-new-label { display: none; }
 
 .page-header-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .btn-story-outline {
@@ -395,7 +389,7 @@ a:hover { color: var(--primary-hover); }
   border-top: 1px solid var(--border); font-size: 12px;
   white-space: nowrap; overflow: hidden;
 }
-.sidebar:not(:hover):not(.is-pinned) .sidebar-plan { display: none; }
+.sidebar:not(.is-open):not(.is-pinned) .sidebar-plan { display: none; }
 .sidebar-plan strong { display: block; color: #ffffff; font-size: 13px; }
 .sidebar-plan span { color: rgba(255, 255, 255, 0.72); display: block; margin: 4px 0 8px; }
 .plan-bar { height: 4px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden; }
@@ -403,7 +397,7 @@ a:hover { color: var(--primary-hover); }
 
 .sidebar-logout { margin-top: 8px; }
 
-/* Main wrap — só reflow quando PINADO (hover não mexe no layout do painel) */
+/* Main wrap — sidebar empurra o painel (hover via .is-open e pin) */
 .main-wrap {
   margin-left: var(--sidebar-w);
   flex: 1;
@@ -419,7 +413,7 @@ a:hover { color: var(--primary-hover); }
   overscroll-behavior: contain;
   transition: margin-left var(--sidebar-motion), width var(--sidebar-motion);
 }
-.app:has(.sidebar.is-pinned) .main-wrap {
+.app.sidebar-expanded .main-wrap {
   margin-left: var(--sidebar-w-open);
   width: calc(100% - var(--sidebar-w-open));
 }
@@ -3095,7 +3089,7 @@ body.is-billing-locked .view-as-banner {
   .sidebar { transform: translateX(-100%); }
   .sidebar.mobile-open { transform: translateX(0); width: var(--sidebar-w-open); }
   .main-wrap,
-  .app:has(.sidebar.is-pinned) .main-wrap {
+  .app.sidebar-expanded .main-wrap {
     margin-left: 0 !important;
     width: 100% !important;
   }

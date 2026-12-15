@@ -136,9 +136,23 @@
   const SIDEBAR_PIN_KEY = "viralyze_sidebar_pinned";
   let notifPollTimer = null;
 
+  const appShell = document.querySelector(".app");
+  let sidebarCloseTimer = 0;
+
+  function syncSidebarExpanded() {
+    if (!sidebar || !appShell) return;
+    const open =
+      sidebar.classList.contains("is-pinned") ||
+      sidebar.classList.contains("is-open");
+    appShell.classList.toggle("sidebar-expanded", open);
+  }
+
   function applySidebarPin(pinned) {
     if (!sidebar) return;
     sidebar.classList.toggle("is-pinned", pinned);
+    if (pinned) sidebar.classList.add("is-open");
+    else if (!sidebar.matches(":hover")) sidebar.classList.remove("is-open");
+    syncSidebarExpanded();
     if (!sidebarPinBtn) return;
     sidebarPinBtn.classList.toggle("is-active", pinned);
     sidebarPinBtn.setAttribute("aria-pressed", pinned ? "true" : "false");
@@ -158,6 +172,26 @@
     applySidebarPin(localStorage.getItem(SIDEBAR_PIN_KEY) === "1");
   } catch (_) {
     applySidebarPin(false);
+  }
+
+  // Classe em vez de :hover/:has — empurra o painel sem tranco do seletor :has
+  if (sidebar && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    sidebar.addEventListener("mouseenter", () => {
+      if (sidebarCloseTimer) {
+        clearTimeout(sidebarCloseTimer);
+        sidebarCloseTimer = 0;
+      }
+      sidebar.classList.add("is-open");
+      syncSidebarExpanded();
+    });
+    sidebar.addEventListener("mouseleave", () => {
+      if (sidebar.classList.contains("is-pinned")) return;
+      sidebarCloseTimer = window.setTimeout(() => {
+        sidebar.classList.remove("is-open");
+        syncSidebarExpanded();
+        sidebarCloseTimer = 0;
+      }, 60);
+    });
   }
 
   sidebarPinBtn?.addEventListener("click", () => {
