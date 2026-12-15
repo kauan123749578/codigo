@@ -1,11 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Automações — zayonflow{% endblock %}
+{% block title %}ZayonFlow | Automações{% endblock %}
 {% block content %}
 <div class="auto-page" data-page-automations="1">
+  <div class="auto-page__stars" aria-hidden="true"></div>
+  <div class="auto-page__glow" aria-hidden="true"></div>
 
 <header class="auto-hero">
   <div class="auto-hero__text">
-    <h2>Automações</h2>
+    <div class="auto-hero__brand">
+      <img src="/static/logo-star.svg?v=13" alt="" class="auto-hero__star" width="22" height="22" />
+      <h2>Automações</h2>
+    </div>
     <p class="muted page-header-sub">Reels, stories e calendário no piloto automático</p>
     <p class="auto-hero__hint muted">
       <a href="/aquecimento" data-nav="/aquecimento">Aquecimento e proteções</a> por conta
@@ -86,6 +91,7 @@
   {% set playlist_total = automation_video_count(a) %}
   {% set playlist_next = (a.current_index or 0) + 1 %}
   {% set type_icon = 'clapperboard' if a.content_type == 'reel' else ('circle-dot' if a.content_type == 'story' else 'image') %}
+  {% set code = '%03d'|format(a.id) if a.id < 1000 else a.id %}
   <article class="auto-tile auto-tile--{{ a.status }}">
     <div class="auto-tile__accent" aria-hidden="true"></div>
     <div class="auto-tile__body">
@@ -94,10 +100,24 @@
           <span class="auto-tile__icon"><i data-lucide="{{ type_icon }}"></i></span>
           <div class="auto-tile__titles">
             <span class="auto-tile__kicker">{{ a.content_type|default('reel')|upper }}{% if a.schedule_type == 'calendar' %} · CALENDÁRIO{% endif %}</span>
-            <h3>{{ a.name }}</h3>
+            <h3>{{ a.name }} <span class="auto-tile__code">#{{ code }}</span></h3>
           </div>
         </div>
-        <span class="auto-tile__status auto-tile__status--{{ a.status }}">{{ status_label(a.status) }}</span>
+        <div class="auto-tile__head-actions">
+          <span class="auto-tile__status auto-tile__status--{{ a.status }}">{{ status_label(a.status) }}</span>
+          <details class="auto-tile__menu">
+            <summary class="auto-tile__menu-btn" aria-label="Mais ações">
+              <i data-lucide="ellipsis"></i>
+            </summary>
+            <div class="auto-tile__menu-panel" role="menu">
+              <a href="/automations/{{ a.id }}/edit" data-nav="/automations/{{ a.id }}/edit" role="menuitem">Editar</a>
+              <a href="/automations/{{ a.id }}/logs" data-nav="/automations/{{ a.id }}/logs" role="menuitem">Logs</a>
+              <form method="post" action="/automations/{{ a.id }}/duplicate" class="inline">
+                <button type="submit" role="menuitem">Duplicar</button>
+              </form>
+            </div>
+          </details>
+        </div>
       </header>
 
       <div class="auto-tile__metrics">
@@ -184,7 +204,9 @@
       <a href="/automations/{{ a.id }}/edit" class="btn btn-sm auto-tile__btn" data-nav="/automations/{{ a.id }}/edit">Editar</a>
       <form method="post" action="/automations/{{ a.id }}/delete" class="inline auto-tile__delete"
             onsubmit="return confirm('Excluir definitivamente esta automação?');">
-        <button type="submit" class="btn btn-sm btn-danger auto-tile__btn">Excluir</button>
+        <button type="submit" class="btn btn-sm auto-tile__btn auto-tile__btn--icon" title="Excluir" aria-label="Excluir">
+          <i data-lucide="trash-2"></i>
+        </button>
       </form>
     </footer>
   </article>
