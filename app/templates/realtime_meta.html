@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Análise ao vivo · API Oficial Meta — zayonflow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/dash-v2.css?v=70" />
+<link rel="stylesheet" href="/static/realtime-meta.css?v=1" />
+{% endblock %}
+{% block content %}
+<div class="rtm" data-page-realtime-meta="1">
+  <div class="ib2-stars" aria-hidden="true"></div>
+
+  <div class="rtm-crumb">
+    <div class="rtm-crumb__left">
+      <svg class="rtm-crumb__star" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
+        <path d="M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z"/>
+      </svg>
+      <nav class="rtm-crumb__path" aria-label="Breadcrumb">
+        ZayonFlow / Dashboard / API Oficial Meta / <strong>Análise ao vivo</strong>
+      </nav>
+    </div>
+    <div class="rtm-crumb__right">
+      <span class="rtm-badge{% if not meta_connected %} rtm-badge--off{% endif %}">
+        <i class="rtm-badge__dot" aria-hidden="true"></i>
+        API Meta: {% if meta_connected %}Conectada{% else %}Sem conta{% endif %}
+      </span>
+      <span class="rtm-badge{% if not token_active %} rtm-badge--off{% endif %}">
+        <i class="rtm-badge__dot" aria-hidden="true"></i>
+        Token: {% if token_active %}Ativo{% else %}—{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <header class="rtm-head">
+    <div>
+      <h1>Análise ao vivo · API Oficial Meta</h1>
+      <p>O dia da sua operação de Reels, minuto a minuto via Graph API</p>
+    </div>
+    <div class="rtm-head__tools">
+      <span class="rtm-stamp">{{ stamp }}</span>
+      <select class="rtm-select" aria-label="Período" disabled>
+        <option selected>{{ period_label }}</option>
+      </select>
+      <a class="rtm-btn" href="/api-reels/realtime" data-nav="/api-reels/realtime">
+        <i data-lucide="refresh-cw"></i> Refreshar
+      </a>
+      <a class="rtm-btn" href="/logs" data-nav="/logs" title="Ver todos os logs">
+        <i data-lucide="bell"></i>
+      </a>
+    </div>
+  </header>
+
+  <div class="rtm-grid">
+    {# —— Coluna esquerda —— #}
+    <div class="rtm-col rtm-col--left">
+      <section class="rtm-card rtm-pubs">
+        <span class="rtm-kicker">Publicações de hoje</span>
+        <div class="rtm-pubs__top">
+          <div>
+            <div class="rtm-pubs__num">
+              <strong>{{ pubs_today }}</strong>
+              <span>Reels</span>
+            </div>
+            <p class="rtm-pubs__sub">Envios processados via Graph API</p>
+          </div>
+          {% if growth is not none %}
+          <span class="rtm-growth {% if growth >= 0 %}is-up{% else %}is-down{% endif %}">
+            {% if growth >= 0 %}+{% endif %}{{ growth }}% contra ontem até esta hora
+          </span>
+          {% endif %}
+        </div>
+        <div class="rtm-metrics">
+          <div class="rtm-metric">
+            <div class="rtm-metric__label">Entregues</div>
+            <div class="rtm-metric__value">{{ delivered }}</div>
+            <div class="rtm-metric__hint">Sucesso API</div>
+          </div>
+          <div class="rtm-metric">
+            <div class="rtm-metric__label">Taxa de entrega</div>
+            <div class="rtm-metric__value">{{ delivery_rate }}%</div>
+            <div class="rtm-metric__hint">{{ failed_today }} falha{% if failed_today != 1 %}s{% endif %}</div>
+          </div>
+          <div class="rtm-metric">
+            <div class="rtm-metric__label">Aguardando fila</div>
+            <div class="rtm-metric__value">{{ queued }}</div>
+            <div class="rtm-metric__hint">Contêineres na fila</div>
+          </div>
+          <div class="rtm-metric">
+            <div class="rtm-metric__label">Views (hoje)</div>
+            <div class="rtm-metric__value">{{ format_count(views_today) }}</div>
+            <div class="rtm-metric__hint">Alcance orgânico</div>
+          </div>
+          <div class="rtm-metric">
+            <div class="rtm-metric__label">Engajamento</div>
+            <div class="rtm-metric__value">{{ engagement }}%</div>
+            <div class="rtm-metric__hint">Curtidas ÷ views</div>
+          </div>
+          <div class="rtm-metric">
+            <div class="rtm-metric__label">Melhor horário</div>
+            <div class="rtm-metric__value">{{ best_hour }}</div>
+            <div class="rtm-metric__hint">Maior pico de views</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="rtm-card rtm-rhythm">
+        <span class="rtm-kicker">Ritmo de publicação (última hora)</span>
+        <div class="rtm-rhythm__head">
+          <div class="rtm-rhythm__sum">{{ rhythm.pubs }} publicados · {{ format_count(rhythm.views) }} views</div>
+          <div class="rtm-rhythm__now">
+            <small>Neste minuto</small>
+            <strong>{{ rhythm.this_minute }} enviado{% if rhythm.this_minute != 1 %}s{% endif %}</strong>
+          </div>
+        </div>
+        <canvas id="rtm-rhythm-canvas" class="rtm-rhythm-chart" width="640" height="120"
+                data-buckets='{{ rhythm.buckets_json }}' aria-hidden="true"></canvas>
+        <div class="rtm-rhythm-axis">
+          {% if rhythm.buckets %}
+          {% set rb0 = rhythm.buckets[0] %}
+          {% set rb_last = rhythm.buckets|last %}
+          <span>{{ rb0.label }}</span>
+          {% if rhythm.buckets|length > 4 %}<span>{{ rhythm.buckets[3].label }}</span>{% endif %}
+          {% if rhythm.buckets|length > 7 %}<span>{{ rhythm.buckets[6].label }}</span>{% endif %}
+          {% if rhythm.buckets|length > 9 %}<span>{{ rhythm.buckets[9].label }}</span>{% endif %}
+          <span>{{ rb_last.label }}</span>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="rtm-card rtm-pipe">
+        <span class="rtm-kicker">Pipeline de hoje (Meta API)</span>
+        <div class="rtm-pipe__row">
+          <div class="rtm-pipe__step">
+            <span>Na fila / Agendados</span>
+            <strong>{{ pipeline.queued }}</strong>
+          </div>
+          <div class="rtm-pipe__step">
+            <span>Contêiner de vídeo criado</span>
+            <strong>{{ pipeline.containers }}</strong>
+          </div>
+          <div class="rtm-pipe__step">
+            <span>Publicados via API</span>
+            <strong>{{ pipeline.published }}</strong>
+          </div>
+          <div class="rtm-pipe__step">
+            <span>Processados no Instagram</span>
+            <strong>{{ pipeline.processed }}</strong>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    {# —— Coluna central —— #}
+    <div class="rtm-col rtm-col--mid">
+      <section class="rtm-card rtm-geo">
+        <div class="rtm-geo__bar">
+          <h2 class="rtm-geo__title">De onde vêm as visualizações</h2>
+          <div class="rtm-toggle" role="group" aria-label="Escopo do mapa">
+            <button type="button" class="is-on" data-rtm-geo="mundo">Mundo</button>
+            <button type="button" data-rtm-geo="brasil">Brasil</button>
+          </div>
+        </div>
+        <div class="rtm-geo__stage">
+          <div class="ib2-hero__globe analytics-globe-stage" id="rtm-globe-wrap">
+            <label class="ib2-globe-toggle" title="Girar o planeta">
+              <input type="checkbox" id="dash-globe-spin" />
+              <span class="ib2-globe-toggle__ui" aria-hidden="true"></span>
+              <span class="ib2-globe-toggle__label">Girar</span>
+            </label>
+            <div class="ib2-globe" id="dash-globe"
+                 data-br-label="Brasil{% if pubs_today %} · {{ pubs_today }}{% endif %}"
+                 data-delivery='{{ globe_json }}'>
+              <canvas id="dash-globe-canvas" width="640" height="640" aria-hidden="true"></canvas>
+              <div class="ib2-globe-flags" id="dash-globe-flags"></div>
+            </div>
+          </div>
+          <div class="rtm-callouts" id="rtm-br-callouts" hidden>
+            {% for c in br_callouts %}
+            <div class="rtm-callout">{{ c.label }} ({{ c.pct }}%)</div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="rtm-geo__pill">
+          {% if br_share %}
+          {{ br_share }}% das publicações de hoje saem do território nacional (proxy BR)
+          {% else %}
+          Publique com contas Meta + proxy para mapear regiões
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="rtm-card rtm-perf">
+        <span class="rtm-kicker">O que está performando hoje</span>
+        <div class="rtm-perf__grid">
+          <div class="rtm-perf__col">
+            <h3>Contas vinculadas</h3>
+            {% if top_accounts %}
+              {% for row in top_accounts %}
+              <div class="rtm-perf__row">
+                <div>
+                  <strong>@{{ row.username }}</strong>
+                  <small>{{ row.pubs }} publicação{% if row.pubs != 1 %}ões{% endif %}</small>
+                </div>
+                <div class="rtm-perf__views">
+                  <b>{{ format_count(row.views) }}</b>
+                  <span>views</span>
+                </div>
+              </div>
+              {% endfor %}
+            {% else %}
+              <p class="rtm-empty">Nenhuma publicação Meta hoje.</p>
+            {% endif %}
+          </div>
+          <div class="rtm-perf__col">
+            <h3>Fluxos / automações de Reels</h3>
+            {% if top_flows %}
+              {% for row in top_flows %}
+              <div class="rtm-perf__row">
+                <div>
+                  <strong>Fluxo #{{ row.id }} ({{ row.name }})</strong>
+                  <small>{{ row.pubs }} envio{% if row.pubs != 1 %}s{% endif %}</small>
+                </div>
+                <div class="rtm-perf__views">
+                  <b>{{ format_count(row.views) }}</b>
+                  <span>views</span>
+                </div>
+              </div>
+              {% endfor %}
+            {% else %}
+              <p class="rtm-empty">Nenhum fluxo com envios hoje.</p>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </div>
+
+    {# —— Coluna direita —— #}
+    <div class="rtm-col rtm-col--log">
+      <section class="rtm-card rtm-log">
+        <div class="rtm-log__head">
+          <h2>Log de eventos ao vivo (API Meta)</h2>
+          <span class="rtm-live"><i aria-hidden="true"></i> Ao vivo</span>
+          <a class="rtm-log__all" href="/logs" data-nav="/logs">Ver todos</a>
+        </div>
+        <div class="rtm-log__list">
+          {% for ev in events %}
+          <article class="rtm-event">
+            <div class="rtm-event__icon" aria-hidden="true">
+              <i data-lucide="{{ ev.icon }}"></i>
+            </div>
+            <div class="rtm-event__body">
+              <strong>{{ ev.title }}</strong>
+              <small>{{ ev.detail }}</small>
+            </div>
+            <time class="rtm-event__when">{{ ev.when }}</time>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/dash-globe.js?v=22"></script>
+<script src="/static/realtime-meta.js?v=1"></script>
+{% endblock %}

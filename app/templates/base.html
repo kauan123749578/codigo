@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest?v=17" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="165" />
+  <meta name="ib-app-v" content="166" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -138,7 +138,7 @@
             <span class="nav-text">Biblioteca de Mídia</span>
           </a>
           <div class="nav-section-label">Relatórios</div>
-          <a href="/analytics" class="nav-link" data-nav="/analytics">
+          <a href="/api-reels/realtime" class="nav-link" data-nav="/api-reels/realtime">
             <i data-lucide="chart-no-axes-combined" class="nav-icon"></i>
             <span class="nav-text">Analytics</span>
           </a>
@@ -286,7 +286,7 @@
         <a href="/automations/media-library" data-nav="/automations/media-library"><i data-lucide="image"></i><span>Biblioteca</span></a>
         <a href="/automations/new/story"><i data-lucide="circle-dot"></i><span>Agendar Story</span></a>
         <div class="drawer-section-label">Relatórios</div>
-        <a href="/analytics" data-nav="/analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></a>
+        <a href="/api-reels/realtime" data-nav="/api-reels/realtime"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></a>
         <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>
 
         <div class="drawer-section-label">Conta</div>

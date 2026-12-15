@@ -40,6 +40,7 @@ from app.routes import (
     meta_apps,
     notifications,
     profile,
+    realtime_meta,
     reels_editor,
 )
 from app.templating import templates
@@ -316,6 +317,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(billing.router)
     app.include_router(dashboard.router)
+    app.include_router(realtime_meta.router)
     app.include_router(logs.router)
     app.include_router(accounts.router)
     app.include_router(accounts.ig_connect_router)

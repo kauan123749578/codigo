@@ -339,6 +339,12 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 - Env: `WIINPAY_API_KEY`, `PUBLIC_BASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_BASE_URL`.
 - **Guest checkout + Resend:** nome/e-mail → User → PIX → webhook → `/activate-password`.
 
+### 3.9) Análise ao vivo Meta (`/api-reels/realtime`, 2026-12-15)
+
+- Analytics do menu aponta para `/api-reels/realtime`; `/analytics` redireciona.
+- Layout 3 colunas (métricas/ritmo/pipeline · globo+top · log ao vivo). Dados: `PublishLog` BRT + `globe_delivery` (proxy geo).
+- Globo: carregar `dash-globe.js` no `{% block scripts %}` **depois** do `app.js` (não `defer` no head — senão `initDashGlobe` some).
+
 ### 3.8) Dashboard — Reels overview
 
 - Sem órbita/globo. Topo: 4 KPIs Reels (views / engajamento / publicados / seguidores) + gráfico + atividade ao vivo.
