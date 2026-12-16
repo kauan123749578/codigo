@@ -15,6 +15,9 @@ router = APIRouter(tags=["membros"])
 
 _MEMBERS_DIR = Path(__file__).resolve().parent.parent / "static" / "members"
 _VIDEO_EXTS = {".mp4", ".webm", ".mov", ".m4v"}
+_VIDEO_TITLES = {
+    "como-criar-app-e-colocar-insta-na-zayon.mp4": "Como criar APP e colocar INSTA na ZAYON",
+}
 
 
 def list_member_videos() -> list[dict[str, str]]:
@@ -24,7 +27,7 @@ def list_member_videos() -> list[dict[str, str]]:
     for path in sorted(_MEMBERS_DIR.iterdir(), key=lambda p: p.name.lower()):
         if not path.is_file() or path.suffix.lower() not in _VIDEO_EXTS:
             continue
-        title = path.stem.replace("_", " ").replace("-", " ").strip() or path.name
+        title = _VIDEO_TITLES.get(path.name) or path.stem.replace("_", " ").replace("-", " ").strip() or path.name
         items.append(
             {
                 "title": title,

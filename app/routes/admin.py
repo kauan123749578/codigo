@@ -536,6 +536,9 @@ def set_account_limit(
     db: Session = Depends(get_db),
     admin: User = Depends(get_admin_user),
 ):
+    if not admin.is_admin and not getattr(admin, "is_owner", False):
+        return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+
     target = _require_visible(admin, db.get(User, user_id))
 
     if unlimited == "1":

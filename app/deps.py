@@ -276,7 +276,7 @@ def reject_view_as_secrets(request: Request) -> None:
 def get_admin_user(
     user: User = Depends(get_auth_user),
 ) -> User:
-    if not user.is_admin:
+    if not user.is_admin and not getattr(user, "is_owner", False):
         raise HTTPException(
             status_code=status.HTTP_303_SEE_OTHER,
             headers={"Location": "/"},

@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=73" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=74" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -13,7 +13,6 @@
     <a href="/dashboard?days=0" class="ib2-period{% if chart_days == 0 %} is-active{% endif %}" data-nav="/dashboard?days=0">Ontem</a>
     <a href="/dashboard?days=7" class="ib2-period{% if chart_days == 7 %} is-active{% endif %}" data-nav="/dashboard?days=7">7d</a>
     <a href="/dashboard?days=30" class="ib2-period{% if chart_days == 30 %} is-active{% endif %}" data-nav="/dashboard?days=30">30d</a>
-    <a href="/dashboard?days=90" class="ib2-period{% if chart_days == 90 %} is-active{% endif %}" data-nav="/dashboard?days=90">Total</a>
   </div>
 </div>
 {% endblock %}
@@ -83,7 +82,6 @@
           <p class="og-card-sub og-card-sub--caps">
             {% if chart_days == 0 %}Ontem · BRT
             {% elif chart_days == 1 %}Hoje · BRT
-            {% elif chart_days == 90 %}Últimos 90 dias
             {% else %}Últimos {{ chart_days }} dias{% endif %}
           </p>
         </div>

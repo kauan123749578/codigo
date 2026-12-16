@@ -561,6 +561,7 @@
                     </button>
                   </form>
                   {% endif %}
+                  {% if is_owner or user.is_admin %}
                   <form method="post" action="/admin/users/{{ u.id }}/limit" class="admin-more-form" style="padding:8px 12px;">
                     <label class="admin-limit-unlimited" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
                       <input type="checkbox" name="unlimited" value="1" {% if u.account_limit is none %}checked{% endif %}
@@ -572,6 +573,7 @@
                            {% if u.account_limit is none %}disabled{% endif %}>
                     <button type="submit" class="admin-more-item" style="margin-top:6px;">Salvar limite</button>
                   </form>
+                  {% endif %}
                   <a class="admin-more-item" href="/admin/users/{{ u.id }}/accounts" data-nav="/admin/users/{{ u.id }}/accounts">
                     <i data-lucide="instagram"></i> Ver contas
                   </a>

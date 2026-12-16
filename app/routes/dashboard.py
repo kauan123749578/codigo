@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 BRT = ZoneInfo("America/Sao_Paulo")
 WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 # 0 = ontem (BRT); 90 = “Tudo” (janela prática)
-ALLOWED_CHART_DAYS = {0, 1, 7, 30, 90}
+ALLOWED_CHART_DAYS = {0, 1, 7, 30}
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
 PROBLEM_ACCOUNT_STATUSES = ("needs_login", "proxy_down", "banned")
 _PROBLEM_STATUS_HINT = {

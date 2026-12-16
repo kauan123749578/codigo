@@ -187,7 +187,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
-| 2026-12-15 | limites | Dono (`is_owner`) **e** admin (`is_admin`) têm contas Instagram **ilimitadas**. Não reaplicar teto de plano nesses papéis. |
+| 2026-12-15 | limites | Dono (`is_owner`) **e** admin (`is_admin`) têm contas Instagram **ilimitadas**. Só owner/admin alteram o limite de outro usuário no `/admin`. Não reaplicar teto de plano nesses papéis. Dash mobile: 4 KPIs em coluna; sem filtro Total. |
 | 2026-12-15 | fix Meta host | Insights Unificado usava `graph.instagram.com` → falso “Sessão expirada” / Cannot parse. `unified` em metrics/insights/permalink; revive se métricas OK; recover Redis `v2`. Redeploy **web + worker-misc**. |
 | 2026-12-14 | `91abbde` + push `instablack` | Favicon: `/favicon.ico` + PNG na aba (não na saudação). Globo/planeta `display:none` + skip JS ≤1100px. Deploy real = remote **instablack**, não só `origin`/viralyze. |
 | 2026-12-14 | dash | Dashboard `.ib2` saiu do teto fixo `1400px` → `min(100%, 2200px)` + breakpoints 1500/1800/2200 (hero/globo/grid). Em monitor largo não deixar faixa preta; não voltar `max-width: 1400px` sem media query. |
@@ -350,5 +350,5 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 
 - Sem órbita/globo. Topo: 4 KPIs Reels (views / engajamento / publicados / seguidores) + gráfico + atividade ao vivo.
 - Feixe prateado na borda (= “listras” que passam) via `::after` + `startIb2CardBeams` em `.ib2-kpi`, `.ib2-reels-main` e `.ib2-bottom` — **não** hatch diagonal.
-- Períodos: `days` ∈ `{0=ontem,1,7,30,90=tudo}`. Views/likes de `PublishLog` (reel + success) com bounds BRT (§2).
+- Períodos: `days` ∈ `{0=ontem,1,7,30}`. Sem filtro Total/`90`. Mobile: 4 KPIs em coluna. Views/likes de `PublishLog` (reel + success) com bounds BRT (§2).
 - `reels` no context de `_dashboard_context` (`_build_reels_overview`).
