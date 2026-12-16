@@ -2406,6 +2406,8 @@ tr.is-hidden-folder { display: none; }
 
 .pf-form { display: grid; gap: 12px; }
 .pf-form--tight { margin-top: 10px; }
+.pf-form--username { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.pf-username-title { margin: 0; font-size: 14px; font-weight: 700; color: #f4f4f5; }
 .pf-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -21,7 +21,7 @@
       id: "pro",
       name: "Pro",
       tagline: "Zayonflow Pro",
-      monthly: "3,00",
+      monthly: "99,90",
       cta: "Assinar Pro",
       popular: false,
       benefits: [

@@ -439,6 +439,42 @@ body:has(.ib2) #privacy-blur-btn {
   margin-bottom: 10px;
   letter-spacing: 0.01em;
 }
+.ib2-kpi__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.ib2-kpi__head .ib2-kpi__label {
+  margin-bottom: 0;
+  min-width: 0;
+}
+.ib2-kpi__accounts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #b8b8be;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ib2-kpi__accounts i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3ecf7a;
+  box-shadow: 0 0 0 2px rgba(62, 207, 122, 0.16);
+  flex: 0 0 auto;
+}
 .ib2-kpi__value {
   display: block;
   font-family: var(--font-display), Syne, sans-serif;
@@ -534,9 +570,20 @@ body:has(.ib2) #privacy-blur-btn {
   overflow: auto;
 }
 
+@media (max-width: 1280px) {
+  .ib2-kpi__accounts {
+    font-size: 9px;
+    padding: 3px 6px;
+    gap: 5px;
+  }
+}
 @media (max-width: 1100px) {
   .ib2-kpi { grid-template-columns: 1fr; }
   .ib2-reels-main { grid-template-columns: 1fr; }
+  .ib2-kpi__accounts {
+    font-size: 10px;
+    padding: 3px 8px;
+  }
 }
 @media (max-width: 640px) {
   .ib2-kpi { grid-template-columns: 1fr; gap: 8px; }

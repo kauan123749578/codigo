@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=75" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=76" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -40,7 +40,10 @@
     <div class="ib2-kpi" id="dash-kpi-mount" role="list">
       {% if dash_lazy %}
       <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Visualizações totais</span>
+        <div class="ib2-kpi__head">
+          <span class="ib2-kpi__label">Visualizações totais</span>
+          <span class="ib2-kpi__accounts"><i aria-hidden="true"></i><span data-dash-account-count>—</span> contas conectadas</span>
+        </div>
         <strong class="ib2-kpi__value">—</strong>
         <span class="ib2-kpi__hint">Carregando…</span>
       </article>
@@ -61,7 +64,10 @@
       </article>
       {% else %}
       <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Visualizações totais</span>
+        <div class="ib2-kpi__head">
+          <span class="ib2-kpi__label">Visualizações totais</span>
+          <span class="ib2-kpi__accounts"><i aria-hidden="true"></i>{{ accounts_count|default(0) }} contas conectadas</span>
+        </div>
         <strong class="ib2-kpi__value">{{ format_count(R.views_total|default(0)) }}</strong>
         {% if R.views_growth is not none %}
         <span class="ib2-kpi__hint {% if R.views_growth >= 0 %}is-up{% else %}is-down{% endif %}">

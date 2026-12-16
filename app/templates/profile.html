@@ -101,7 +101,7 @@
               <input type="text" name="display_name" value="{{ user.display_name or '' }}" placeholder="{{ user.username }}">
             </label>
             <label class="pf-field">
-              <span class="pf-field-label">Usuário</span>
+              <span class="pf-field-label">Usuário atual</span>
               <input type="text" value="@{{ user.username }}" disabled>
             </label>
             <label class="pf-field">
@@ -113,11 +113,12 @@
               <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
             </label>
           </div>
-          <p class="muted pf-hint">Somente Gmail (@gmail.com) no cadastro.</p>
+          <p class="muted pf-hint">Somente Gmail (@gmail.com) no cadastro. Salvar perfil altera o nome completo e a foto. O @ do ranking muda no bloco Trocar usuário, com a senha atual.</p>
           <button type="submit" class="btn btn-primary">Salvar perfil</button>
         </form>
-        <form method="post" action="/perfil/usuario" class="pf-form" id="pf-username-form">
+        <form method="post" action="/perfil/usuario" class="pf-form pf-form--username" id="pf-username-form">
           <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <p class="pf-username-title">Trocar usuário</p>
           <div class="pf-fields pf-fields--stack">
             <label class="pf-field">
               <span class="pf-field-label">Novo usuário</span>

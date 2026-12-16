@@ -20,7 +20,7 @@ PLANS: dict[str, Plan] = {
     "pro": Plan(
         id="pro",
         name="Pro",
-        monthly=3.00,  # teste temporário; voltar para 99.90 depois do pagamento de prova
+        monthly=99.90,
         yearly_monthly=79.92,
         account_limit=20,
         tagline="Zayonflow Pro",
