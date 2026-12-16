@@ -545,20 +545,67 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-chart-wrap {
   margin-top: 8px;
 }
+.ib2-chart-plot {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.ib2-chart-y {
+  position: relative;
+  height: 220px;
+  font-size: 10px;
+  color: #6e6e73;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ib2-chart-y span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+.ib2-chart-y span:nth-child(1) { top: 45px; }
+.ib2-chart-y span:nth-child(2) { top: 120px; }
+.ib2-chart-y span:nth-child(3) { top: 195px; }
+.ib2-chart-canvas {
+  position: relative;
+  min-width: 0;
+}
 .ib2-chart-svg {
   width: 100%;
   height: 220px;
   display: block;
 }
+.ib2-chart-grid {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.ib2-chart-now {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+  vector-effect: non-scaling-stroke;
+}
+.ib2-chart-now-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+  white-space: nowrap;
+}
 .ib2-chart-area {
-  fill: rgba(255, 255, 255, 0.14);
+  fill: url(#ib2ChartFill);
   stroke: none;
 }
 .ib2-chart-eng {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.38);
+  stroke: rgba(255, 255, 255, 0.42);
   stroke-width: 1.5px;
   stroke-dasharray: 4 5;
+  vector-effect: non-scaling-stroke;
 }
 .ib2-chart-line {
   fill: none;
@@ -566,6 +613,31 @@ body:has(.ib2) #privacy-blur-btn {
   stroke-width: 2.6px;
   stroke-linecap: round;
   stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.ib2-chart-dot {
+  fill: transparent;
+  stroke: transparent;
+  cursor: pointer;
+}
+.ib2-chart-dot:hover {
+  fill: #ffffff;
+  stroke: #111111;
+  stroke-width: 2;
+}
+.ib2-chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  max-width: 240px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(12, 12, 14, 0.94);
+  color: #f4f4f4;
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
 }
 .ib2-chart-axis {
   display: flex;

@@ -3055,6 +3055,7 @@
       });
       root.dataset.dashLazy = "0";
       initLucide(root);
+      initDashChart();
       initDashActivityFeed();
     } catch (err) {
       if (err && err.name === "AbortError") return;
@@ -3314,11 +3315,39 @@
       if (e.target === rankModal) closeRankModal();
     });
     loadDashboardRank();
+    initDashChart();
     if (document.querySelector(".ib2[data-dash-lazy='1']")) {
       hydrateDashboardPanel();
     } else {
       initDashActivityFeed();
     }
+  }
+
+  function initDashChart() {
+    const mount = document.getElementById("dash-chart-mount");
+    if (!mount || mount.dataset.chartBound === "1") return;
+    mount.dataset.chartBound = "1";
+    mount.addEventListener("mousemove", (event) => {
+      const tip = mount.querySelector(".ib2-chart-tooltip");
+      const canvas = mount.querySelector(".ib2-chart-canvas");
+      const dot = event.target.closest(".ib2-chart-dot");
+      if (!tip || !canvas) return;
+      if (!dot) {
+        tip.hidden = true;
+        return;
+      }
+      tip.hidden = false;
+      tip.textContent = dot.getAttribute("data-tip") || "";
+      const rect = canvas.getBoundingClientRect();
+      const left = Math.min(rect.width - 188, Math.max(8, event.clientX - rect.left + 12));
+      const top = Math.max(8, event.clientY - rect.top - 42);
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    });
+    mount.addEventListener("mouseleave", () => {
+      const tip = mount.querySelector(".ib2-chart-tooltip");
+      if (tip) tip.hidden = true;
+    });
   }
 
   const directUploadConcurrency = 6;
@@ -4161,9 +4190,13 @@
     if (!board) return;
 
     const rows = () => document.querySelectorAll("tr[data-account-id]");
+    const search = document.getElementById("acc-account-search");
+    const emptySearch = document.getElementById("acc-search-empty");
     let filter = "all";
 
     function applyFilter() {
+      const query = (search && search.value ? search.value : "").trim().toLowerCase().replace(/^@+/, "");
+      let visible = 0;
       document.querySelectorAll(".acc-folder-chip").forEach((chip) => {
         chip.classList.toggle("is-on", String(chip.dataset.filter) === String(filter));
       });
@@ -4172,8 +4205,14 @@
         let show = true;
         if (filter === "none") show = !fid;
         else if (filter !== "all") show = fid === String(filter);
+        if (show && query) {
+          const hay = (row.getAttribute("data-search") || row.textContent || "").toLowerCase();
+          show = hay.includes(query);
+        }
         row.classList.toggle("is-hidden-folder", !show);
+        if (show) visible += 1;
       });
+      if (emptySearch) emptySearch.hidden = !(query && visible === 0 && rows().length);
     }
 
     function recount() {
@@ -4345,6 +4384,10 @@
       });
     });
 
+    if (search && search.dataset.bound !== "1") {
+      search.dataset.bound = "1";
+      search.addEventListener("input", applyFilter);
+    }
     applyFilter();
     recount();
   }

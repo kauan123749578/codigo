@@ -123,12 +123,8 @@
               <span class="pf-field-label">E-mail (Gmail)</span>
               <input type="email" value="{{ user.email or '' }}" disabled>
             </label>
-            <label class="pf-field">
-              <span class="pf-field-label">Foto de perfil</span>
-              <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
-            </label>
           </div>
-          <p class="muted pf-hint">Somente Gmail (@gmail.com) no cadastro. Salvar perfil altera o nome completo e a foto. O @ do ranking muda no bloco Trocar usuário, com a senha atual.</p>
+          <p class="muted pf-hint">Somente Gmail (@gmail.com) no cadastro. Salvar perfil altera o nome completo. A foto muda no círculo acima. O @ do ranking muda no bloco Trocar usuário, com a senha atual.</p>
           <button type="submit" class="btn btn-primary">Salvar perfil</button>
         </form>
         <form method="post" action="/perfil/usuario" class="pf-form pf-form--username" id="pf-username-form">

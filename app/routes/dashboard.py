@@ -185,8 +185,9 @@ def _reels_hourly_chart(db: Session, account_ids: list[int], day: dt.date) -> li
     """Buckets 00/03/06/…/21 de views (play_count) no dia BRT."""
     hours = list(range(0, 24, 3))
     buckets = {h: 0 for h in hours}
+    reel_buckets = {h: 0 for h in hours}
     if not account_ids:
-        return [{"label": f"{h:02d}h", "views": 0, "eng": 0} for h in hours]
+        return [{"label": f"{h:02d}h", "views": 0, "eng": 0, "reels": 0, "success": 0} for h in hours]
     start, end = _brt_day_bounds(day)
     try:
         rows = db.execute(
@@ -214,12 +215,14 @@ def _reels_hourly_chart(db: Session, account_ids: list[int], day: dt.date) -> li
         h = (local.hour // 3) * 3
         buckets[h] = buckets.get(h, 0) + int(plays or 0)
         likes_buckets[h] = likes_buckets.get(h, 0) + int(likes or 0)
+        reel_buckets[h] = reel_buckets.get(h, 0) + 1
     out = []
     for h in hours:
         v = buckets[h]
         lk = likes_buckets[h]
         eng = round(lk / v * 100, 1) if v else 0.0
-        out.append({"label": f"{h:02d}h", "views": v, "eng": eng, "success": v})
+        n = reel_buckets[h]
+        out.append({"label": f"{h:02d}h", "views": v, "eng": eng, "reels": n, "success": n})
     return out
 
 
@@ -237,13 +240,14 @@ def _reels_daily_views_chart(
                 "label": d.strftime("%d/%m"),
                 "views": 0,
                 "eng": 0,
+                "reels": 0,
                 "success": 0,
             }
             for d in day_list
         ]
     start_dt, _ = _brt_day_bounds(start)
     _, end_dt = _brt_day_bounds(end)
-    by_day: dict[dt.date, dict] = {d: {"views": 0, "likes": 0} for d in day_list}
+    by_day: dict[dt.date, dict] = {d: {"views": 0, "likes": 0, "reels": 0} for d in day_list}
     try:
         rows = db.execute(
             select(PublishLog.created_at, PublishLog.play_count, PublishLog.like_count).where(
@@ -269,13 +273,15 @@ def _reels_daily_views_chart(
             continue
         by_day[d]["views"] += int(plays or 0)
         by_day[d]["likes"] += int(likes or 0)
+        by_day[d]["reels"] += 1
     out = []
     for d in day_list:
         v = by_day[d]["views"]
         lk = by_day[d]["likes"]
+        n = by_day[d]["reels"]
         eng = round(lk / v * 100, 1) if v else 0.0
         label = WEEKDAY_LABELS[d.weekday()] if len(day_list) <= 7 else d.strftime("%d/%m")
-        out.append({"label": label, "views": v, "eng": eng, "success": v})
+        out.append({"label": label, "views": v, "eng": eng, "reels": n, "success": n})
     return out
 
 
@@ -307,14 +313,24 @@ def _build_reels_overview(
     else:
         chart_raw = _reels_daily_views_chart(db, account_ids, start, end)
 
+    # A curva principal acompanha os Reels publicados. Views entram na linha
+    # tracejada: play_count fica 0 até o Instagram devolver as visualizações.
     chart, line_path, area_path, max_val = attach_chart_paths(
-        chart_raw, value_key="views", width=700, max_h=150, base_y=195
+        chart_raw, value_key="reels", width=700, max_h=150, base_y=195
     )
-    # segunda série (engajamento) normalizada pra overlay discreto
-    eng_chart = [{**pt, "success": pt.get("eng") or 0} for pt in chart_raw]
-    _, eng_line, _, _ = attach_chart_paths(
-        eng_chart, value_key="success", width=700, max_h=90, base_y=195
+    views_chart = [{**pt, "success": pt.get("views") or 0} for pt in chart_raw]
+    _, views_line, _, _ = attach_chart_paths(
+        views_chart, value_key="success", width=700, max_h=150, base_y=195
     )
+    mark_x = None
+    if period_key == "today" and chart:
+        hour_bucket = (brt_now().hour // 3) * 3
+        for pt in chart:
+            if pt.get("label") == f"{hour_bucket:02d}h":
+                mark_x = pt.get("x")
+                break
+    elif period_key not in ("today", "yesterday") and chart:
+        mark_x = chart[-1].get("x")
 
     return {
         "period_key": period_key,
@@ -331,8 +347,10 @@ def _build_reels_overview(
         "chart": chart,
         "chart_line_path": line_path,
         "chart_area_path": area_path,
-        "chart_eng_path": eng_line,
-        "chart_max_val": max_val,
+        "chart_eng_path": "",
+        "chart_views_path": views_line,
+        "chart_mark_x": mark_x,
+        "chart_max_val": max((int(pt.get("reels") or 0) for pt in chart), default=0),
     }
 
 

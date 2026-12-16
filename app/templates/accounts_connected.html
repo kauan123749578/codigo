@@ -108,7 +108,14 @@
         <p class="muted">{{ accounts|length }} no painel · marque as contas e arraste para uma pasta</p>
       </div>
     </div>
+    {% if accounts %}
+    <label class="acc-account-search">
+      <i data-lucide="search" aria-hidden="true"></i>
+      <input type="search" id="acc-account-search" placeholder="Pesquisar conta" autocomplete="off" aria-label="Pesquisar conta">
+    </label>
+    {% endif %}
   </div>
+  <p class="acc-search-empty muted" id="acc-search-empty" hidden>Nenhuma conta com esse nome.</p>
   {% if accounts %}
   <div class="table-wrap">
     <table class="table">
@@ -129,7 +136,7 @@
       <tbody>
         {% for acc in accounts %}
         {% set meta = meta_display.get(acc.id) if meta_display else none %}
-        <tr data-account-id="{{ acc.id }}" data-folder-id="{{ acc.folder_id or '' }}">
+        <tr data-account-id="{{ acc.id }}" data-folder-id="{{ acc.folder_id or '' }}" data-search="@{{ acc.username }} {{ acc.username }} {{ status_label(acc.status) }}{% if meta and meta.app_name %} {{ meta.app_name }}{% endif %}">
           <td class="acc-select-col"><input type="checkbox" class="acc-select" value="{{ acc.id }}" aria-label="Selecionar @{{ acc.username }}"></td>
           <td class="ig-handle acc-drag-handle" draggable="true" title="Arraste para uma pasta">@{{ acc.username }}</td>
           <td>

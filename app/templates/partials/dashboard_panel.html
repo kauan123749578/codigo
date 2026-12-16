@@ -38,22 +38,7 @@
   </article>
 </div>
 <div data-dash-mount="chart">
-  {% if R.chart_line_path %}
-  <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Gráfico de visualizações">
-    <path class="ib2-chart-area" d="{{ R.chart_area_path }}"></path>
-    {% if R.chart_eng_path %}
-    <path class="ib2-chart-eng" d="{{ R.chart_eng_path }}"></path>
-    {% endif %}
-    <path class="ib2-chart-line" d="{{ R.chart_line_path }}"></path>
-  </svg>
-  <div class="ib2-chart-axis">
-    {% for pt in R.chart %}
-    <span>{{ pt.label }}</span>
-    {% endfor %}
-  </div>
-  {% else %}
-  <div class="og-empty">Sem visualizações de Reels neste período.</div>
-  {% endif %}
+  {% include "partials/dashboard_chart.html" %}
 </div>
 <div data-dash-mount="live">
   {% if recent_activity %}

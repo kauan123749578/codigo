@@ -2,7 +2,12 @@
 from __future__ import annotations
 
 
-def smooth_line_path(points: list[tuple[float, float]]) -> str:
+def smooth_line_path(
+    points: list[tuple[float, float]],
+    *,
+    y_min: float | None = None,
+    y_max: float | None = None,
+) -> str:
     """Converte pontos em path SVG com curvas arredondadas."""
     if not points:
         return ""
@@ -10,15 +15,22 @@ def smooth_line_path(points: list[tuple[float, float]]) -> str:
         x, y = points[0]
         return f"M {x:.2f},{y:.2f}"
 
+    def clamp_y(y: float) -> float:
+        if y_min is not None:
+            y = max(y_min, y)
+        if y_max is not None:
+            y = min(y_max, y)
+        return y
+
     # Espelha extremos para Catmull-Rom
     pts = [points[0], *points, points[-1]]
     d = [f"M {points[0][0]:.2f},{points[0][1]:.2f}"]
     for i in range(1, len(pts) - 2):
         p0, p1, p2, p3 = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
         c1x = p1[0] + (p2[0] - p0[0]) / 6
-        c1y = p1[1] + (p2[1] - p0[1]) / 6
+        c1y = clamp_y(p1[1] + (p2[1] - p0[1]) / 6)
         c2x = p2[0] - (p3[0] - p1[0]) / 6
-        c2y = p2[1] - (p3[1] - p1[1]) / 6
+        c2y = clamp_y(p2[1] - (p3[1] - p1[1]) / 6)
         d.append(
             f"C {c1x:.2f},{c1y:.2f} {c2x:.2f},{c2y:.2f} {p2[0]:.2f},{p2[1]:.2f}"
         )
@@ -45,7 +57,7 @@ def attach_chart_paths(
         pt["y"] = round(y, 2)
         points.append((x, y))
 
-    line = smooth_line_path(points)
+    line = smooth_line_path(points, y_min=base_y - max_h, y_max=base_y)
     if not points:
         return chart, "", "", max_val
     area = (

@@ -1,0 +1,47 @@
+{% set chart_max = (R.chart_max_val|default(0))|int %}
+{% set chart_mid = chart_max // 2 %}
+{% if R.chart_line_path %}
+<div class="ib2-chart-plot">
+  <div class="ib2-chart-y" aria-hidden="true">
+    <span>{{ format_count(chart_max) }}</span>
+    <span>{{ format_count(chart_mid) }}</span>
+    <span>0</span>
+  </div>
+  <div class="ib2-chart-canvas">
+    {% if R.chart_mark_x is not none %}
+    <span class="ib2-chart-now-label" style="left: {{ ((R.chart_mark_x|float) / 700 * 100)|round(2) }}%">Hoje</span>
+    {% endif %}
+    <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Gráfico de Reels publicados">
+      <defs>
+        <linearGradient id="ib2ChartFill" gradientUnits="userSpaceOnUse" x1="0" y1="45" x2="0" y2="195">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0.02"/>
+        </linearGradient>
+      </defs>
+      <line class="ib2-chart-grid" x1="0" y1="45" x2="700" y2="45"></line>
+      <line class="ib2-chart-grid" x1="0" y1="120" x2="700" y2="120"></line>
+      <line class="ib2-chart-grid" x1="0" y1="195" x2="700" y2="195"></line>
+      {% if R.chart_mark_x is not none %}
+      <line class="ib2-chart-now" x1="{{ R.chart_mark_x }}" y1="28" x2="{{ R.chart_mark_x }}" y2="195"></line>
+      {% endif %}
+      <path class="ib2-chart-area" d="{{ R.chart_area_path }}"></path>
+      {% if R.chart_views_path %}
+      <path class="ib2-chart-eng" d="{{ R.chart_views_path }}"></path>
+      {% endif %}
+      <path class="ib2-chart-line" d="{{ R.chart_line_path }}"></path>
+      {% for pt in R.chart %}
+      <circle class="ib2-chart-dot" cx="{{ pt.x }}" cy="{{ pt.y }}" r="8"
+        data-tip="{{ pt.label }} · {{ pt.reels|default(0) }} reel{% if pt.reels|default(0) != 1 %}s{% endif %} · {{ format_count(pt.views|default(0)) }} visualizaç{% if pt.views|default(0) == 1 %}ão{% else %}ões{% endif %}"></circle>
+      {% endfor %}
+    </svg>
+    <div class="ib2-chart-axis">
+      {% for pt in R.chart %}
+      <span>{{ pt.label }}</span>
+      {% endfor %}
+    </div>
+    <div class="ib2-chart-tooltip" hidden></div>
+  </div>
+</div>
+{% else %}
+<div class="og-empty">Sem Reels neste período.</div>
+{% endif %}

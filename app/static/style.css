@@ -2130,8 +2130,42 @@ tr.is-acc-selected td { background: rgba(255, 255, 255, 0.04); }
   overflow: hidden;
 }
 .acc-accounts-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 18px 22px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.acc-account-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: min(280px, 100%);
+  padding: 0 12px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.55);
+}
+.acc-account-search .lucide { width: 16px; height: 16px; flex: 0 0 auto; }
+.acc-account-search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f4f4f4;
+  font: inherit;
+  font-size: 13px;
+}
+.acc-account-search input::placeholder { color: rgba(255, 255, 255, 0.38); }
+.acc-search-empty {
+  margin: 0;
+  padding: 14px 22px 0;
+}
+@media (max-width: 720px) {
+  .acc-accounts-panel__head { flex-direction: column; align-items: stretch; }
 }
 .acc-accounts-panel__title {
   display: flex;
