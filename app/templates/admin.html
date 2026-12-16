@@ -103,6 +103,15 @@
 {% if error == 'limit_invalid' %}
 <div class="alert alert-error">Informe um número válido para o limite de contas.</div>
 {% endif %}
+{% if ok == 'plan' %}
+<div class="alert alert-ok">Plano aplicado. A conta ficou liberada como se tivesse pago.</div>
+{% endif %}
+{% if error == 'plan_invalid' %}
+<div class="alert alert-error">Escolha um plano válido para aplicar.</div>
+{% endif %}
+{% if error == 'plan_owner' %}
+<div class="alert alert-error">O dono já tem plano ilimitado.</div>
+{% endif %}
 
 <div class="og-kpi-row admin-kpi-row">
   <article class="og-glass-card og-kpi-card">
@@ -158,6 +167,15 @@
 {% endif %}
 {% if ok == 'limit' %}
 <div class="alert alert-ok">Limite de contas atualizado.</div>
+{% endif %}
+{% if ok == 'plan' %}
+<div class="alert alert-ok">Plano aplicado. A conta ficou liberada como se tivesse pago.</div>
+{% endif %}
+{% if error == 'plan_invalid' %}
+<div class="alert alert-error">Escolha um plano válido para aplicar.</div>
+{% endif %}
+{% if error == 'plan_owner' %}
+<div class="alert alert-error">O dono já tem plano ilimitado.</div>
 {% endif %}
 {% if ok == 'signup_approved' %}
 <div class="alert alert-ok">Pedido aprovado — conta criada e e-mail enviado ao usuário.</div>
@@ -459,17 +477,6 @@
 </div>
 
 <div class="og-glass-card og-table-panel">
-  {% if is_owner %}
-  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;padding:0 2px">
-    <p class="muted" style="margin:0;font-size:13px">
-      Instagrapi: quem não está liberado vê a opção, mas o login falha — e contas já conectadas são desligadas.
-    </p>
-    <form method="post" action="/admin/instagrapi/revoke-all"
-          onsubmit="return confirm('Desligar agora todas as sessões Instagrapi de quem NÃO está liberado? Publicações dessas contas param.');">
-      <button type="submit" class="btn btn-sm btn-danger">Desligar Instagrapi (não liberados)</button>
-    </form>
-  </div>
-  {% endif %}
   <div class="og-table-wrap">
     <table class="og-table">
       <thead>
@@ -495,16 +502,8 @@
             {% if is_owner and u.owner_private %}
               <span class="og-badge badge-red">Meu</span>
             {% endif %}
-            {% if is_owner and u.id != user.id and not u.is_owner %}
-              <span class="og-badge {% if u.allow_instagrapi %}badge-green{% else %}badge-red{% endif %}" title="API não oficial Instagrapi">
-                {% if u.allow_instagrapi %}Instagrapi ON{% else %}Instagrapi OFF{% endif %}
-              </span>
-              <span class="og-badge {% if u.allow_voice_room %}badge-green{% else %}badge-red{% endif %}" title="Chat Backspace">
-                {% if u.allow_voice_room %}Chat ON{% else %}Chat OFF{% endif %}
-              </span>
-              {% if u.billing_blocked %}
+            {% if is_owner and u.id != user.id and not u.is_owner and u.billing_blocked %}
               <span class="og-badge badge-red" title="Painel bloqueado até pagar a mensalidade">Mensalidade</span>
-              {% endif %}
             {% endif %}
           </td>
           <td class="og-muted">
@@ -512,8 +511,8 @@
             {% if u.email %}<div style="font-size:11px;opacity:.7">{{ u.email }}</div>{% endif %}
           </td>
           <td class="og-muted">
-            {% if u.plan_id %}<strong>{{ u.plan_id }}</strong>{% else %}—{% endif %}
-            {% if u.plan_paid_until %}
+            <strong>{{ user_plan_label(u) }}</strong>
+            {% if not u.is_owner and not u.is_admin and u.plan_paid_until %}
             <div style="font-size:11px;opacity:.7">até {{ u.plan_paid_until.strftime('%d/%m/%Y') }}</div>
             {% endif %}
           </td>
@@ -549,11 +548,11 @@
               {% elif u.is_owner %}
               <span class="og-muted admin-actions-self">owner</span>
               {% else %}
-              <details class="admin-more">
-                <summary class="btn btn-sm admin-more-summary">
+              <div class="admin-more" data-admin-more>
+                <button type="button" class="btn btn-sm admin-more-summary" aria-expanded="false" aria-haspopup="true">
                   <i data-lucide="more-horizontal"></i> Gerenciar
-                </summary>
-                <div class="admin-more-panel">
+                </button>
+                <div class="admin-more-panel" hidden>
                   {% if u.must_set_password %}
                   <form method="post" action="/admin/users/{{ u.id }}/resend-activation" class="admin-more-form">
                     <button type="submit" class="admin-more-item admin-more-item--accent">
@@ -562,7 +561,21 @@
                   </form>
                   {% endif %}
                   {% if is_owner or user.is_admin %}
-                  <form method="post" action="/admin/users/{{ u.id }}/limit" class="admin-more-form" style="padding:8px 12px;">
+                  <form method="post" action="/admin/users/{{ u.id }}/plan" class="admin-more-form admin-plan-form">
+                    <label class="admin-plan-label">Dar plano</label>
+                    <select name="plan_id" class="admin-plan-select">
+                      <option value="free"{% if (u.plan_id or 'free') == 'free' %} selected{% endif %}>Free (trial)</option>
+                      <option value="pro"{% if u.plan_id == 'pro' %} selected{% endif %}>Pro</option>
+                      <option value="master"{% if u.plan_id == 'master' %} selected{% endif %}>Master</option>
+                      <option value="creator"{% if u.plan_id == 'creator' %} selected{% endif %}>Creator</option>
+                    </select>
+                    <select name="cycle" class="admin-plan-select">
+                      <option value="m">Mensal (30 dias)</option>
+                      <option value="a">Anual (365 dias)</option>
+                    </select>
+                    <button type="submit" class="admin-more-item admin-more-item--accent">Aplicar plano</button>
+                  </form>
+                  <form method="post" action="/admin/users/{{ u.id }}/limit" class="admin-more-form admin-limit-form">
                     <label class="admin-limit-unlimited" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
                       <input type="checkbox" name="unlimited" value="1" {% if u.account_limit is none %}checked{% endif %}
                              onchange="this.form.querySelector('[name=account_limit]').disabled = this.checked;">
@@ -593,12 +606,6 @@
                         onsubmit="return confirm('{% if u.is_admin %}Remover admin de @{{ u.username }}?{% else %}Tornar @{{ u.username }} admin?{% endif %}');">
                     <button type="submit" class="admin-more-item">
                       {% if u.is_admin %}Remover admin{% else %}Tornar admin{% endif %}
-                    </button>
-                  </form>
-                  <form method="post" action="/admin/users/{{ u.id }}/toggle-instagrapi" class="admin-more-form"
-                        onsubmit="return confirm('{% if u.allow_instagrapi %}Bloquear Instagrapi para @{{ u.username }}?{% else %}Liberar Instagrapi para @{{ u.username }}?{% endif %}');">
-                    <button type="submit" class="admin-more-item {% if not u.allow_instagrapi %}admin-more-item--accent{% endif %}">
-                      {% if u.allow_instagrapi %}Bloquear Instagrapi{% else %}Liberar Instagrapi{% endif %}
                     </button>
                   </form>
                   <form method="post" action="/admin/users/{{ u.id }}/toggle-voice-room" class="admin-more-form"
@@ -647,7 +654,7 @@
                   </form>
                   {% endif %}
                 </div>
-              </details>
+              </div>
               {% endif %}
             </div>
           </td>

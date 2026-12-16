@@ -36,7 +36,7 @@
             <h3 class="pf-hero-name">{{ user.display_name or user.username }}</h3>
             <p class="pf-hero-email">{{ user.email or '—' }}</p>
             <div class="pf-hero-tags">
-              <span class="pf-tag">{{ plan_label(user.plan_id) }}</span>
+              <span class="pf-tag">{{ user_plan_label(user) }}</span>
               <span class="pf-tag pf-tag--muted">#{{ user.id }}</span>
             </div>
           </div>
@@ -66,16 +66,20 @@
           </svg>
         </div>
         <span class="pf-stat-label">Plano atual</span>
-        <strong class="pf-plan-name">{{ plan_label(user.plan_id) }}</strong>
+        <strong class="pf-plan-name">{{ user_plan_label(user) }}</strong>
         <p class="pf-plan-meta">
-          {% if user.plan_paid_until %}
+          {% if user.is_owner or user.is_admin %}
+          Contas Instagram sem limite
+          {% elif user.plan_paid_until %}
           Válido até {{ user.plan_paid_until | localtime }}
           {% else %}
           Sem data de validade
           {% endif %}
         </p>
         <p class="pf-plan-limit">{{ ig_count }} / {{ account_limit_label }} contas no limite do plano</p>
+        {% if not user.is_owner and not user.is_admin %}
         <a class="btn btn-primary pf-plan-cta" href="/billing/checkout?plan=master&cycle=m">Ver / mudar plano</a>
+        {% endif %}
       </section>
     </div>
 

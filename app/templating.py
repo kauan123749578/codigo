@@ -166,10 +166,11 @@ def _inject_instagrapi_down_notice(context: dict[str, Any]) -> None:
 templates = CompatJinja2Templates(directory="app/templates")
 
 from app.utils.billing import is_panel_blocked  # noqa: E402
-from app.billing.plans import plan_label  # noqa: E402
+from app.billing.plans import plan_label, user_plan_label  # noqa: E402
 
 templates.env.globals["is_panel_blocked"] = is_panel_blocked
 templates.env.globals["plan_label"] = plan_label
+templates.env.globals["user_plan_label"] = user_plan_label
 templates.env.filters["localtime"] = to_brt
 templates.env.filters["tojson"] = lambda v: json.dumps(v)
 templates.env.filters["signed_media"] = signed_media_url

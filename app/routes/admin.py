@@ -1,6 +1,9 @@
 """Painel administrativo — lista de usuários com privacidade do owner."""
 from __future__ import annotations
 
+import datetime as dt
+import uuid
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, func, select
@@ -560,6 +563,76 @@ def set_account_limit(
         "/admin?ok=limit",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+
+
+@router.post("/users/{user_id}/plan")
+def grant_user_plan(
+    user_id: int,
+    plan_id: str = Form("free"),
+    cycle: str = Form("m"),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_admin_user),
+):
+    """Dá um plano pago (ou Free) a um usuário, como se o checkout tivesse sido pago."""
+    if not admin.is_admin and not getattr(admin, "is_owner", False):
+        return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+
+    target = _require_visible(admin, db.get(User, user_id))
+    if _is_owner(target):
+        return RedirectResponse(
+            "/admin?error=plan_owner",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    from app.billing.plans import charge_amount, get_plan, normalize_cycle, paid_days
+    from app.utils.trial import start_free_trial
+
+    key = (plan_id or "").strip().lower()
+    cycle_n = normalize_cycle(cycle)
+    now = dt.datetime.now(dt.timezone.utc)
+
+    if key in ("", "free"):
+        start_free_trial(target)
+        db.add(
+            PlanPayment(
+                user_id=target.id,
+                external_id=f"admin-{uuid.uuid4().hex[:24]}",
+                plan_id="free",
+                cycle=cycle_n,
+                amount="0.00",
+                status="paid",
+                paid=True,
+                paid_at=now,
+            )
+        )
+        db.commit()
+        return RedirectResponse("/admin?ok=plan", status_code=status.HTTP_303_SEE_OTHER)
+
+    plan = get_plan(key)
+    if plan is None:
+        return RedirectResponse(
+            "/admin?error=plan_invalid",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    target.plan_id = plan.id
+    target.plan_paid_until = now + dt.timedelta(days=paid_days(cycle_n))
+    target.account_limit = plan.account_limit
+    target.billing_blocked = False
+    db.add(
+        PlanPayment(
+            user_id=target.id,
+            external_id=f"admin-{uuid.uuid4().hex[:24]}",
+            plan_id=plan.id,
+            cycle=cycle_n,
+            amount=f"{charge_amount(plan, cycle_n):.2f}",
+            status="paid",
+            paid=True,
+            paid_at=now,
+        )
+    )
+    db.commit()
+    return RedirectResponse("/admin?ok=plan", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/users/{user_id}/toggle-private")

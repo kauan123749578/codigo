@@ -187,7 +187,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
-| 2026-12-15 | limites | Dono (`is_owner`) **e** admin (`is_admin`) têm contas Instagram **ilimitadas**. Só owner/admin alteram o limite de outro usuário no `/admin`. Não reaplicar teto de plano nesses papéis. Dash mobile: 4 KPIs em coluna; sem filtro Total. |
+| 2026-12-15 | limites | Dono (`is_owner`) **e** admin (`is_admin`) têm contas Instagram **ilimitadas** e o painel mostra plano **Ilimitado** (não Free). Só owner/admin alteram limite e **dão plano** a outro usuário no `/admin`. Não reaplicar teto de plano nesses papéis. Dash mobile: 4 KPIs em coluna; sem filtro Total. |
 | 2026-12-15 | fix Meta host | Insights Unificado usava `graph.instagram.com` → falso “Sessão expirada” / Cannot parse. `unified` em metrics/insights/permalink; revive se métricas OK; recover Redis `v2`. Redeploy **web + worker-misc**. |
 | 2026-12-14 | `91abbde` + push `instablack` | Favicon: `/favicon.ico` + PNG na aba (não na saudação). Globo/planeta `display:none` + skip JS ≤1100px. Deploy real = remote **instablack**, não só `origin`/viralyze. |
 | 2026-12-14 | dash | Dashboard `.ib2` saiu do teto fixo `1400px` → `min(100%, 2200px)` + breakpoints 1500/1800/2200 (hero/globo/grid). Em monitor largo não deixar faixa preta; não voltar `max-width: 1400px` sem media query. |

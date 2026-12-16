@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest?v=17" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="167" />
+  <meta name="ib-app-v" content="168" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -50,7 +50,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css?v=100" />
-  <link rel="stylesheet" href="/static/dashboard.css?v=70" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=71" />
   {% block head %}{% endblock %}
 </head>
 {% set nav_auth = request.state.auth_user if request.state.view_as_active and request.state.auth_user else user %}
@@ -92,7 +92,7 @@
             </a>
             <div class="sidebar-user-meta">
               <strong class="sidebar-user-name">{{ user_display_name(user) }}</strong>
-              <span class="sidebar-user-plan">{{ plan_label(nav_auth.plan_id) }}</span>
+              <span class="sidebar-user-plan">{{ user_plan_label(nav_auth) }}</span>
             </div>
             <form action="/logout" method="post" class="sidebar-power-form">
               <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
@@ -280,7 +280,7 @@
           {% endif %}
           <span class="drawer-user-text">
             <strong>{{ user_display_name(user) }}</strong>
-            <span>{{ plan_label(nav_auth.plan_id) }}</span>
+            <span>{{ user_plan_label(nav_auth) }}</span>
           </span>
         </span>
         <i data-lucide="user-round" class="drawer-user-go"></i>
@@ -413,7 +413,7 @@
   {% if _panel_guard_auth and not _panel_guard_auth.is_owner %}
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
-  <script src="/static/app.js?v=176"></script>
+  <script src="/static/app.js?v=177"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -70,6 +70,13 @@ def plan_label(plan_id: str | None) -> str:
     return key.capitalize() if key else "Sem plano"
 
 
+def user_plan_label(user) -> str:
+    """Dono e admin aparecem como Ilimitado, mesmo com plan_id free."""
+    if bool(getattr(user, "is_owner", False)) or bool(getattr(user, "is_admin", False)):
+        return "Ilimitado"
+    return plan_label(getattr(user, "plan_id", None))
+
+
 def charge_amount(plan: Plan, cycle: str) -> float:
     """Valor cobrado no PIX: mensal = 1 mês; anual = 12 × preço/mês anual."""
     c = (cycle or "m").strip().lower()
