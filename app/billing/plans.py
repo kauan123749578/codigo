@@ -46,6 +46,21 @@ PLANS: dict[str, Plan] = {
     ),
 }
 
+# Preço por conta extra, conforme o plano atual.
+EXTRA_ACCOUNT_PRICE = {
+    "pro": 5.00,
+    "master": 3.50,
+    "creator": 2.65,
+}
+
+
+def extra_account_unit_price(plan_id: str | None) -> float | None:
+    plan = get_plan(plan_id or "")
+    if plan is None:
+        return None
+    return EXTRA_ACCOUNT_PRICE.get(plan.id)
+
+
 # Aliases antigos → plano atual (checkout / pedidos legados)
 _ALIASES = {
     "starter": "pro",

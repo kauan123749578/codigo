@@ -72,6 +72,8 @@ class User(Base):
     # Hash SHA-256 do token da extensão Chrome (pareamento).
     extension_token_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     account_limit: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    # Contas compradas além do plano. Somam no limite efetivo e sobrevivem à renovação.
+    extra_accounts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     notification_prefs_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     anti_farm_prefs_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # Esconde logs da aba /logs sem apagar PublishLog (rank/insights continuam).

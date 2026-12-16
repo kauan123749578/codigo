@@ -348,6 +348,8 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN owner_private BOOLEAN DEFAULT 0"))
             if "account_limit" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN account_limit INTEGER"))
+            if "extra_accounts" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN extra_accounts INTEGER DEFAULT 0"))
             if "notification_prefs_json" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN notification_prefs_json TEXT"))
             if "anti_farm_prefs_json" not in ucols:

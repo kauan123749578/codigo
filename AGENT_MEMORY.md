@@ -189,6 +189,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-16 | contas extras | Compra de contas extras em `/billing/contas-extras`. PIX usa `plan_id=extra-{qtd}` e `cycle=x`. Webhook soma em `users.extra_accounts` e **não** chama `_apply_plan`. Limite efetivo = base do plano + extras. Renovar plano não zera extras. Admin busca por usuário/Gmail. Topbar: WhatsApp `wa.me/5521985126480`. |
 | 2026-12-16 | sem aviso Instagrapi | Painel web não usa mais Instagrapi. Removido o aviso e a revogação que abriam outra sessão de banco em cada HTML autenticado. Não reintroduzir `_inject_instagrapi_down_notice` no `TemplateResponse`. |
 | 2026-12-16 | perf SPA/dash | Navegação SPA (`X-Partial: 1`) passa a receber só topbar + `#app-content`. `GET /dashboard` entrega shell; KPIs/listas vêm de `/api/dashboard/panel`. SSE do log e timers do cofre fecham ao trocar de rota. Estático versionado: cache longo e sem gravar CSRF na sessão. Dia BRT / `PublishLog` inalterados. |
 | 2026-12-16 | admin UI | Dono/admin: plano **Ilimitado**. Admin sem badges/botões Instagrapi. Menu Gerenciar em overlay (`position:fixed`); scroll **dentro** do menu não fecha. Dar plano pelo `/admin`. Deploy real = `instablack`. |

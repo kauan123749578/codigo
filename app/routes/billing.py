@@ -16,9 +16,15 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.billing import tichupay, wiinpay
-from app.billing.plans import charge_amount, get_plan, normalize_cycle, paid_days
+from app.billing.plans import (
+    charge_amount,
+    extra_account_unit_price,
+    get_plan,
+    normalize_cycle,
+    paid_days,
+)
 from app.config import settings
-from app.deps import get_auth_user, maybe_auth_user
+from app.deps import get_auth_user, get_current_user, maybe_auth_user
 from app.security_http import ensure_csrf_token
 from app.templating import templates
 from app.utils.pix_qr import pix_qr_data_uri
@@ -166,6 +172,32 @@ def _apply_plan(user: User, plan_id: str, cycle: str) -> None:
     user.billing_blocked = False
 
 
+EXTRA_CYCLE = "x"
+EXTRA_QTY_MAX = 100
+
+
+def extra_qty_from_plan_id(plan_id: str | None) -> int | None:
+    raw = (plan_id or "").strip().lower()
+    if not raw.startswith("extra-"):
+        return None
+    try:
+        qty = int(raw.split("-", 1)[1])
+    except (IndexError, ValueError):
+        return None
+    if 1 <= qty <= EXTRA_QTY_MAX:
+        return qty
+    return None
+
+
+def _extra_plan(qty: int):
+    label = "conta extra" if qty == 1 else "contas extras"
+    return type("ExtraPlan", (), {
+        "id": f"extra-{qty}",
+        "name": f"{qty} {label}",
+        "tagline": "Liberação automática depois do PIX",
+    })()
+
+
 def _activate_payment(db: Session, payment: PlanPayment) -> None:
     if payment.paid:
         return
@@ -174,7 +206,11 @@ def _activate_payment(db: Session, payment: PlanPayment) -> None:
     payment.paid_at = dt.datetime.now(dt.timezone.utc)
     user = db.get(User, payment.user_id)
     if user:
-        _apply_plan(user, payment.plan_id, payment.cycle)
+        qty = extra_qty_from_plan_id(payment.plan_id)
+        if qty is not None and (payment.cycle or "") == EXTRA_CYCLE:
+            user.extra_accounts = int(getattr(user, "extra_accounts", 0) or 0) + qty
+        else:
+            _apply_plan(user, payment.plan_id, payment.cycle)
         db.add(user)
     db.add(payment)
 
@@ -261,7 +297,10 @@ def _create_plan_pix(
     guest_name: str | None = None,
 ) -> PlanPayment:
     external_id = f"zf-{user.id}-{plan_obj.id}-{cycle}-{secrets.token_hex(4)}"
-    desc = f"ZayonFlow {plan_obj.name} ({'anual' if cycle == 'a' else 'mensal'})"
+    if cycle == EXTRA_CYCLE:
+        desc = f"ZayonFlow {plan_obj.name}"
+    else:
+        desc = f"ZayonFlow {plan_obj.name} ({'anual' if cycle == 'a' else 'mensal'})"
     hook = _webhook_url(request)
     cust_name = (guest_name or user.display_name or user.username or "Cliente").strip()
     cust_email = (guest_email or user.email or "").strip() or f"user{user.id}@zayonflow.local"
@@ -336,15 +375,73 @@ def _ensure_payment_qr(db: Session, payment: PlanPayment | None) -> PlanPayment 
     return payment
 
 
+def _render_extra_checkout(
+    request: Request,
+    db: Session,
+    user: User,
+    payment: PlanPayment,
+    *,
+    demo_mode: bool = False,
+):
+    qty = extra_qty_from_plan_id(payment.plan_id) or 1
+    plan_obj = _extra_plan(qty)
+    try:
+        amount = float(payment.amount)
+    except (TypeError, ValueError):
+        unit = extra_account_unit_price(user.plan_id) or 0
+        amount = round(unit * qty, 2)
+    payment = _ensure_payment_qr(db, payment)
+    return templates.TemplateResponse(
+        "billing_checkout.html",
+        _checkout_ctx(
+            request,
+            plan_obj=plan_obj,
+            cycle=EXTRA_CYCLE,
+            amount=amount,
+            payment=payment,
+            gateway_ok=not demo_mode,
+            demo_mode=demo_mode,
+        ),
+    )
+
+
 @router.get("/billing/checkout")
 def checkout_page(
     request: Request,
     plan: str = "master",
     cycle: str = "m",
+    ext: str = "",
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(maybe_auth_user),
 ):
     ensure_csrf_token(request)
+    external_id = (ext or "").strip()
+    if external_id:
+        if user is None:
+            next_url = f"/billing/checkout?ext={quote(external_id, safe='')}"
+            request.session[_POST_LOGIN_NEXT] = next_url
+            return RedirectResponse(f"/login?next={quote(next_url, safe='')}", status_code=303)
+        if external_id.startswith("demo-extra-"):
+            qty = extra_qty_from_plan_id(external_id.replace("demo-", "", 1)) or 1
+            unit = extra_account_unit_price(user.plan_id) or 0
+            demo = _demo_payment(f"extra-{qty}", EXTRA_CYCLE, round(unit * qty, 2))
+            demo.external_id = external_id
+            return _render_extra_checkout(request, db, user, demo, demo_mode=True)
+        payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id))
+        if (
+            payment is None
+            or payment.user_id != user.id
+            or extra_qty_from_plan_id(payment.plan_id) is None
+            or (payment.cycle or "") != EXTRA_CYCLE
+        ):
+            return RedirectResponse("/billing/contas-extras", status_code=303)
+        if payment.paid:
+            return RedirectResponse(
+                f"/billing/paid?ext={quote(payment.external_id, safe='')}",
+                status_code=303,
+            )
+        return _render_extra_checkout(request, db, user, payment)
+
     plan_obj = get_plan(plan) or get_plan("master")
     assert plan_obj is not None
     cycle_n = normalize_cycle(cycle)
@@ -620,8 +717,101 @@ def billing_paid_page(
             "await_activation": await_act,
             "email_hint": email_hint,
             "plan_id": payment.plan_id if payment else "",
+            "extra_purchase": bool(payment and extra_qty_from_plan_id(payment.plan_id)),
             "external_id": external_id,
         },
+    )
+
+
+@router.get("/billing/contas-extras")
+def extras_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    from sqlalchemy import func
+
+    from app.utils.account_health import VISIBLE_ACCOUNT_STATUSES
+    from app.utils.account_limits import account_limit_label, resolve_account_limit
+    from models.models import InstagramAccount
+
+    ensure_csrf_token(request)
+    ig_count = (
+        db.scalar(
+            select(func.count(InstagramAccount.id)).where(
+                InstagramAccount.user_id == user.id,
+                InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+            )
+        )
+        or 0
+    )
+    limit = resolve_account_limit(user)
+    unit = extra_account_unit_price(getattr(user, "plan_id", None))
+    unlimited = bool(getattr(user, "is_owner", False) or getattr(user, "is_admin", False))
+    return templates.TemplateResponse(
+        "billing_extras.html",
+        {
+            "request": request,
+            "user": user,
+            "csrf_token": request.session.get("csrf_token", ""),
+            "ig_count": int(ig_count),
+            "account_limit_label": account_limit_label(limit),
+            "extra_accounts": int(getattr(user, "extra_accounts", 0) or 0),
+            "unit_price": unit,
+            "unlimited": unlimited,
+            "can_buy": (not unlimited) and unit is not None,
+            "qty_max": EXTRA_QTY_MAX,
+            "error": request.query_params.get("error") or "",
+            "gateway_ok": _pix_configured(),
+        },
+    )
+
+
+@router.post("/billing/contas-extras")
+async def extras_create(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_auth_user),
+):
+    ensure_csrf_token(request)
+    form = await request.form()
+    try:
+        qty = int(str(form.get("qty") or "0"))
+    except ValueError:
+        qty = 0
+    if qty < 1 or qty > EXTRA_QTY_MAX:
+        return RedirectResponse("/billing/contas-extras?error=qty", status_code=303)
+    if bool(getattr(user, "is_owner", False) or getattr(user, "is_admin", False)):
+        return RedirectResponse("/billing/contas-extras?error=unlimited", status_code=303)
+    unit = extra_account_unit_price(getattr(user, "plan_id", None))
+    if unit is None:
+        return RedirectResponse("/billing/contas-extras?error=plan", status_code=303)
+    amount = round(float(unit) * qty, 2)
+    plan_id = f"extra-{qty}"
+    if not _pix_configured():
+        return RedirectResponse(
+            f"/billing/checkout?ext=demo-extra-{qty}",
+            status_code=303,
+        )
+    payment = _reuse_pending_payment(db, user, plan_id, EXTRA_CYCLE)
+    if payment is None:
+        try:
+            payment = _create_plan_pix(
+                request=request,
+                db=db,
+                user=user,
+                plan_obj=_extra_plan(qty),
+                cycle=EXTRA_CYCLE,
+                amount=amount,
+            )
+        except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
+            log.warning("extras PIX failed user=%s: %s", user.id, exc)
+            return RedirectResponse("/billing/contas-extras?error=pix", status_code=303)
+    if payment and payment.external_id:
+        _remember_guest_payment(request, payment.external_id)
+    return RedirectResponse(
+        f"/billing/checkout?ext={quote(payment.external_id, safe='')}",
+        status_code=303,
     )
 
 

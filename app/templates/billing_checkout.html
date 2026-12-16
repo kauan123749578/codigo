@@ -159,11 +159,11 @@
 <body>
   <div id="ck-sky" aria-hidden="true"></div>
   <div class="card">
-    <h1>Plano {{ plan.name }}</h1>
+    <h1>{% if cycle == 'x' %}{{ plan.name }}{% else %}Plano {{ plan.name }}{% endif %}</h1>
     <p class="sub">{{ plan.tagline }} · pagamento via PIX</p>
     <div class="price">
       R$ {{ "%.2f"|format(amount) }}
-      <small>{% if cycle == 'a' %}/ano{% else %}/mês{% endif %}</small>
+      <small>{% if cycle == 'x' %}único{% elif cycle == 'a' %}/ano{% else %}/mês{% endif %}</small>
     </div>
 
     {% if demo_mode %}
@@ -210,7 +210,7 @@
       {% else %}
       <p class="wait" id="pay-wait">Aguardando confirmação do pagamento…</p>
       {% endif %}
-      <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
+      <a class="btn btn-ghost" href="{% if cycle == 'x' %}/billing/contas-extras{% else %}/#planos{% endif %}">{% if cycle == 'x' %}Voltar{% else %}Voltar aos planos{% endif %}</a>
       <script>
         (function () {
           const copyBtn = document.getElementById("copy-pix");
@@ -274,7 +274,7 @@
           Gerar PIX
         </button>
       </form>
-      <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
+      <a class="btn btn-ghost" href="{% if cycle == 'x' %}/billing/contas-extras{% else %}/#planos{% endif %}">{% if cycle == 'x' %}Voltar{% else %}Voltar aos planos{% endif %}</a>
     {% endif %}
   </div>
   <script>

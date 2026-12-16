@@ -467,6 +467,16 @@
   </form>
 </div>
 
+<form class="admin-user-search" method="get" action="/admin" role="search">
+  <label for="admin-user-search">Buscar usuário ou Gmail</label>
+  <div class="admin-user-search__row">
+    <input id="admin-user-search" name="q" type="search" value="{{ q or '' }}"
+           placeholder="usuário ou e-mail" autocomplete="off"
+           oninput="(function(el){var q=(el.value||'').toLowerCase().trim();document.querySelectorAll('#admin-user-rows tr[data-user-search]').forEach(function(tr){tr.hidden=!!q && (tr.getAttribute('data-user-search')||'').indexOf(q)===-1;});})(this)">
+    <button type="submit" class="btn btn-sm">Buscar</button>
+  </div>
+</form>
+
 <div class="og-glass-card og-table-panel">
   <div class="og-table-wrap">
     <table class="og-table">
@@ -482,10 +492,10 @@
           <th>Ações</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="admin-user-rows">
         {% for row in rows %}
         {% set u = row.user %}
-        <tr>
+        <tr data-user-search="{{ ((u.username or '') ~ ' ' ~ (u.email or '') ~ ' ' ~ (u.display_name or ''))|lower }}">
           <td>
             <strong>@{{ u.username }}</strong>
             {% if u.is_owner %} <span class="og-badge badge-yellow">Owner</span>
@@ -652,7 +662,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="8" class="og-muted">Nenhum usuário visível nesta lista.</td>
+          <td colspan="8" class="og-muted">{% if q %}Nenhum usuário encontrado para “{{ q }}”.{% else %}Nenhum usuário visível nesta lista.{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Contas extras{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2><i data-lucide="plus-circle" class="inline-icon"></i> Contas extras</h2>
+  <p class="muted page-header-sub">Compre mais contas no seu plano. O PIX libera a quantidade automaticamente.</p>
+</div>
+
+{% if error == 'qty' %}
+<div class="alert alert-error">Escolha uma quantidade entre 1 e {{ qty_max }}.</div>
+{% elif error == 'plan' %}
+<div class="alert alert-error">Contas extras valem nos planos Pro, Master e Creator.</div>
+{% elif error == 'unlimited' %}
+<div class="alert alert-error">Sua conta já tem contas ilimitadas.</div>
+{% elif error == 'pix' %}
+<div class="alert alert-error">Não foi possível gerar o PIX. Tente de novo em instantes.</div>
+{% endif %}
+
+<section class="extras-card">
+  <div class="extras-stats">
+    <div>
+      <span>Contas conectadas</span>
+      <strong>{{ ig_count }} / {{ account_limit_label }}</strong>
+    </div>
+    <div>
+      <span>Extras já liberadas</span>
+      <strong>{{ extra_accounts }}</strong>
+    </div>
+    <div>
+      <span>Preço por conta</span>
+      <strong>{% if unit_price is not none %}R$ {{ "%.2f"|format(unit_price) }}{% else %}—{% endif %}</strong>
+    </div>
+  </div>
+
+  {% if unlimited %}
+  <p class="muted">Dono e admin já têm contas ilimitadas. Não precisa comprar extras.</p>
+  {% elif not can_buy %}
+  <p class="muted">Assine Pro, Master ou Creator para comprar contas extras. Pro R$ 5,00 · Master R$ 3,50 · Creator R$ 2,65 por conta.</p>
+  <a class="btn" href="/billing/checkout?plan=pro&cycle=m">Ver planos</a>
+  {% else %}
+  <form method="post" action="/billing/contas-extras" class="extras-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="extras-qty">Quantidade de contas</label>
+    <input id="extras-qty" name="qty" type="number" min="1" max="{{ qty_max }}" value="1" required
+           data-unit="{{ unit_price }}"
+           oninput="(function(el){var q=parseInt(el.value,10)||0;var u=parseFloat(el.getAttribute('data-unit')||'0');var out=document.getElementById('extras-total');if(out){out.textContent=(q>0?(u*q).toFixed(2).replace('.',','):'0,00');}})(this)">
+    <p class="extras-total">Total: R$ <strong id="extras-total">{{ "%.2f"|format(unit_price)|replace('.', ',') }}</strong></p>
+    {% if not gateway_ok %}
+    <p class="muted">PIX ainda não está ativo neste ambiente. O checkout abre em modo demonstração e não libera contas.</p>
+    {% endif %}
+    <button type="submit" class="btn">Gerar PIX</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

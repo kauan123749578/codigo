@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.deps import get_admin_user, get_owner_user, get_auth_user
-from app.utils.account_limits import account_limit_label
+from app.utils.account_limits import account_limit_label, resolve_account_limit
 from app.utils.account_health import VISIBLE_ACCOUNT_STATUSES
 from app.templating import templates
 from app.config import settings
@@ -92,10 +92,12 @@ def _require_visible(viewer: User, target: User | None) -> User:
 @router.get("")
 def admin_dashboard(
     request: Request,
+    q: str = "",
     db: Session = Depends(get_db),
     admin: User = Depends(get_admin_user),
 ):
     is_owner = _is_owner(admin)
+    query = (q or "").strip().lower()
     users = db.scalars(select(User).order_by(User.created_at.desc())).all()
     rows = []
     users_total = 0
@@ -137,11 +139,23 @@ def admin_dashboard(
                 EmailDeliveryLog.status == "failed",
             )
         ) or 0
+        if query:
+            hay = " ".join(
+                part
+                for part in (
+                    u.username or "",
+                    u.email or "",
+                    u.display_name or "",
+                )
+                if part
+            ).lower()
+            if query not in hay:
+                continue
         rows.append({
             "user": u,
             "ig_count": ig_count,
             "auto_count": auto_count,
-            "limit_label": account_limit_label(u.account_limit),
+            "limit_label": account_limit_label(resolve_account_limit(u)),
             "last_payment": last_pay,
             "email_fail_count": int(email_fail),
         })
@@ -158,6 +172,7 @@ def admin_dashboard(
             "user": admin,
             "is_owner": is_owner,
             "rows": rows,
+            "q": (q or "").strip(),
             "demo_rows": demo_rows,
             "demo_posts_max": MAX_DEMO_POSTS_TODAY,
             "users_total": users_total,

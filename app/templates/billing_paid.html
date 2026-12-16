@@ -36,10 +36,10 @@
       <h1>Pedido não encontrado</h1>
       <p>Abra o link a partir da tela de checkout ou entre na sua conta.</p>
       <a class="btn" href="/login">Entrar</a>
-    {% elif not paid %}
+      {% elif not paid %}
       <h1>Aguardando pagamento</h1>
       <p>Ainda não confirmamos este PIX. Volte ao checkout ou aguarde alguns segundos.</p>
-      <a class="btn" href="/billing/checkout">Voltar ao checkout</a>
+      <a class="btn" href="{% if extra_purchase %}/billing/checkout?ext={{ external_id }}{% else %}/billing/checkout{% endif %}">Voltar ao checkout</a>
     {% elif await_activation %}
       <h1 class="ok">Pagamento confirmado</h1>
       <p>Enviamos um e-mail{% if email_hint %} para <strong style="color:#fff">{{ email_hint }}</strong>{% endif %} com o botão <strong style="color:#fff">Criar minha senha</strong>.</p>
@@ -48,8 +48,13 @@
       <a class="btn btn-ghost" href="/">Início</a>
     {% else %}
       <h1 class="ok">Pagamento confirmado</h1>
+      {% if extra_purchase %}
+      <p>As contas extras já foram liberadas no seu plano. Você pode conectar mais contas agora.</p>
+      <a class="btn" href="/accounts">Adicionar conta</a>
+      {% else %}
       <p>Seu plano já está ativo. Entre no painel para continuar.</p>
       <a class="btn" href="/dashboard">Abrir painel</a>
+      {% endif %}
     {% endif %}
   </div>
 </body>

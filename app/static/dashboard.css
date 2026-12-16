@@ -633,6 +633,35 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
 .inline-icon { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; margin-right: 4px; stroke-width: 1.75; }
 
 /* Admin — tabela de usuários */
+.admin-user-search {
+  margin: 0 0 14px;
+}
+.admin-user-search label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--text-sec, #9ca3af);
+  font-size: 12px;
+}
+.admin-user-search__row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.admin-user-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  font: inherit;
+}
+.admin-user-search input[type="search"]:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.35);
+}
 .og-table-panel { padding: 0; overflow: visible; }
 .og-table-wrap {
   overflow-x: auto;
