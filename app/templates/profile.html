@@ -26,10 +26,25 @@
       <section class="pf-card pf-hero" id="perfil-hero">
         <div class="pf-hero-main">
           <div class="pf-avatar-wrap">
-            {% if user_avatar_url(user) %}
-            <img src="{{ user_avatar_url(user) }}" alt="" class="pf-avatar">
+            {% if request.state.view_as_active %}
+              {% if user_avatar_url(user) %}
+              <img src="{{ user_avatar_url(user) }}" alt="" class="pf-avatar">
+              {% else %}
+              <span class="pf-avatar pf-avatar--letter">{{ (user.display_name or user.username)[0]|upper }}</span>
+              {% endif %}
             {% else %}
-            <span class="pf-avatar pf-avatar--letter">{{ (user.display_name or user.username)[0]|upper }}</span>
+            <form method="post" action="/perfil/avatar" enctype="multipart/form-data" class="pf-avatar-form" id="pf-avatar-form">
+              <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+              <label class="pf-avatar-btn" for="pf-avatar-file" title="Trocar foto de perfil">
+                {% if user_avatar_url(user) %}
+                <img src="{{ user_avatar_url(user) }}" alt="" class="pf-avatar">
+                {% else %}
+                <span class="pf-avatar pf-avatar--letter">{{ (user.display_name or user.username)[0]|upper }}</span>
+                {% endif %}
+                <span class="pf-avatar-hint">Trocar foto</span>
+              </label>
+              <input id="pf-avatar-file" class="pf-avatar-file" type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
+            </form>
             {% endif %}
           </div>
           <div class="pf-hero-copy">

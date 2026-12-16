@@ -8,7 +8,13 @@
 
 <p class="muted">
   Status: <span class="badge {{ automation.status }}">{{ automation.status }}</span> ·
+  {% if (automation.start_mode or '') == 'now' %}
+  Postar agora ·
+  {% elif automation.schedule_type == 'calendar' or (automation.start_mode or '') == 'calendar' %}
+  Calendário ·
+  {% else %}
   Intervalo: {{ automation.interval_minutes }} min ·
+  {% endif %}
   Total: {{ automation.total_runs }}
 </p>
 

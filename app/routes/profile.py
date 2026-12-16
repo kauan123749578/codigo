@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.deps import get_auth_user, get_current_user
 from app.security import decrypt_secret, encrypt_secret, hash_password, verify_password
 from app.utils.account_activation import _USER_RE
+from app.utils.account_health import VISIBLE_ACCOUNT_STATUSES
 from app.utils.account_limits import account_limit_label, resolve_account_limit
 from app.utils.signup_requests import find_pending_signup
 from app.utils.login_sessions import (
@@ -67,7 +68,10 @@ def _profile_context(
         db.scalar(
             select(func.count())
             .select_from(InstagramAccount)
-            .where(InstagramAccount.user_id == user.id)
+            .where(
+                InstagramAccount.user_id == user.id,
+                InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+            )
         )
         or 0
     )
@@ -106,6 +110,7 @@ def profile_page(
         "2fa_on": "2FA ativado — todo login pedirá o código do autenticador.",
         "2fa_off": "2FA desativado.",
         "avatar_removido": "Foto de perfil removida.",
+        "avatar": "Foto de perfil atualizada.",
         "usuario": "Usuário atualizado. O ranking e o login passam a usar este @.",
         "sessao": "Sessão encerrada.",
         "sessoes": "Outras sessões foram encerradas.",
@@ -142,32 +147,7 @@ async def profile_update(
     avatar_error: str | None = None
     new_avatar_key: str | None = None
     if not error and avatar and avatar.filename:
-        ext = Path(avatar.filename).suffix.lower() or ".jpg"
-        if ext not in _AVATAR_EXTS:
-            avatar_error = "Use foto .jpg, .png ou .webp."
-        else:
-            try:
-                try:
-                    avatar.file.seek(0)
-                except Exception:
-                    pass
-                storage = get_storage()
-                key = f"avatars/user/{user.id}{ext}"
-                if hasattr(storage, "save_at_key"):
-                    new_avatar_key = storage.save_at_key(
-                        key,
-                        avatar.file,
-                        content_type={
-                            ".jpg": "image/jpeg",
-                            ".jpeg": "image/jpeg",
-                            ".png": "image/png",
-                            ".webp": "image/webp",
-                        }.get(ext, "image/jpeg"),
-                    )
-                else:
-                    new_avatar_key = storage.save(avatar.file, suggested_ext=ext)
-            except Exception:
-                avatar_error = "Não deu para salvar a foto. Tente outra imagem."
+        new_avatar_key, avatar_error = _store_user_avatar(user, avatar)
 
     if error or avatar_error:
         return templates.TemplateResponse(
@@ -243,6 +223,70 @@ def profile_username(
         user.username = username_norm
         db.commit()
     return RedirectResponse("/perfil?ok=usuario", status_code=303)
+
+
+def _store_user_avatar(user: User, avatar: UploadFile) -> tuple[str | None, str | None]:
+    ext = Path(avatar.filename or "").suffix.lower() or ".jpg"
+    if ext not in _AVATAR_EXTS:
+        return None, "Use foto .jpg, .png ou .webp."
+    try:
+        try:
+            avatar.file.seek(0)
+        except Exception:
+            pass
+        storage = get_storage()
+        key = f"avatars/user/{user.id}{ext}"
+        if hasattr(storage, "save_at_key"):
+            saved = storage.save_at_key(
+                key,
+                avatar.file,
+                content_type={
+                    ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg",
+                    ".png": "image/png",
+                    ".webp": "image/webp",
+                }.get(ext, "image/jpeg"),
+            )
+        else:
+            saved = storage.save(avatar.file, suggested_ext=ext)
+        return saved, None
+    except Exception:
+        return None, "Não deu para salvar a foto. Tente outra imagem."
+
+
+def _apply_user_avatar(db: Session, user: User, new_avatar_key: str) -> None:
+    old_key = user.avatar_key
+    user.avatar_key = new_avatar_key
+    db.commit()
+    if old_key and old_key != new_avatar_key:
+        try:
+            get_storage().delete(old_key)
+        except Exception:
+            pass
+
+
+@router.post("/avatar")
+async def profile_avatar_upload(
+    request: Request,
+    avatar: UploadFile | None = File(None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not avatar or not avatar.filename:
+        return templates.TemplateResponse(
+            "profile.html",
+            _profile_context(request, user, db, error="Escolha uma foto .jpg, .png ou .webp."),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    new_avatar_key, avatar_error = _store_user_avatar(user, avatar)
+    if avatar_error or not new_avatar_key:
+        return templates.TemplateResponse(
+            "profile.html",
+            _profile_context(request, user, db, error=avatar_error or "Não deu para salvar a foto."),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    _apply_user_avatar(db, user, new_avatar_key)
+    return RedirectResponse("/perfil?ok=avatar#perfil-hero", status_code=303)
 
 
 @router.post("/avatar/remover")

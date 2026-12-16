@@ -2305,6 +2305,42 @@ tr.is-hidden-folder { display: none; }
 .pf-hero { display: grid; gap: 16px; }
 .pf-hero-main { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .pf-avatar-wrap { flex-shrink: 0; }
+.pf-avatar-form { margin: 0; }
+.pf-avatar-btn {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.pf-avatar-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.pf-avatar-hint {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+.pf-avatar-btn:hover .pf-avatar-hint,
+.pf-avatar-btn:focus-within .pf-avatar-hint {
+  opacity: 1;
+}
 .pf-avatar {
   width: 72px; height: 72px; border-radius: 50%;
   object-fit: cover; display: block;
@@ -2527,7 +2563,7 @@ tr.is-hidden-folder { display: none; }
   .pf-session-action .btn { width: 100%; justify-content: center; }
   .pf-session-action,
   .pf-sec-action { width: 100%; margin-left: 0; }
-  .pf-avatar { width: 64px; height: 64px; }
+  .pf-avatar, .pf-avatar-btn { width: 64px; height: 64px; }
 }
 
 .notify-prefs-form { display: grid; gap: 14px; }

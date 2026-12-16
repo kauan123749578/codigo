@@ -983,13 +983,24 @@ def _dashboard_safe_scalar(db: Session, stmt, *, default=0, label: str = "kpi"):
         return default
 
 
-def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
+def _dashboard_statement_timeout(db: Session, timeout_ms: int) -> None:
+    if settings.is_sqlite:
+        return
+    ms = max(1000, int(timeout_ms))
+    db.execute(text("SET LOCAL lock_timeout = '500ms'"))
+    db.execute(text(f"SET LOCAL statement_timeout = '{ms}ms'"))
+
+
+def _dashboard_context(
+    db: Session,
+    user: User,
+    chart_days: int,
+    *,
+    statement_timeout_ms: int = 4000,
+) -> dict:
     """Monta o painel inteiro com o mínimo de round-trips ao Postgres."""
-    if not settings.is_sqlite:
-        # lock_timeout: COUNT/SELECT não esperam o worker soltar FOR UPDATE.
-        db.execute(text("SET LOCAL lock_timeout = '500ms'"))
-        # 4s: Insights agregados + gráfico; 1.5s estourava e o painel vinha vazio.
-        db.execute(text("SET LOCAL statement_timeout = '4000ms'"))
+    # 4s: Insights agregados + gráfico; 1.5s estourava e o painel vinha vazio.
+    _dashboard_statement_timeout(db, statement_timeout_ms)
 
     today = brt_now().date()
     yesterday = today - dt.timedelta(days=1)
@@ -1012,20 +1023,26 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
             .order_by(InstagramAccount.username.asc())
         ).all()
     except OperationalError as exc:
-        log.warning("dashboard accounts/batch timeout — shell mínimo: %s", exc)
+        log.warning("dashboard accounts/batch timeout — nova tentativa: %s", exc)
         try:
             db.rollback()
         except Exception:
             pass
-        if not settings.is_sqlite:
-            try:
-                db.execute(text("SET LOCAL lock_timeout = '500ms'"))
-                db.execute(text("SET LOCAL statement_timeout = '4000ms'"))
-            except Exception:
-                pass
-        account_ids = []
-        log_by_day = {}
-        accounts = []
+        try:
+            _dashboard_statement_timeout(db, statement_timeout_ms)
+            account_ids = _visible_account_ids(db, user.id)
+            log_by_day = _batch_status_counts(db, account_ids, day_list)
+            accounts = db.scalars(
+                select(InstagramAccount)
+                .where(
+                    InstagramAccount.user_id == user.id,
+                    InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+                )
+                .order_by(InstagramAccount.username.asc())
+            ).all()
+        except OperationalError:
+            log.exception("dashboard accounts/batch timeout após nova tentativa")
+            raise
 
     # NÃO fazer COUNT(*) em automations — sob FOR UPDATE do worker isso trava
     # o painel (QueryCanceled em loop). KPI vem da lista limitada abaixo.
@@ -1447,8 +1464,20 @@ def dashboard_page(
         return RedirectResponse("/login", status_code=303)
 
     chart_days = _parse_chart_days(days)
-    # HTML leve: números e listas entram depois por /api/dashboard/panel.
-    ctx = _dashboard_shell_context(chart_days)
+    viewing = bool(getattr(request.state, "view_as_active", False))
+    if viewing:
+        # Ver como: o dono precisa ver os números do usuário já no primeiro HTML.
+        # O shell lazy deixava o painel em “Carregando…” e, se /api/dashboard/panel
+        # estourava o timeout, a tela ficava vazia.
+        try:
+            ctx = _dashboard_context(db, user, chart_days, statement_timeout_ms=12000)
+            ctx["dash_lazy"] = False
+        except OperationalError:
+            log.exception("view-as dashboard timeout — shell com nova carga do painel")
+            ctx = _dashboard_shell_context(chart_days)
+    else:
+        # HTML leve: números e listas entram depois por /api/dashboard/panel.
+        ctx = _dashboard_shell_context(chart_days)
     ctx["request"] = request
     ctx["user"] = user
     return templates.TemplateResponse("dashboard.html", ctx)
@@ -1463,7 +1492,21 @@ def api_dashboard_panel(
 ):
     """KPIs, gráfico e listas do painel, depois do HTML inicial."""
     chart_days = _parse_chart_days(days)
-    ctx = _dashboard_context(db, user, chart_days)
+    viewing = bool(getattr(request.state, "view_as_active", False))
+    try:
+        ctx = _dashboard_context(
+            db,
+            user,
+            chart_days,
+            statement_timeout_ms=12000 if viewing else 4000,
+        )
+    except OperationalError:
+        log.exception("dashboard panel timeout")
+        return JSONResponse(
+            {"error": "Não foi possível carregar o painel agora."},
+            status_code=503,
+            headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},
+        )
     ctx["request"] = request
     ctx["user"] = user
     return templates.TemplateResponse(

@@ -132,14 +132,20 @@
       <div class="auto-tile__rows">
         <p class="auto-tile__row">
           <i data-lucide="clock-3"></i>
-          {% if a.schedule_type == 'calendar' %}
+          {% set start_mode = a.start_mode or ('calendar' if a.schedule_type == 'calendar' else 'recurring') %}
+          {% if start_mode == 'now' %}
+          Postar agora
+          {% elif start_mode == 'calendar' or a.schedule_type == 'calendar' %}
           Dias {{ a.calendar_days }} às {{ format_calendar_times(a.calendar_time) }}
+          {% if a.stagger_enabled is not defined or a.stagger_enabled %}
+            · espaçamento {{ a.stagger_min_minutes|default(2) }}–{{ a.stagger_max_minutes|default(8) }} min
+          {% endif %}
           {% else %}
           A cada {{ a.interval_minutes }} min
-          {% endif %}
           {% if a.jitter_enabled %} · ±{{ a.jitter_minutes or 10 }} min{% endif %}
           {% if a.stagger_enabled is not defined or a.stagger_enabled %}
             · espaçamento {{ a.stagger_min_minutes|default(2) }}–{{ a.stagger_max_minutes|default(8) }} min
+          {% endif %}
           {% endif %}
         </p>
         <p class="auto-tile__row auto-tile__accounts">

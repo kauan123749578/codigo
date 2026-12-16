@@ -3016,12 +3016,27 @@
       failures: document.getElementById("dash-failures-mount"),
     };
     try {
-      const res = await fetch("/api/dashboard/panel?days=" + encodeURIComponent(days), {
-        credentials: "same-origin",
-        headers: { "X-Requested-With": "fetch" },
-        signal: dashPanelAbort ? dashPanelAbort.signal : undefined,
-      });
-      if (!res.ok) throw new Error(String(res.status));
+      let res = null;
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          res = await fetch("/api/dashboard/panel?days=" + encodeURIComponent(days), {
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "fetch" },
+            signal: dashPanelAbort ? dashPanelAbort.signal : undefined,
+          });
+          if (res.ok) break;
+          lastErr = new Error(String(res.status));
+          if (res.status < 500 && res.status !== 429) throw lastErr;
+        } catch (err) {
+          if (err && err.name === "AbortError") throw err;
+          lastErr = err;
+        }
+        if (attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+        }
+      }
+      if (!res || !res.ok) throw lastErr || new Error("panel");
       const html = await res.text();
       if (!document.body.contains(root)) return;
       const doc = new DOMParser().parseFromString(html, "text/html");
@@ -4645,6 +4660,18 @@
     }
   }
 
+  function initProfileAvatarForm() {
+    const form = document.getElementById("pf-avatar-form");
+    const input = document.getElementById("pf-avatar-file");
+    if (!form || !input || form.dataset.bound === "1") return;
+    form.dataset.bound = "1";
+    input.addEventListener("change", () => {
+      if (!input.files || !input.files.length) return;
+      if (typeof form.requestSubmit === "function") form.requestSubmit();
+      else form.submit();
+    });
+  }
+
   function initPage(contentRoot) {
     if (window.__pageInitRaf) cancelAnimationFrame(window.__pageInitRaf);
     window.__pageInitRaf = requestAnimationFrame(() => {
@@ -4698,6 +4725,7 @@
       if (document.body.dataset.pageCommentsReply === "1") initCommentsReply();
       initVaultPage();
       if (document.getElementById("profile-edit-form")) initProfileEditForm();
+      initProfileAvatarForm();
       initLogsClearForm();
       initLogsWatchPoll();
     });
