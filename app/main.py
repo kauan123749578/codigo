@@ -38,6 +38,7 @@ from app.routes import (
     extension_api,
     logs,
     meta_apps,
+    members,
     notifications,
     profile,
     realtime_meta,
@@ -333,6 +334,7 @@ def create_app() -> FastAPI:
     app.include_router(chat.router)
     app.include_router(reels_editor.router)
     app.include_router(profile.router)
+    app.include_router(members.router)
     app.include_router(admin.router)
     app.include_router(notifications.router)
     app.include_router(authenticator.router)

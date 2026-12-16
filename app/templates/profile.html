@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Meu Perfil{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=70" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=71" />
 {% endblock %}
 {% block content %}
 <div class="profile-page">
@@ -273,6 +273,7 @@
                 <strong>Ativar notificações</strong>
                 <small>Alertas em tempo real</small>
               </span>
+              <span class="notify-pref-switch" aria-hidden="true"></span>
             </label>
             <label class="notify-pref-row">
               <input type="checkbox" name="publish" value="on"{% if prefs.publish %} checked{% endif %}>
@@ -280,6 +281,7 @@
                 <strong>Posts publicados</strong>
                 <small>Reels, Story ou Foto</small>
               </span>
+              <span class="notify-pref-switch" aria-hidden="true"></span>
             </label>
             <label class="notify-pref-row">
               <input type="checkbox" name="account_offline" value="on"{% if prefs.account_offline %} checked{% endif %}>
@@ -287,6 +289,7 @@
                 <strong>Conta fora do ar</strong>
                 <small>Sessão / queda</small>
               </span>
+              <span class="notify-pref-switch" aria-hidden="true"></span>
             </label>
             <label class="notify-pref-row">
               <input type="checkbox" name="errors" value="on"{% if prefs.errors %} checked{% endif %}>
@@ -294,6 +297,7 @@
                 <strong>Erros de publicação</strong>
                 <small>Falha ao postar</small>
               </span>
+              <span class="notify-pref-switch" aria-hidden="true"></span>
             </label>
             <label class="notify-pref-row">
               <input type="checkbox" name="desktop" value="on"{% if prefs.desktop %} checked{% endif %}>
@@ -301,6 +305,7 @@
                 <strong>Navegador / celular</strong>
                 <small>Push nativo</small>
               </span>
+              <span class="notify-pref-switch" aria-hidden="true"></span>
             </label>
           </div>
 

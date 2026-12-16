@@ -82,7 +82,19 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
  * Border beam — feixe branco/prata só no contorno (mask ~1.25px).
  * Ângulo/opacidade controlados por JS (surge → desliza → some → pausa → outro canto).
  */
-.og-glass-card::after {
+.og-glass-card::after,
+.pf-card::after,
+.ib2-card::after,
+.form-card::after,
+.panel::after,
+.dash-glow-card::after,
+.shark-kpi-card::after,
+.shark-card::after,
+.shark-chart-card::after,
+.rtm-card::after,
+.members-card::after,
+.modal-card::after,
+.billing-lock-card::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -120,7 +132,13 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
 /* Fallback CSS se o JS não rodar: feixe lento + pausa (não gira 360º forever) */
 .ib2-kpi .og-glass-card:not([data-beam-js])::after,
 .ib2-reels-main .og-glass-card:not([data-beam-js])::after,
-.ib2-bottom .og-glass-card:not([data-beam-js])::after {
+.ib2-bottom .og-glass-card:not([data-beam-js])::after,
+.pf-card:not([data-beam-js])::after,
+.ib2-card:not([data-beam-js])::after,
+.form-card:not([data-beam-js])::after,
+.panel:not([data-beam-js])::after,
+.members-card:not([data-beam-js])::after,
+.og-glass-card:not([data-beam-js])::after {
   --og-beam-opacity: 1;
   opacity: 0.8;
   animation: og-beam-pulse 7.5s ease-in-out infinite;
@@ -151,7 +169,13 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   .ib2-bottom .og-glass-card::after,
   .ib2-kpi .og-glass-card:not([data-beam-js])::after,
   .ib2-reels-main .og-glass-card:not([data-beam-js])::after,
-  .ib2-bottom .og-glass-card:not([data-beam-js])::after {
+  .ib2-bottom .og-glass-card:not([data-beam-js])::after,
+  .pf-card::after,
+  .ib2-card::after,
+  .form-card::after,
+  .panel::after,
+  .members-card::after,
+  .og-glass-card::after {
     animation: none;
     opacity: 0.35;
     --og-beam-angle: 210deg;
@@ -1486,3 +1510,16 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   z-index: 80;
   margin: 0;
 }
+
+.modal-card, .billing-lock-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.modal-card > *, .billing-lock-card > * { position: relative; z-index: 2; }
+.rtm-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.rtm-card > * { position: relative; z-index: 2; }

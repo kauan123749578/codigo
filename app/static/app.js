@@ -270,9 +270,25 @@
     });
   }
 
+  const CARD_BEAM_SEL = [
+    ".og-glass-card",
+    ".pf-card",
+    ".ib2-card",
+    ".form-card",
+    ".panel",
+    ".dash-glow-card",
+    ".shark-kpi-card",
+    ".shark-card",
+    ".shark-chart-card",
+    ".rtm-card",
+    ".members-card",
+    ".modal-card",
+    ".billing-lock-card",
+  ].join(", ");
+
   function stopIb2CardBeams(scope) {
     const root = scope || document;
-    root.querySelectorAll(".ib2-kpi .og-glass-card[data-beam-timer], .ib2-reels-main .og-glass-card[data-beam-timer], .ib2-bottom .og-glass-card[data-beam-timer]").forEach((card) => {
+    root.querySelectorAll(CARD_BEAM_SEL.split(", ").map((s) => s + "[data-beam-timer]").join(", ")).forEach((card) => {
       const id = Number(card.dataset.beamTimer || 0);
       if (id) clearTimeout(id);
       delete card.dataset.beamTimer;
@@ -282,7 +298,7 @@
 
   function startIb2CardBeams(scope) {
     const root = scope || document;
-    const cards = root.querySelectorAll(".ib2-kpi .og-glass-card, .ib2-reels-main .og-glass-card, .ib2-bottom .og-glass-card");
+    const cards = root.querySelectorAll(CARD_BEAM_SEL);
     if (!cards.length) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       cards.forEach((card) => {
@@ -342,9 +358,9 @@
 
   function runIb2DashboardBoot(root) {
     const scope = root || document.getElementById("app-content") || document;
-    if (!scope.querySelector || !scope.querySelector(".ib2")) return;
     stopIb2CardBeams(document);
-    startIb2CardBeams(scope);
+    startIb2CardBeams(document);
+    if (!scope.querySelector || !scope.querySelector(".ib2")) return;
     const nodes = scope.querySelectorAll(".ib2 [data-count-up]");
     if (!nodes.length) return;
     function easeOut(t) {
@@ -4324,6 +4340,7 @@
   }
 
   initPage();
+  runIb2DashboardBoot(document.getElementById("app-content") || document);
 
   const canvas = document.getElementById("login-rays");
   if (canvas) {

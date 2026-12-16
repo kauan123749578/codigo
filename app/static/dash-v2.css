@@ -1611,6 +1611,9 @@ body:has(.ib2) #privacy-blur-btn {
 }
 
 .ib2-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background:
@@ -1623,6 +1626,7 @@ body:has(.ib2) #privacy-blur-btn {
   flex-direction: column;
   transition: border-color 0.2s;
 }
+.ib2-card > * { position: relative; z-index: 2; }
 .ib2-card:hover {
   border-color: rgba(255, 255, 255, 0.12);
 }

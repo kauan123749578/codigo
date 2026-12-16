@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Área de membros — zayonflow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/dash-v2.css?v=71" />
+{% endblock %}
+{% block content %}
+<div class="members-page">
+  <div class="ib2-stars" aria-hidden="true"></div>
+
+  <div class="page-header">
+    <div>
+      <h2>Área de membros</h2>
+      <p class="muted page-header-sub">Assista aos vídeos da plataforma e veja como usar o ZayonFlow</p>
+    </div>
+  </div>
+
+  {% if videos %}
+  <div class="members-grid">
+    {% for video in videos %}
+    <article class="members-card">
+      <div class="members-card__head">
+        <div class="pf-sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
+        </div>
+        <div>
+          <h3>{{ video.title }}</h3>
+          <p class="muted">Vídeo da plataforma</p>
+        </div>
+      </div>
+      <div class="members-player">
+        <video controls playsinline preload="metadata" src="{{ video.src }}">
+          Seu navegador não reproduz este vídeo.
+        </video>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <section class="members-card members-card--empty">
+    <div class="members-card__head">
+      <div class="pf-sec-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
+      </div>
+      <div>
+        <h3>Nenhum vídeo ainda</h3>
+        <p class="muted">Os vídeos da plataforma aparecem aqui assim que forem publicados.</p>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

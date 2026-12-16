@@ -90,6 +90,10 @@ PROJETO_PLATAFORMA_BOT_VENDAS_TELEGRAM.md
 !app/static/pwa-icon-512-maskable.png
 !app/static/reels-emojis/*.png
 !app/static/landing/*.jpg
+!app/static/members/*.mp4
+!app/static/members/*.webm
+!app/static/members/*.mov
+!app/static/members/*.m4v
 !extension/icons/*.png
 
 _vapid_keys_local.txt

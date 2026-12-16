@@ -1454,5 +1454,5 @@ def dashboard_page(
 
 @router.get("/analytics")
 def analytics_page():
-    """Legado → análise ao vivo Meta."""
-    return RedirectResponse("/api-reels/realtime", status_code=303)
+    """Aba Analytics removida da navegação."""
+    return RedirectResponse("/dashboard", status_code=303)

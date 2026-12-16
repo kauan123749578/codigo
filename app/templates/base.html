@@ -49,8 +49,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=97" />
-  <link rel="stylesheet" href="/static/dashboard.css?v=69" />
+  <link rel="stylesheet" href="/static/style.css?v=98" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=70" />
   {% block head %}{% endblock %}
 </head>
 {% set nav_auth = request.state.auth_user if request.state.view_as_active and request.state.auth_user else user %}
@@ -138,16 +138,16 @@
             <span class="nav-text">Biblioteca de Mídia</span>
           </a>
           <div class="nav-section-label">Relatórios</div>
-          <a href="/api-reels/realtime" class="nav-link" data-nav="/api-reels/realtime">
-            <i data-lucide="chart-no-axes-combined" class="nav-icon"></i>
-            <span class="nav-text">Analytics</span>
-          </a>
           <a href="/logs" class="nav-link" data-nav="/logs">
             <i data-lucide="scroll-text" class="nav-icon"></i>
             <span class="nav-text">Logs</span>
           </a>
 
           <div class="nav-section-label">Conta</div>
+          <a href="/membros" class="nav-link" data-nav="/membros">
+            <i data-lucide="clapperboard" class="nav-icon"></i>
+            <span class="nav-text">Área de membros</span>
+          </a>
           <a href="/perfil" class="nav-link" data-nav="/perfil">
             <i data-lucide="user-round" class="nav-icon"></i>
             <span class="nav-text">Perfil</span>
@@ -286,13 +286,13 @@
         <a href="/automations/media-library" data-nav="/automations/media-library"><i data-lucide="image"></i><span>Biblioteca</span></a>
         <a href="/automations/new/story"><i data-lucide="circle-dot"></i><span>Agendar Story</span></a>
         <div class="drawer-section-label">Relatórios</div>
-        <a href="/api-reels/realtime" data-nav="/api-reels/realtime"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></a>
         <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>
 
         <div class="drawer-section-label">Conta</div>
         <button type="button" class="drawer-refresh" id="drawer-refresh-btn">
           <i data-lucide="rotate-cw"></i><span>Atualizar tela</span>
         </button>
+        <a href="/membros" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Área de membros</span></a>
         <a href="/perfil" data-nav="/perfil"><i data-lucide="user-round"></i><span>Perfil</span></a>
         {% if nav_auth.is_admin %}
         <a href="/admin" data-nav="/admin"><i data-lucide="shield"></i><span>Admin</span></a>
@@ -382,7 +382,7 @@
   {% if _panel_guard_auth and not _panel_guard_auth.is_owner %}
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
-  <script src="/static/app.js?v=174"></script>
+  <script src="/static/app.js?v=175"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
