@@ -189,7 +189,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
-| 2026-12-16 | mobile refresh | No celular o botão de recarregar da topbar saiu. Atualizar a tela é puxar o dedo para baixo em `#app-content` (o scroll não é o `body`, então o refresh nativo do navegador não dispara). O selo AO VIVO saiu da barra de períodos do dashboard. |
+| 2026-12-16 | mobile refresh | No celular o botão de recarregar da topbar saiu. Atualizar a tela é puxar o dedo para baixo em `#app-content` (o scroll não é o `body`, então o refresh nativo do navegador não dispara). O selo AO VIVO saiu da barra de períodos do dashboard. No celular o grupo Hoje/Ontem/7d/30d não pode usar `flex: 1`, senão o card estica a faixa inteira. |
 | 2026-12-16 | contas extras | Compra de contas extras em `/billing/contas-extras`. PIX usa `plan_id=extra-{qtd}` e `cycle=x`. Webhook soma em `users.extra_accounts` e **não** chama `_apply_plan`. Limite efetivo = base do plano + extras. Renovar plano não zera extras. Admin busca por usuário/Gmail. Topbar: WhatsApp `wa.me/5521985126480`. |
 | 2026-12-16 | sem aviso Instagrapi | Painel web não usa mais Instagrapi. Removido o aviso e a revogação que abriam outra sessão de banco em cada HTML autenticado. Não reintroduzir `_inject_instagrapi_down_notice` no `TemplateResponse`. |
 | 2026-12-16 | perf SPA/dash | Navegação SPA (`X-Partial: 1`) passa a receber só topbar + `#app-content`. `GET /dashboard` entrega shell; KPIs/listas vêm de `/api/dashboard/panel`. SSE do log e timers do cofre fecham ao trocar de rota. Estático versionado: cache longo e sem gravar CSRF na sessão. Dia BRT / `PublishLog` inalterados. |

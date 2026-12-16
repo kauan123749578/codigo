@@ -3619,7 +3619,9 @@ body.is-billing-locked .view-as-banner {
     border-radius: 999px;
   }
   .ib2-periods--bar {
-    flex: 1;
+    flex: 0 1 auto;
+    width: max-content;
+    max-width: 100%;
     min-width: 0;
     overflow-x: auto;
   }
