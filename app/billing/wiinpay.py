@@ -96,9 +96,10 @@ def _pick_qr_image(raw: dict[str, Any], root: dict[str, Any] | None = None) -> s
 
 
 def _pick_id(raw: dict[str, Any], root: dict[str, Any] | None = None) -> str:
+    """A consulta usa paymentId. O campo id interno da WiinPay não serve no GET /payment/list."""
     root = root or {}
     for src in (raw, root):
-        for key in ("id", "payment_id", "paymentId", "transaction_id"):
+        for key in ("paymentId", "payment_id", "transaction_id", "id"):
             val = src.get(key)
             if val is not None and str(val).strip():
                 return str(val).strip()
@@ -197,6 +198,18 @@ def is_paid_status(status: object) -> bool:
     return s in _PAID_STATUSES
 
 
+def snapshot_is_paid(snap: dict[str, Any]) -> bool:
+    """Pago só com status confirmado, flag paid, ou endToEndId de PIX já liquidado."""
+    if is_paid_status(snap.get("status")):
+        return True
+    if snap.get("paid") is True:
+        return True
+    end_to_end = str(snap.get("end_to_end_id") or "").strip()
+    status = str(snap.get("status") or "").strip().lower()
+    blocked = {"", "pending", "expired", "refunded", "failed", "canceled", "cancelled"}
+    return bool(end_to_end) and status not in blocked
+
+
 def parse_payment_event(body: dict[str, Any]) -> tuple[bool, Optional[str], Optional[str]]:
     """Retorna (paid, external_id, provider_tx_id)."""
     if not isinstance(body, dict):
@@ -265,6 +278,7 @@ def fetch_payment(payment_id: str) -> dict[str, Any]:
                 headers={
                     "Accept": "application/json",
                     "Authorization": f"Bearer {_api_key()}",
+                    "User-Agent": "ZayonFlow/1.0",
                 },
             )
     except httpx.HTTPError as exc:
@@ -311,10 +325,15 @@ def consult_snapshot(data: dict[str, Any]) -> dict[str, Any]:
         or raw.get("external_id")
         or data.get("external_id")
     )
+    paid_flag = raw.get("paid")
+    if paid_flag is None:
+        paid_flag = data.get("paid")
     return {
         "status": raw.get("status") or data.get("status") or "",
         "value": charged,
         "currency": str(currency).strip() if currency else "",
         "payment_id": str(raw.get("paymentId") or raw.get("payment_id") or _pick_id(raw, data) or ""),
         "external_id": str(external_id).strip() if external_id else "",
+        "paid": paid_flag is True,
+        "end_to_end_id": str(raw.get("endToEndId") or raw.get("end_to_end_id") or "").strip(),
     }

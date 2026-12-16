@@ -268,6 +268,48 @@ def test_wiinpay_nested_consult_activates_when_net_value_is_lower(client, monkey
     assert user.extra_accounts == 2
 
 
+def test_wiinpay_consults_payment_id_when_stored_id_is_not_consultable(client, monkeypatch):
+    monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
+    db = SessionLocal()
+    try:
+        user = _user(db, "wh_alt_id")
+        payment = _payment(db, user, external_id="zf-alt-1", tx_id="id-interno-nao-consulta")
+        payment.response_json = json.dumps(
+            {"raw": {"data": {"paymentId": "261216-consulta-ok"}}}
+        )
+        db.add(payment)
+        db.commit()
+        payment_id = payment.id
+    finally:
+        db.close()
+
+    def _fetch(payment_id: str):
+        if payment_id != "261216-consulta-ok":
+            raise wiinpay.WiinPayError("Consulta WiinPay indisponível", code="LOOKUP_FAILED", status=404)
+        return {
+            "data": {
+                "message": "Seu pagamento foi encontrado com sucesso.",
+                "payment": {
+                    "paymentId": "261216-consulta-ok",
+                    "status": "PAID",
+                    "value": 2.87,
+                    "total": 10.0,
+                    "metadata": {"external_id": "zf-alt-1"},
+                },
+            }
+        }
+
+    monkeypatch.setattr(wiinpay, "fetch_payment", _fetch)
+    resp = client.post(
+        "/webhooks/wiinpay?wh=" + FAKE_SECRET,
+        json=_body("zf-alt-1", "id-interno-nao-consulta"),
+    )
+    assert resp.status_code == 200
+    payment, user = _reload(payment_id)
+    assert payment.paid is True
+    assert user.extra_accounts == 2
+
+
 def _fake_create_pix(**kwargs):
     return {
         "id": "pay_guest_flow",

@@ -1235,6 +1235,36 @@ def _mark_payment_status(db: Session, payment: PlanPayment, status: str) -> None
             _sqlite_payment_lock.release()
 
 
+def _wiinpay_consult_ids(payment: PlanPayment, tx_id: str | None = None) -> list[str]:
+    """Ids que a consulta GET /payment/list/{paymentId} aceita. O id do webhook pode ser outro."""
+    found: list[str] = []
+
+    def _add(value: object) -> None:
+        text = str(value or "").strip()
+        if text and text not in found:
+            found.append(text)
+
+    _add(payment.provider_tx_id)
+    _add(tx_id)
+    raw_text = payment.response_json or ""
+    if raw_text:
+        try:
+            stored = json.loads(raw_text)
+        except Exception:
+            stored = None
+        if isinstance(stored, dict):
+            _add(stored.get("paymentId"))
+            _add(stored.get("id"))
+            raw = stored.get("raw") if isinstance(stored.get("raw"), dict) else stored
+            data = raw.get("data") if isinstance(raw.get("data"), dict) else raw
+            if isinstance(data, dict):
+                _add(data.get("paymentId"))
+                payment_obj = data.get("payment") if isinstance(data.get("payment"), dict) else None
+                if payment_obj:
+                    _add(payment_obj.get("paymentId"))
+    return found
+
+
 def _confirm_wiinpay_payment(
     request: Request,
     db: Session,
@@ -1245,19 +1275,36 @@ def _confirm_wiinpay_payment(
     """Reconsulta a WiinPay e só então ativa. Não confia no JSON do webhook."""
     if payment.paid:
         return "already"
-    consult_id = (payment.provider_tx_id or tx_id or "").strip()
-    if not consult_id:
+    consult_ids = _wiinpay_consult_ids(payment, tx_id)
+    if not consult_ids:
         return "unavailable"
-    try:
-        consulted = wiinpay.fetch_payment(consult_id)
-    except wiinpay.WiinPayError:
+    consulted = None
+    consult_id = ""
+    for candidate in consult_ids:
+        try:
+            consulted = wiinpay.fetch_payment(candidate)
+            consult_id = candidate
+            break
+        except wiinpay.WiinPayError as exc:
+            log.warning(
+                "wiinpay consult failed payment=%s http=%s",
+                payment.id,
+                getattr(exc, "status", None),
+            )
+    if not isinstance(consulted, dict) or not consult_id:
         return "unavailable"
 
-    snap = wiinpay.consult_snapshot(consulted if isinstance(consulted, dict) else {})
+    snap = wiinpay.consult_snapshot(consulted)
     consulted_id = str(snap.get("payment_id") or "").strip()
-    if consulted_id and payment.provider_tx_id and consulted_id != payment.provider_tx_id:
-        return "unavailable"
-    if not wiinpay.is_paid_status(snap.get("status")):
+    snap_ext = str(snap.get("external_id") or "").strip()
+    known_ids = {consult_id, (payment.provider_tx_id or "").strip()}
+    if consulted_id and consulted_id not in known_ids:
+        if snap_ext and snap_ext == payment.external_id:
+            payment.provider_tx_id = consulted_id
+            db.add(payment)
+        else:
+            return "unavailable"
+    if not wiinpay.snapshot_is_paid(snap):
         return "unpaid"
 
     confirmed = _as_money(snap.get("value"))
