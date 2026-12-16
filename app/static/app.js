@@ -408,6 +408,8 @@
     }
     if (!appContent) { window.location.href = url; return; }
 
+    stopPageRuntime();
+
     // Cancela navegação SPA anterior (evita sidebar "travada" com fetch pendurado).
     if (navAbort) {
       try { navAbort.abort(); } catch (_) {}
@@ -817,6 +819,8 @@
   function initWebPush() {
     const buttons = document.querySelectorAll("[data-push-btn]");
     buttons.forEach((btn) => {
+      if (btn.dataset.pushBound === "1") return;
+      btn.dataset.pushBound = "1";
       btn.addEventListener("click", async (e) => {
         e.stopPropagation();
         await activateWebPush(btn);
@@ -827,9 +831,18 @@
     const later = document.getElementById("zf-push-later");
     const laterBtn = document.getElementById("zf-install-later");
     const close = document.getElementById("zf-push-close");
-    if (later) later.addEventListener("click", () => dismissPushModal(true));
-    if (laterBtn) laterBtn.addEventListener("click", () => dismissPushModal(true));
-    if (close) close.addEventListener("click", () => dismissPushModal(true));
+    if (later && later.dataset.pushBound !== "1") {
+      later.dataset.pushBound = "1";
+      later.addEventListener("click", () => dismissPushModal(true));
+    }
+    if (laterBtn && laterBtn.dataset.pushBound !== "1") {
+      laterBtn.dataset.pushBound = "1";
+      laterBtn.addEventListener("click", () => dismissPushModal(true));
+    }
+    if (close && close.dataset.pushBound !== "1") {
+      close.dataset.pushBound = "1";
+      close.addEventListener("click", () => dismissPushModal(true));
+    }
 
     if ("Notification" in window && Notification.permission === "granted") {
       navigator.serviceWorker.register("/sw.js?v=3", { scope: "/" }).then(() => {
@@ -2829,6 +2842,84 @@
   }
 
   let dashActivityCleanup = null;
+  let dashPanelAbort = null;
+
+  function stopPageRuntime() {
+    if (dashPanelAbort) {
+      try { dashPanelAbort.abort(); } catch (_) {}
+      dashPanelAbort = null;
+    }
+    if (typeof dashActivityCleanup === "function") {
+      try { dashActivityCleanup(); } catch (_) {}
+      dashActivityCleanup = null;
+    }
+    if (window.__vaultPoll) {
+      clearInterval(window.__vaultPoll);
+      window.__vaultPoll = null;
+    }
+    if (window.__vaultTick) {
+      clearInterval(window.__vaultTick);
+      window.__vaultTick = null;
+    }
+    stopIb2CardBeams(document);
+    if (window.__pageInitRaf) {
+      cancelAnimationFrame(window.__pageInitRaf);
+      window.__pageInitRaf = 0;
+    }
+  }
+
+  async function hydrateDashboardPanel() {
+    const root = document.querySelector(".ib2[data-dash-lazy='1']");
+    if (!root) return;
+    if (dashPanelAbort) {
+      try { dashPanelAbort.abort(); } catch (_) {}
+    }
+    dashPanelAbort = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const days = root.getAttribute("data-chart-days") || "7";
+    const mounts = {
+      kpi: document.getElementById("dash-kpi-mount"),
+      chart: document.getElementById("dash-chart-mount"),
+      live: document.getElementById("dash-live-mount"),
+      activity: document.getElementById("dash-activity-mount"),
+      problems: document.getElementById("dash-problems-mount"),
+      accounts: document.getElementById("dash-accounts-mount"),
+      failures: document.getElementById("dash-failures-mount"),
+    };
+    try {
+      const res = await fetch("/api/dashboard/panel?days=" + encodeURIComponent(days), {
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "fetch" },
+        signal: dashPanelAbort ? dashPanelAbort.signal : undefined,
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const html = await res.text();
+      if (!document.body.contains(root)) return;
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      Object.keys(mounts).forEach((key) => {
+        const mount = mounts[key];
+        const source = doc.querySelector('[data-dash-mount="' + key + '"]');
+        if (!mount || !source) return;
+        mount.innerHTML = source.innerHTML;
+        if (key === "activity") {
+          const card = document.getElementById("dashActivityCard");
+          if (card) {
+            card.dataset.latestId = source.getAttribute("data-latest-id") || "0";
+            card.dataset.bound = "0";
+          }
+        }
+      });
+      root.dataset.dashLazy = "0";
+      initLucide(root);
+      initDashActivityFeed();
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      if (!document.body.contains(root)) return;
+      const kpi = mounts.kpi;
+      if (kpi) {
+        kpi.innerHTML = '<div class="og-empty">Não foi possível carregar o painel agora.</div>';
+      }
+    }
+  }
 
   function initDashActivityFeed() {
     if (typeof dashActivityCleanup === "function") {
@@ -3078,7 +3169,11 @@
       if (e.target === rankModal) closeRankModal();
     });
     loadDashboardRank();
-    initDashActivityFeed();
+    if (document.querySelector(".ib2[data-dash-lazy='1']")) {
+      hydrateDashboardPanel();
+    } else {
+      initDashActivityFeed();
+    }
   }
 
   const directUploadConcurrency = 6;

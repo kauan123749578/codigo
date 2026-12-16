@@ -116,7 +116,9 @@ def create_app() -> FastAPI:
             return JSONResponse({"detail": "Not found"}, status_code=404)
 
         # Só em GET: em POST, ensure antes do validate trocava o token se a sessão sumiu.
-        if request.method in ("GET", "HEAD", "OPTIONS"):
+        # Estático versionado não precisa renovar CSRF; gravar sessão aqui impedia cache.
+        path = request.url.path or "/"
+        if request.method in ("GET", "HEAD", "OPTIONS") and not path.startswith("/static/"):
             try:
                 ensure_csrf_token(request)
             except Exception:
@@ -136,6 +138,34 @@ def create_app() -> FastAPI:
                         return csrf_forbidden_response(request)
 
         response = await call_next(request)
+        if (
+            request.method == "GET"
+            and request.headers.get("x-partial") == "1"
+            and response.status_code == 200
+            and "text/html" in (response.headers.get("content-type") or "").lower()
+        ):
+            # BaseHTTPMiddleware entrega um stream, sem .body.
+            chunks: list[bytes] = []
+            body = getattr(response, "body", None)
+            if body:
+                chunks.append(body)
+            else:
+                async for chunk in response.body_iterator:
+                    chunks.append(chunk)
+            raw = b"".join(chunks)
+            from app.partial_html import build_spa_partial
+
+            charset = getattr(response, "charset", None) or "utf-8"
+            partial = build_spa_partial(raw.decode(charset, errors="replace"))
+            payload = partial.encode(charset) if partial else raw
+            rebuilt = HTMLResponse(payload, status_code=response.status_code)
+            rebuilt.raw_headers = [
+                (key, value)
+                for key, value in response.raw_headers
+                if key.lower() != b"content-length"
+            ]
+            rebuilt.headers["content-length"] = str(len(payload))
+            response = rebuilt
         security_headers_for(response, production=_settings.is_production)
         # Expõe token para JS (não é secreto além da sessão HttpOnly cookie)
         try:
@@ -322,7 +352,14 @@ def create_app() -> FastAPI:
                 return FileResponse(path, media_type=media, headers=headers)
         return FileResponse(static_dir / "favicon.svg", media_type="image/svg+xml", headers=headers)
 
-    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    class VersionedStaticFiles(StaticFiles):
+        async def get_response(self, path: str, scope):
+            response = await super().get_response(path, scope)
+            if response.status_code == 200:
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            return response
+
+    app.mount("/static", VersionedStaticFiles(directory=static_dir), name="static")
 
     app.include_router(auth.router)
     app.include_router(billing.router)

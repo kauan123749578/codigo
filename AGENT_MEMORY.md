@@ -150,6 +150,8 @@ Redeploy Fase 2: **web** + **worker-publish** + **worker-misc** + **beat** (Cele
 
 Timezone helpers: `_brt_day_bounds`, `_utc_naive`, `_brt_date_from_db`, `brt_now()` em `app/routes/dashboard.py` / `app/utils/timezone.py`.
 
+Carga do painel: `GET /dashboard` usa `_dashboard_shell_context` (sem as queries pesadas). O HTML marca `data-dash-lazy="1"` e o `app.js` busca `/api/dashboard/panel`, que chama `_dashboard_context`. Não voltar a montar o painel inteiro no GET só para “simplificar”. SPA com `X-Partial: 1` não deve voltar a baixar sidebar + scripts da página inteira.
+
 ---
 
 ## Deploy Railway (checklist)
@@ -187,6 +189,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-16 | perf SPA/dash | Navegação SPA (`X-Partial: 1`) passa a receber só topbar + `#app-content`. `GET /dashboard` entrega shell; KPIs/listas vêm de `/api/dashboard/panel`. SSE do log e timers do cofre fecham ao trocar de rota. Estático versionado: cache longo e sem gravar CSRF na sessão. Dia BRT / `PublishLog` inalterados. |
 | 2026-12-16 | admin UI | Dono/admin: plano **Ilimitado**. Admin sem badges/botões Instagrapi. Menu Gerenciar em overlay (`position:fixed`); scroll **dentro** do menu não fecha. Dar plano pelo `/admin`. Deploy real = `instablack`. |
 | 2026-12-16 | membros/intervalo | Vídeo aula só via `/membros/video/...` (login); `/static/members/*.mp4` = 404. Título: “Como criar app e conectar a conta na Zayon”. Calendário de dias some em intervalo/postar agora. Intervalo pode ter início BRT (`interval_start_at`). |
 | 2026-12-15 | fix Meta host | Insights Unificado usava `graph.instagram.com` → falso “Sessão expirada” / Cannot parse. `unified` em metrics/insights/permalink; revive se métricas OK; recover Redis `v2`. Redeploy **web + worker-misc**. |

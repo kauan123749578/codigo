@@ -1,0 +1,186 @@
+{% set R = reels if reels is defined and reels else {} %}
+<div data-dash-mount="kpi">
+  <article class="og-glass-card ib2-kpi__card" role="listitem">
+    <span class="ib2-kpi__label">Visualizações totais</span>
+    <strong class="ib2-kpi__value">{{ format_count(R.views_total|default(0)) }}</strong>
+    {% if R.views_growth is not none %}
+    <span class="ib2-kpi__hint {% if R.views_growth >= 0 %}is-up{% else %}is-down{% endif %}">
+      {% if R.views_growth >= 0 %}+{% endif %}{{ R.views_growth }}% vs período anterior
+    </span>
+    {% else %}
+    <span class="ib2-kpi__hint">Views de Reels no período</span>
+    {% endif %}
+  </article>
+  <article class="og-glass-card ib2-kpi__card" role="listitem">
+    <span class="ib2-kpi__label">Curtidas</span>
+    <strong class="ib2-kpi__value">{{ format_count(R.likes_total|default(0)) }}</strong>
+    <span class="ib2-kpi__hint">Curtidas no período</span>
+  </article>
+  <article class="og-glass-card ib2-kpi__card" role="listitem">
+    <span class="ib2-kpi__label">Reels publicados</span>
+    <strong class="ib2-kpi__value">{{ format_count(R.reels_published|default(0)) }}</strong>
+    <span class="ib2-kpi__hint">
+      {{ R.active_automations|default(0) }} automação{% if R.active_automations|default(0) != 1 %}ões{% endif %} ativa{% if R.active_automations|default(0) != 1 %}s{% endif %}
+      {% if R.reels_growth is not none %}
+        · {% if R.reels_growth >= 0 %}+{% endif %}{{ R.reels_growth }}%
+      {% endif %}
+    </span>
+  </article>
+  <article class="og-glass-card ib2-kpi__card" role="listitem">
+    <span class="ib2-kpi__label">Novos seguidores</span>
+    <strong class="ib2-kpi__value">
+      {% if R.followers_total is not none %}{{ format_count(R.followers_total) }}{% else %}—{% endif %}
+    </strong>
+    <span class="ib2-kpi__hint">Base atual · contas Meta</span>
+  </article>
+</div>
+<div data-dash-mount="chart">
+  {% if R.chart_line_path %}
+  <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Gráfico de visualizações">
+    <defs>
+      <linearGradient id="ib2ViewsFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="rgba(255,255,255,0.28)"/>
+        <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+      </linearGradient>
+      <linearGradient id="ib2ViewsLine" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#9a9a9a"/>
+        <stop offset="50%" stop-color="#ffffff"/>
+        <stop offset="100%" stop-color="#cfcfcf"/>
+      </linearGradient>
+    </defs>
+    <path class="ib2-chart-area" fill="url(#ib2ViewsFill)" d="{{ R.chart_area_path }}"></path>
+    {% if R.chart_eng_path %}
+    <path class="ib2-chart-eng" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" stroke-dasharray="4 5" d="{{ R.chart_eng_path }}"></path>
+    {% endif %}
+    <path class="ib2-chart-line" fill="none" stroke="url(#ib2ViewsLine)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="{{ R.chart_line_path }}"></path>
+  </svg>
+  <div class="ib2-chart-axis">
+    {% for pt in R.chart %}
+    <span>{{ pt.label }}</span>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="og-empty">Sem visualizações de Reels neste período.</div>
+  {% endif %}
+</div>
+<div data-dash-mount="live">
+  {% if recent_activity %}
+  <ul class="og-timeline ib2-live-feed">
+    {% for log in recent_activity[:8] %}
+    <li class="og-timeline-item">
+      <span class="og-timeline-icon og-timeline-icon--{{ log.status }}">
+        <i data-lucide="{% if log.status == 'success' %}check{% elif log.status == 'failed' %}x{% else %}minus{% endif %}"></i>
+      </span>
+      <div class="og-timeline-body">
+        <strong>
+          {% if log.status == 'success' and (log.content_type or '') == 'reel' %}Reel publicado
+          {% elif log.status == 'success' %}Publicação ok
+          {% elif log.status == 'failed' %}Falha ao publicar
+          {% else %}Ignorada{% endif %}
+          · <span class="ig-handle">@{{ log.account.username if log.account else '?' }}</span>
+        </strong>
+        <span>
+          {% if log.automation %}{{ log.automation.name }} · {% endif %}
+          {{ log.created_at | relative_brt if log.created_at else '' }}
+        </span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="og-empty">Nenhuma atividade ainda. Publique um Reel ou ative uma automação.</div>
+  {% endif %}
+</div>
+<div data-dash-mount="activity" data-latest-id="{{ latest_log_id or 0 }}">
+  {% if recent_activity %}
+  <div class="og-empty" id="dashActivityEmpty" hidden>Nenhuma atividade registrada ainda. Publicações aparecem aqui automaticamente.</div>
+  <ul class="og-timeline" id="dashActivityFeed">
+    {% for log in recent_activity[:12] %}
+    <li class="og-timeline-item" data-log-id="{{ log.id }}">
+      <span class="og-timeline-icon og-timeline-icon--{{ log.status }}">
+        <i data-lucide="{% if log.status == 'success' %}check{% elif log.status == 'failed' %}x{% else %}minus{% endif %}"></i>
+      </span>
+      <div class="og-timeline-body">
+        <strong>
+          <span class="ig-handle">@{{ log.account.username if log.account else '?' }}</span>
+          {% if log.automation %} · {{ log.automation.name }}{% endif %}
+        </strong>
+        <span>{{ log.created_at | localtime('%d/%m %H:%M') if log.created_at else '' }}{% if log.status == 'failed' and log.error %} — {{ log.error[:72] }}{% endif %}</span>
+      </div>
+      <span class="og-badge og-timeline-badge {% if log.status == 'success' %}badge-green{% elif log.status == 'failed' %}badge-red{% else %}badge-yellow{% endif %}">
+        {% if log.status == 'success' %}Sucesso{% elif log.status == 'failed' %}Erro{% else %}Ignorada{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="og-empty" id="dashActivityEmpty">Nenhuma atividade ainda. Conecte uma conta e crie uma automação — o log atualiza em tempo real. <a href="/accounts" class="og-link" data-nav="/accounts">Adicionar conta</a></div>
+  <ul class="og-timeline" id="dashActivityFeed" hidden></ul>
+  {% endif %}
+</div>
+<div data-dash-mount="problems">
+  {% if problem_accounts %}
+  <ul class="og-dash-list og-problems-list">
+    {% for row in problem_accounts[:10] %}
+    <li class="og-dash-list-item">
+      <div class="og-dash-list-body">
+        <strong class="ig-handle">@{{ row.account.username }}</strong>
+        <span>{{ row.hint }}</span>
+      </div>
+      <span class="og-badge {{ status_badge_class(row.status) }}">{{ status_label(row.status) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="og-empty">
+    Nenhuma conta com problema agora.
+    <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Ver contas</a>
+  </div>
+  {% endif %}
+</div>
+<div data-dash-mount="accounts">
+  {% if accounts_data %}
+  <ol class="og-rank-list og-accounts-rank-list">
+    {% for item in accounts_data[:12] %}
+    {% set acc = item.account %}
+    <li class="og-rank-row og-account-rank-row" title="@{{ acc.username }} · {{ item.publish_count }} publicações">
+      <div class="og-rank-avatar og-account-avatar og-account-avatar--{{ acc.status }}{% if acc.profile_pic_url %} og-rank-avatar--photo{% endif %}">
+        {% if acc.profile_pic_url %}
+        <img src="{{ acc.profile_pic_url | signed_media }}" alt="" class="og-rank-avatar-img" loading="lazy" referrerpolicy="no-referrer">
+        {% else %}
+        {{ acc.username[0]|upper }}
+        {% endif %}
+      </div>
+      <div class="og-rank-info">
+        <strong class="ig-handle">@{{ acc.username }}</strong>
+        <span>{{ status_label(acc.status) }}</span>
+      </div>
+      <span class="og-rank-score">{{ item.publish_count }} post{% if item.publish_count != 1 %}s{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="og-empty">Nenhuma conta conectada.<br><a href="/accounts" data-nav="/accounts" class="og-link">Conectar agora</a></div>
+  {% endif %}
+</div>
+<div data-dash-mount="failures">
+  {% if recent_failures %}
+  <ul class="og-timeline">
+    {% for log in recent_failures[:8] %}
+    <li class="og-timeline-item">
+      <span class="og-timeline-icon og-timeline-icon--failed"><i data-lucide="x"></i></span>
+      <div class="og-timeline-body">
+        <strong>
+          <span class="ig-handle">@{{ log.account.username if log.account else '?' }}</span>
+          {% if log.automation %} · {{ log.automation.name }}{% endif %}
+        </strong>
+        <span>{{ (log.error or 'Falha')[:120] }}</span>
+      </div>
+      <span class="og-badge badge-red">Erro</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="og-empty">Nenhuma falha recente. Veja o <a href="/logs" class="og-link" data-nav="/logs">Log</a>.</div>
+  {% endif %}
+</div>

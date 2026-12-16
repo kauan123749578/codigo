@@ -1446,10 +1446,30 @@ def dashboard_page(
         return RedirectResponse("/login", status_code=303)
 
     chart_days = _parse_chart_days(days)
-    ctx = _dashboard_context(db, user, chart_days)
+    # HTML leve: números e listas entram depois por /api/dashboard/panel.
+    ctx = _dashboard_shell_context(chart_days)
     ctx["request"] = request
     ctx["user"] = user
     return templates.TemplateResponse("dashboard.html", ctx)
+
+
+@router.get("/api/dashboard/panel")
+def api_dashboard_panel(
+    request: Request,
+    days: int = 7,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """KPIs, gráfico e listas do painel, depois do HTML inicial."""
+    chart_days = _parse_chart_days(days)
+    ctx = _dashboard_context(db, user, chart_days)
+    ctx["request"] = request
+    ctx["user"] = user
+    return templates.TemplateResponse(
+        "partials/dashboard_panel.html",
+        ctx,
+        headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},
+    )
 
 
 @router.get("/analytics")

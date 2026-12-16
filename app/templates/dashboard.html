@@ -27,8 +27,9 @@
 {% block content %}
 {% set dash_empty = (accounts_count|default(0) == 0) %}
 {% set R = reels if reels is defined and reels else {} %}
+{% set dash_lazy = dash_lazy|default(false) %}
 
-<div class="ib2">
+<div class="ib2" data-dash-lazy="{% if dash_lazy %}1{% else %}0{% endif %}" data-chart-days="{{ chart_days }}">
   <div class="ib2-stars" aria-hidden="true"></div>
   <div class="ib2-mark" aria-hidden="true">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="520" height="520">
@@ -37,7 +38,29 @@
   </div>
 
   <section class="ib2-overview" id="ib2-hero">
-    <div class="ib2-kpi" role="list">
+    <div class="ib2-kpi" id="dash-kpi-mount" role="list">
+      {% if dash_lazy %}
+      <article class="og-glass-card ib2-kpi__card" role="listitem">
+        <span class="ib2-kpi__label">Visualizações totais</span>
+        <strong class="ib2-kpi__value">—</strong>
+        <span class="ib2-kpi__hint">Carregando…</span>
+      </article>
+      <article class="og-glass-card ib2-kpi__card" role="listitem">
+        <span class="ib2-kpi__label">Curtidas</span>
+        <strong class="ib2-kpi__value">—</strong>
+        <span class="ib2-kpi__hint">Carregando…</span>
+      </article>
+      <article class="og-glass-card ib2-kpi__card" role="listitem">
+        <span class="ib2-kpi__label">Reels publicados</span>
+        <strong class="ib2-kpi__value">—</strong>
+        <span class="ib2-kpi__hint">Carregando…</span>
+      </article>
+      <article class="og-glass-card ib2-kpi__card" role="listitem">
+        <span class="ib2-kpi__label">Novos seguidores</span>
+        <strong class="ib2-kpi__value">—</strong>
+        <span class="ib2-kpi__hint">Carregando…</span>
+      </article>
+      {% else %}
       <article class="og-glass-card ib2-kpi__card" role="listitem">
         <span class="ib2-kpi__label">Visualizações totais</span>
         <strong class="ib2-kpi__value">{{ format_count(R.views_total|default(0)) }}</strong>
@@ -71,6 +94,7 @@
         </strong>
         <span class="ib2-kpi__hint">Base atual · contas Meta</span>
       </article>
+      {% endif %}
     </div>
   </section>
 
@@ -90,8 +114,10 @@
           <span><i class="ib2-chart-legend__eng"></i> Engajamento</span>
         </div>
       </div>
-      <div class="ib2-chart-wrap">
-        {% if R.chart_line_path %}
+      <div class="ib2-chart-wrap" id="dash-chart-mount">
+        {% if dash_lazy %}
+        <div class="og-empty">Carregando gráfico…</div>
+        {% elif R.chart_line_path %}
         <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Gráfico de visualizações">
           <defs>
             <linearGradient id="ib2ViewsFill" x1="0" y1="0" x2="0" y2="1">
@@ -129,7 +155,10 @@
         </div>
         <a href="/logs" class="og-link" data-nav="/logs">Ver todos</a>
       </div>
-      {% if recent_activity %}
+      <div id="dash-live-mount">
+      {% if dash_lazy %}
+      <div class="og-empty">Carregando atividade…</div>
+      {% elif recent_activity %}
       <ul class="og-timeline ib2-live-feed">
         {% for log in recent_activity[:8] %}
         <li class="og-timeline-item">
@@ -155,6 +184,7 @@
       {% else %}
       <div class="og-empty">Nenhuma atividade ainda. Publique um Reel ou ative uma automação.</div>
       {% endif %}
+      </div>
     </article>
   </section>
 
@@ -168,7 +198,11 @@
         </div>
         <a href="/logs" class="og-link" data-nav="/logs">Ver todos</a>
       </div>
-      {% if recent_activity %}
+      <div id="dash-activity-mount">
+      {% if dash_lazy %}
+      <div class="og-empty" id="dashActivityEmpty">Carregando log…</div>
+      <ul class="og-timeline" id="dashActivityFeed" hidden></ul>
+      {% elif recent_activity %}
       <div class="og-empty" id="dashActivityEmpty" hidden>Nenhuma atividade registrada ainda. Publicações aparecem aqui automaticamente.</div>
       <ul class="og-timeline" id="dashActivityFeed">
         {% for log in recent_activity[:12] %}
@@ -193,6 +227,7 @@
       <div class="og-empty" id="dashActivityEmpty">Nenhuma atividade ainda. Conecte uma conta e crie uma automação — o log atualiza em tempo real. <a href="/accounts" class="og-link" data-nav="/accounts">Adicionar conta</a></div>
       <ul class="og-timeline" id="dashActivityFeed" hidden></ul>
       {% endif %}
+      </div>
     </article>
 
     <article class="og-glass-card og-warmup-panel og-problems-panel">
@@ -203,7 +238,10 @@
         </div>
         <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Gerenciar</a>
       </div>
-      {% if problem_accounts %}
+      <div id="dash-problems-mount">
+      {% if dash_lazy %}
+      <div class="og-empty">Carregando contas…</div>
+      {% elif problem_accounts %}
       <ul class="og-dash-list og-problems-list">
         {% for row in problem_accounts[:10] %}
         <li class="og-dash-list-item">
@@ -221,6 +259,7 @@
         <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Ver contas</a>
       </div>
       {% endif %}
+      </div>
     </article>
 
     <article class="og-glass-card og-top-players-shark ib2-panel--rank" id="rankCard">
@@ -248,7 +287,10 @@
         <h2 class="og-card-title"><i data-lucide="instagram" class="inline-icon"></i> Contas conectadas</h2>
         <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Gerenciar</a>
       </div>
-      {% if accounts_data %}
+      <div id="dash-accounts-mount">
+      {% if dash_lazy %}
+      <div class="og-empty">Carregando contas…</div>
+      {% elif accounts_data %}
       <ol class="og-rank-list og-accounts-rank-list">
         {% for item in accounts_data[:12] %}
         {% set acc = item.account %}
@@ -271,6 +313,7 @@
       {% else %}
       <div class="og-empty">Nenhuma conta conectada.<br><a href="/accounts" data-nav="/accounts" class="og-link">Conectar agora</a></div>
       {% endif %}
+      </div>
     </article>
 
     <article class="og-glass-card og-failed-panel">
@@ -281,7 +324,10 @@
         </div>
         <a href="/logs" class="og-link" data-nav="/logs">Ver logs</a>
       </div>
-      {% if recent_failures %}
+      <div id="dash-failures-mount">
+      {% if dash_lazy %}
+      <div class="og-empty">Carregando falhas…</div>
+      {% elif recent_failures %}
       <ul class="og-timeline">
         {% for log in recent_failures[:8] %}
         <li class="og-timeline-item">
@@ -300,6 +346,7 @@
       {% else %}
       <div class="og-empty">Nenhuma falha recente. Veja o <a href="/logs" class="og-link" data-nav="/logs">Log</a>.</div>
       {% endif %}
+      </div>
     </article>
 
   </section>
