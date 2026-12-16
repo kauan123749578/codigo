@@ -76,6 +76,12 @@ async def lifespan(app: FastAPI):
         log.exception("Falha ao limitar threadpool anyio")
 
     asyncio.create_task(asyncio.to_thread(init_db_background))
+    if settings.is_production and (settings.wiinpay_api_key or "").strip():
+        if not (settings.wiinpay_webhook_token or "").strip():
+            log.error(
+                "WIINPAY_WEBHOOK_TOKEN vazio em produção. "
+                "Isso não autoriza webhook: cada PIX novo exige segredo próprio e reconsulta."
+            )
     yield
 
 

@@ -410,6 +410,8 @@ def _sqlite_migrate(bind=None) -> None:
                     conn.execute(
                         text("ALTER TABLE plan_payments ADD COLUMN activation_email_sent_at DATETIME")
                     )
+                if "webhook_secret" not in ppc:
+                    conn.execute(text("ALTER TABLE plan_payments ADD COLUMN webhook_secret VARCHAR(128)"))
             conn.execute(text("UPDATE users SET is_admin = 1 WHERE username = 'admin'"))
         if "instagram_accounts" in insp.get_table_names():
             acols = {c["name"] for c in insp.get_columns("instagram_accounts")}
@@ -782,6 +784,7 @@ def _postgres_migrate(bind=None) -> None:
                 ("guest_email", "VARCHAR(255)"),
                 ("guest_name", "VARCHAR(255)"),
                 ("activation_email_sent_at", "TIMESTAMPTZ"),
+                ("webhook_secret", "VARCHAR(128)"),
             ],
         )
         if _table_exists(conn, "users"):

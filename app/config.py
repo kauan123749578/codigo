@@ -133,10 +133,14 @@ class Settings(BaseSettings):
     # WiinPay (PIX planos) — https://api-v2.wiinpay.com.br
     wiinpay_api_key: str = ""
     wiinpay_base_url: str = "https://api-v2.wiinpay.com.br"
-    # Opcional: ?token= nas URLs /webhooks/wiinpay
+    # Opcional e nunca suficiente sozinho. Vazio não abre o webhook.
     wiinpay_webhook_token: str = ""
+    # PIX criados antes do segredo por cobrança: janela em que a URL antiga ainda é aceita.
+    wiinpay_legacy_webhook_hours: int = 48
 
     # TichuPay (legado; só se WIINPAY_API_KEY vazia)
+    # Webhook legado fica desligado até esta flag ser ligada de propósito.
+    tichupay_webhook_enabled: bool = False
     tichupay_api_key: str = ""
     tichupay_webhook_secret: str = ""
     tichupay_base_url: str = "https://tichupay.com"

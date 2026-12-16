@@ -1,0 +1,278 @@
+"""Webhooks de plano: autenticação, reconsulta, valor e idempotência."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.billing import wiinpay
+from app.config import settings
+from app.main import app
+from app.security import hash_password
+from core.database import SessionLocal, init_db
+from models.models import PlanPayment, User
+
+FAKE_SECRET = "whsec_pytest_not_a_real_secret"
+FAKE_TICHU_SECRET = "tichu_pytest_not_a_real_secret"
+
+
+@pytest.fixture(scope="module")
+def client():
+    init_db()
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _user(db, username: str) -> User:
+    user = User(
+        username=username,
+        password_hash=hash_password("pytest-pass"),
+        plan_id="pro",
+        extra_accounts=0,
+        is_active=True,
+        is_admin=False,
+        is_owner=False,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def _payment(db, user: User, *, external_id: str, tx_id: str, secret: str | None = FAKE_SECRET) -> PlanPayment:
+    payment = PlanPayment(
+        user_id=user.id,
+        external_id=external_id,
+        provider_tx_id=tx_id,
+        plan_id="extra-2",
+        cycle="x",
+        amount="10.00",
+        status="pending",
+        paid=False,
+        webhook_secret=secret,
+    )
+    db.add(payment)
+    db.commit()
+    db.refresh(payment)
+    return payment
+
+
+def _reload(payment_id: int) -> tuple[PlanPayment, User]:
+    db = SessionLocal()
+    try:
+        payment = db.get(PlanPayment, payment_id)
+        user = db.get(User, payment.user_id)
+        db.expunge(payment)
+        db.expunge(user)
+        return payment, user
+    finally:
+        db.close()
+
+
+def _body(external_id: str, tx_id: str, *, status: str = "PAID", value: float = 10.0) -> dict:
+    return {
+        "data": {
+            "paymentId": tx_id,
+            "status": status,
+            "value": value,
+            "metadata": {"external_id": external_id},
+        }
+    }
+
+
+def _consult(status: str, value: float, tx_id: str):
+    def _fetch(payment_id: str):
+        assert payment_id == tx_id
+        return {"data": {"paymentId": tx_id, "status": status, "value": value}}
+
+    return _fetch
+
+
+def test_wiinpay_rejects_missing_wrong_and_empty_global_token(client, monkeypatch):
+    monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
+    db = SessionLocal()
+    try:
+        user = _user(db, "wh_auth")
+        payment = _payment(db, user, external_id="zf-auth-1", tx_id="pay_auth_1")
+        payment_id = payment.id
+        user_id = user.id
+    finally:
+        db.close()
+
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 10.0, "pay_auth_1"))
+    payload = _body("zf-auth-1", "pay_auth_1")
+
+    missing = client.post("/webhooks/wiinpay", json=payload)
+    wrong = client.post("/webhooks/wiinpay?wh=segredo-errado", json=payload)
+    assert missing.status_code == 401
+    assert wrong.status_code == 401
+
+    payment, user = _reload(payment_id)
+    assert payment.paid is False
+    assert user.extra_accounts == 0
+    assert user.plan_id == "pro"
+    assert user_id == user.id
+
+
+def test_wiinpay_does_not_activate_when_consult_says_unpaid(client, monkeypatch):
+    monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
+    db = SessionLocal()
+    try:
+        user = _user(db, "wh_unpaid")
+        payment = _payment(db, user, external_id="zf-unpaid-1", tx_id="pay_unpaid_1")
+        payment_id = payment.id
+    finally:
+        db.close()
+
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PENDING", 10.0, "pay_unpaid_1"))
+    resp = client.post(
+        f"/webhooks/wiinpay?wh={FAKE_SECRET}",
+        json=_body("zf-unpaid-1", "pay_unpaid_1", status="PAID"),
+    )
+    assert resp.status_code == 503
+    payment, user = _reload(payment_id)
+    assert payment.paid is False
+    assert user.extra_accounts == 0
+
+
+def test_wiinpay_amount_mismatch_does_not_activate(client, monkeypatch):
+    monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
+    db = SessionLocal()
+    try:
+        user = _user(db, "wh_amount")
+        payment = _payment(db, user, external_id="zf-amount-1", tx_id="pay_amount_1")
+        payment_id = payment.id
+    finally:
+        db.close()
+
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 1.0, "pay_amount_1"))
+    resp = client.post(
+        f"/webhooks/wiinpay?wh={FAKE_SECRET}",
+        json=_body("zf-amount-1", "pay_amount_1", value=10.0),
+    )
+    assert resp.status_code == 200
+    payment, user = _reload(payment_id)
+    assert payment.paid is False
+    assert payment.status == "amount_mismatch"
+    assert user.extra_accounts == 0
+
+
+def test_wiinpay_valid_webhook_activates_once(client, monkeypatch):
+    monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
+    db = SessionLocal()
+    try:
+        user = _user(db, "wh_once")
+        payment = _payment(db, user, external_id="zf-once-1", tx_id="pay_once_1")
+        payment_id = payment.id
+    finally:
+        db.close()
+
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 10.0, "pay_once_1"))
+    url = f"/webhooks/wiinpay?wh={FAKE_SECRET}"
+    first = client.post(url, json=_body("zf-once-1", "pay_once_1"))
+    second = client.post(url, json=_body("zf-once-1", "pay_once_1"))
+    assert first.status_code == 200
+    assert second.status_code == 200
+    payment, user = _reload(payment_id)
+    assert payment.paid is True
+    assert user.extra_accounts == 2
+
+
+def test_wiinpay_concurrent_webhooks_add_extras_once(client, monkeypatch):
+    monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
+    db = SessionLocal()
+    try:
+        user = _user(db, "wh_race")
+        payment = _payment(db, user, external_id="zf-race-1", tx_id="pay_race_1")
+        payment_id = payment.id
+    finally:
+        db.close()
+
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 10.0, "pay_race_1"))
+    url = f"/webhooks/wiinpay?wh={FAKE_SECRET}"
+    payload = _body("zf-race-1", "pay_race_1")
+    barrier = threading.Barrier(2)
+    codes: list[int] = []
+
+    def _post():
+        barrier.wait()
+        codes.append(client.post(url, json=payload).status_code)
+
+    threads = [threading.Thread(target=_post), threading.Thread(target=_post)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert codes == [200, 200] or sorted(codes) == [200, 200]
+    payment, user = _reload(payment_id)
+    assert payment.paid is True
+    assert user.extra_accounts == 2
+
+
+def _tichu_headers(raw: bytes, event_header: str) -> dict[str, str]:
+    stamp = str(int(time.time()))
+    digest = hmac.new(
+        FAKE_TICHU_SECRET.encode("utf-8"),
+        f"{stamp}.".encode("utf-8") + raw,
+        hashlib.sha256,
+    ).hexdigest()
+    return {
+        "x-webhook-signature": f"t={stamp},v1={digest}",
+        "x-webhook-event": event_header,
+        "content-type": "application/json",
+    }
+
+
+def test_tichupay_header_event_does_not_change_result(client, monkeypatch):
+    monkeypatch.setattr(settings, "tichupay_webhook_enabled", True)
+    monkeypatch.setattr(settings, "tichupay_webhook_secret", FAKE_TICHU_SECRET)
+    db = SessionLocal()
+    try:
+        user = _user(db, "wh_tichu")
+        payment = _payment(db, user, external_id="zf-tichu-1", tx_id="tx_tichu_1", secret=None)
+        payment_id = payment.id
+    finally:
+        db.close()
+
+    pending_body = {
+        "event": "payment.pending",
+        "external_id": "zf-tichu-1",
+        "transaction_id": "tx_tichu_1",
+        "amount": 10.0,
+        "currency": "BRL",
+    }
+    raw_pending = json.dumps(pending_body, separators=(",", ":")).encode("utf-8")
+    forged = client.post(
+        "/webhooks/tichupay",
+        content=raw_pending,
+        headers=_tichu_headers(raw_pending, "payment.confirmed"),
+    )
+    assert forged.status_code == 200
+    payment, user = _reload(payment_id)
+    assert payment.paid is False
+    assert user.extra_accounts == 0
+
+    paid_body = {
+        "event": "payment.confirmed",
+        "external_id": "zf-tichu-1",
+        "transaction_id": "tx_tichu_1",
+        "amount": 10.0,
+        "currency": "BRL",
+    }
+    raw_paid = json.dumps(paid_body, separators=(",", ":")).encode("utf-8")
+    ok = client.post(
+        "/webhooks/tichupay",
+        content=raw_paid,
+        headers=_tichu_headers(raw_paid, "payment.pending"),
+    )
+    assert ok.status_code == 200
+    payment, user = _reload(payment_id)
+    assert payment.paid is True
+    assert user.extra_accounts == 2

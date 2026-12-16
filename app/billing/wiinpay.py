@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any, Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -231,16 +232,77 @@ def parse_payment_event(body: dict[str, Any]) -> tuple[bool, Optional[str], Opti
 
 
 def verify_webhook_token(request_token: str | None) -> bool:
-    """Token opcional na query (?token=). Se WIINPAY_WEBHOOK_TOKEN vazio, aceita."""
-    expected = (settings.wiinpay_webhook_token or "").strip()
-    if not expected:
-        return True
-    got = (request_token or "").strip()
-    if not got:
-        return False
-    try:
-        import hmac as _hmac
+    """Confere WIINPAY_WEBHOOK_TOKEN quando ele está definido.
 
-        return _hmac.compare_digest(got, expected)
+    Token vazio não autoriza o webhook. O endpoint só chama esta função
+    se a variável estiver preenchida; a porta principal é o segredo por PIX.
+    """
+    import hmac as _hmac
+
+    expected = (settings.wiinpay_webhook_token or "").strip()
+    got = (request_token or "").strip()
+    if not expected or not got:
+        return False
+    return _hmac.compare_digest(got, expected)
+
+
+def fetch_payment(payment_id: str) -> dict[str, Any]:
+    """GET /payment/list/{paymentId} com Authorization Bearer.
+
+    Este app ainda não tem uma resposta real gravada dessa consulta.
+    O parser aceita o envelope que a criação já usa (data/payment, status,
+    paymentId) e os campos publicados por gateways compatíveis com a WiinPay.
+    Falha de rede ou HTTP fora de 200 levanta WiinPayError.
+    """
+    pid = (payment_id or "").strip()
+    if not pid:
+        raise WiinPayError("paymentId ausente", code="NO_PAYMENT_ID")
+    url = f"{_base()}/payment/list/{quote(pid, safe='')}"
+    try:
+        with httpx.Client(timeout=20.0) as client:
+            resp = client.get(
+                url,
+                headers={
+                    "Accept": "application/json",
+                    "Authorization": f"Bearer {_api_key()}",
+                },
+            )
+    except httpx.HTTPError as exc:
+        log.warning("wiinpay fetch_payment network error")
+        raise WiinPayError("Falha de rede na consulta WiinPay", code="NETWORK") from exc
+    try:
+        data = resp.json()
     except Exception:
-        return got == expected
+        data = {}
+    if resp.status_code != 200 or not isinstance(data, dict):
+        log.warning("wiinpay fetch_payment failed status=%s", resp.status_code)
+        raise WiinPayError("Consulta WiinPay indisponível", code="LOOKUP_FAILED", status=resp.status_code)
+    return data
+
+
+def consult_snapshot(data: dict[str, Any]) -> dict[str, Any]:
+    """Extrai status, valor, moeda e ids da consulta. Não decide se está pago."""
+    raw = data.get("data") if isinstance(data.get("data"), dict) else None
+    if raw is None:
+        raw = data.get("payment") if isinstance(data.get("payment"), dict) else None
+    if raw is None:
+        raw = data
+    meta = raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}
+    if not meta and isinstance(data.get("metadata"), dict):
+        meta = data["metadata"]
+    value = raw.get("value", data.get("value"))
+    if value is None:
+        value = raw.get("amount", data.get("amount"))
+    currency = raw.get("currency") or data.get("currency")
+    external_id = (
+        meta.get("external_id")
+        or raw.get("external_id")
+        or data.get("external_id")
+    )
+    return {
+        "status": raw.get("status") or data.get("status") or "",
+        "value": value,
+        "currency": str(currency).strip() if currency else "",
+        "payment_id": str(raw.get("paymentId") or raw.get("payment_id") or _pick_id(raw, data) or ""),
+        "external_id": str(external_id).strip() if external_id else "",
+    }

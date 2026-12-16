@@ -1858,7 +1858,7 @@ body:has(.ib2) #privacy-blur-btn {
     grid-area: brand;
   }
   body:has(.ib2) .topbar-right { grid-area: actions; }
-  body:has(.ib2) .ib2-livebar { grid-area: live; width: 100%; }
+  body:has(.ib2) .ib2-livebar { grid-area: live; width: 100%; justify-content: flex-end; }
   body:has(.ib2) .topbar-greeting,
   body:has(.ib2) .ib2-greeting {
     display: none !important;

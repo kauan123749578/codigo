@@ -3613,6 +3613,7 @@ body.is-billing-locked .view-as-banner {
   .ib2-livebar {
     grid-area: live;
     width: 100%;
+    justify-content: flex-end;
   }
   body.premium-app .topbar-right .icon-btn,
   body.premium-app .mobile-only-refresh {

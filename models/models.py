@@ -591,6 +591,8 @@ class PlanPayment(Base):
     activation_email_sent_at: Mapped[Optional[dt.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Segredo da webhook_url deste PIX. Nulo só em cobranças criadas antes da coluna.
+    webhook_secret: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

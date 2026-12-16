@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hmac
 import logging
 import json
 import secrets
+import threading
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Optional
 from urllib.parse import quote
 
@@ -27,12 +30,14 @@ from app.config import settings
 from app.deps import get_auth_user, get_current_user, maybe_auth_user
 from app.security_http import ensure_csrf_token
 from app.templating import templates
+from app.utils.login_sessions import client_ip
 from app.utils.pix_qr import pix_qr_data_uri
 from core.database import get_db
 from models.models import PlanPayment, User
 
 router = APIRouter(tags=["billing"])
 log = logging.getLogger(__name__)
+_sqlite_payment_lock = threading.Lock()
 
 _POST_LOGIN_NEXT = "post_login_next"
 
@@ -133,15 +138,86 @@ def _public_base(request: Request) -> str:
     return str(request.base_url).rstrip("/")
 
 
-def _webhook_url(request: Request) -> str:
+def _webhook_url(request: Request, *, webhook_secret: str | None = None) -> str:
     base = _public_base(request)
     if _active_gateway() == "wiinpay":
         url = f"{base}/webhooks/wiinpay"
+        params: list[str] = []
+        secret = (webhook_secret or "").strip()
+        if secret:
+            params.append(f"wh={quote(secret, safe='')}")
         token = (settings.wiinpay_webhook_token or "").strip()
         if token:
-            url = f"{url}?token={quote(token, safe='')}"
+            params.append(f"token={quote(token, safe='')}")
+        if params:
+            url = f"{url}?{'&'.join(params)}"
         return url
     return f"{base}/webhooks/tichupay"
+
+
+def _reject_webhook(request: Request, *, gateway: str, reason: str, status: int) -> JSONResponse:
+    log.warning(
+        "%s webhook rejected ip=%s reason=%s",
+        gateway,
+        client_ip(request) or "-",
+        reason,
+    )
+    return JSONResponse({"ok": False}, status_code=status)
+
+
+def _as_money(value: object) -> Decimal | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return Decimal(str(value).strip().replace(",", ".")).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError, ArithmeticError):
+        return None
+
+
+def _secrets_match(got: str, expected: str) -> bool:
+    if not got or not expected or len(got) != len(expected):
+        return False
+    return hmac.compare_digest(got, expected)
+
+
+def _legacy_wiinpay_allowed(payment: PlanPayment) -> bool:
+    hours = int(getattr(settings, "wiinpay_legacy_webhook_hours", 0) or 0)
+    if hours <= 0 or (payment.webhook_secret or "").strip():
+        return False
+    created = payment.created_at
+    if created is None:
+        return False
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=dt.timezone.utc)
+    age = dt.datetime.now(dt.timezone.utc) - created
+    return age <= dt.timedelta(hours=hours)
+
+
+def _wiinpay_secret_ok(payment: PlanPayment, got: str) -> bool:
+    expected = (payment.webhook_secret or "").strip()
+    if expected:
+        return _secrets_match((got or "").strip(), expected)
+    return _legacy_wiinpay_allowed(payment)
+
+
+def _locked_payment(db: Session, payment_id: int) -> PlanPayment | None:
+    stmt = select(PlanPayment).where(PlanPayment.id == payment_id)
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name != "sqlite":
+        stmt = stmt.with_for_update()
+    return db.scalar(stmt)
+
+
+def _order_matches(payment: PlanPayment, *, external_id: str, currency: str, product: str) -> bool:
+    if external_id and external_id != payment.external_id:
+        return False
+    cur = (currency or "").strip().upper()
+    if cur and cur not in ("BRL", "986"):
+        return False
+    prod = (product or "").strip()
+    if prod and prod not in (payment.plan_id, f"plan-{payment.plan_id}-{payment.cycle}"):
+        return False
+    return True
 
 
 def _parse_expires(raw: object) -> Optional[dt.datetime]:
@@ -301,7 +377,8 @@ def _create_plan_pix(
         desc = f"ZayonFlow {plan_obj.name}"
     else:
         desc = f"ZayonFlow {plan_obj.name} ({'anual' if cycle == 'a' else 'mensal'})"
-    hook = _webhook_url(request)
+    webhook_secret = secrets.token_urlsafe(32) if _active_gateway() == "wiinpay" else ""
+    hook = _webhook_url(request, webhook_secret=webhook_secret or None)
     cust_name = (guest_name or user.display_name or user.username or "Cliente").strip()
     cust_email = (guest_email or user.email or "").strip() or f"user{user.id}@zayonflow.local"
     gw = _active_gateway()
@@ -349,6 +426,7 @@ def _create_plan_pix(
         response_json=dump,
         guest_email=(guest_email or user.email or None),
         guest_name=(guest_name or user.display_name or None),
+        webhook_secret=webhook_secret or None,
     )
     db.add(payment)
     db.commit()
@@ -912,110 +990,273 @@ def _finalize_paid_payment(
     *,
     tx_id: str | None,
     source: str,
-) -> None:
-    if tx_id and not payment.provider_tx_id:
-        payment.provider_tx_id = tx_id
-    already_paid = bool(payment.paid)
-    _activate_payment(db, payment)
+) -> str:
+    """Trava a linha, ativa uma vez e grava paid=True no mesmo commit."""
+    bind = db.get_bind()
+    sqlite = bind is not None and bind.dialect.name == "sqlite"
+    if sqlite:
+        _sqlite_payment_lock.acquire()
     try:
-        from app.utils.account_activation import send_activation_for_payment
+        locked = _locked_payment(db, payment.id)
+        if locked is None:
+            db.rollback()
+            return "missing"
+        if locked.paid:
+            db.rollback()
+            return "already"
+        if tx_id and not locked.provider_tx_id:
+            locked.provider_tx_id = tx_id
+        already_paid = bool(locked.paid)
+        _activate_payment(db, locked)
+        try:
+            from app.utils.account_activation import send_activation_for_payment
 
-        if not already_paid or not payment.activation_email_sent_at:
-            send_activation_for_payment(
-                db,
-                payment,
-                public_base=_public_base(request),
-                force=False,
+            if not already_paid or not locked.activation_email_sent_at:
+                send_activation_for_payment(
+                    db,
+                    locked,
+                    public_base=_public_base(request),
+                    force=False,
+                )
+        except Exception as exc:
+            log.warning(
+                "activation email after webhook failed payment=%s source=%s: %s",
+                locked.id,
+                source,
+                exc,
             )
-    except Exception as exc:
-        log.warning(
-            "activation email after webhook failed payment=%s source=%s: %s",
-            payment.id,
+        db.commit()
+        log.info(
+            "%s payment confirmed user=%s plan=%s external_id=%s",
             source,
-            exc,
+            locked.user_id,
+            locked.plan_id,
+            locked.external_id,
         )
-    db.commit()
-    log.info(
-        "%s payment confirmed user=%s plan=%s external_id=%s",
-        source,
-        payment.user_id,
-        payment.plan_id,
-        payment.external_id,
-    )
+        return "activated"
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        if sqlite:
+            _sqlite_payment_lock.release()
+
+
+def _mark_payment_status(db: Session, payment: PlanPayment, status: str) -> None:
+    bind = db.get_bind()
+    sqlite = bind is not None and bind.dialect.name == "sqlite"
+    if sqlite:
+        _sqlite_payment_lock.acquire()
+    try:
+        locked = _locked_payment(db, payment.id)
+        if locked is None or locked.paid:
+            db.rollback()
+            return
+        locked.status = status
+        db.add(locked)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        if sqlite:
+            _sqlite_payment_lock.release()
+
+
+def _find_plan_payment(db: Session, *, external_id: str | None, tx_id: str | None) -> PlanPayment | None:
+    by_ext = None
+    by_tx = None
+    if external_id:
+        by_ext = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id))
+    if tx_id:
+        by_tx = db.scalar(select(PlanPayment).where(PlanPayment.provider_tx_id == tx_id))
+    if by_ext is not None and by_tx is not None and by_ext.id != by_tx.id:
+        return None
+    return by_ext or by_tx
 
 
 @router.post("/webhooks/wiinpay")
 async def wiinpay_webhook(request: Request, db: Session = Depends(get_db)):
     token = (request.query_params.get("token") or "").strip()
-    if not wiinpay.verify_webhook_token(token or None):
-        return JSONResponse({"ok": False, "error": "invalid_token"}, status_code=401)
+    secret = (request.query_params.get("wh") or "").strip()
+    expected_token = (settings.wiinpay_webhook_token or "").strip()
+    if expected_token and not wiinpay.verify_webhook_token(token or None):
+        return _reject_webhook(request, gateway="wiinpay", reason="bad_global_token", status=401)
 
     raw = await request.body()
     try:
         body = json.loads(raw.decode("utf-8") or "{}")
     except Exception:
-        return JSONResponse({"ok": False, "error": "bad_json"}, status_code=400)
+        return _reject_webhook(request, gateway="wiinpay", reason="bad_json", status=400)
 
     if not isinstance(body, dict):
-        return JSONResponse({"ok": False, "error": "bad_payload"}, status_code=400)
+        return _reject_webhook(request, gateway="wiinpay", reason="bad_payload", status=400)
 
-    paid, external_id, tx_id = wiinpay.parse_payment_event(body)
-    if not paid:
-        return JSONResponse({"ok": True, "ignored": "not_paid"})
-
-    payment = None
-    if external_id:
-        payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id))
-    if payment is None and tx_id:
-        payment = db.scalar(select(PlanPayment).where(PlanPayment.provider_tx_id == tx_id))
-
+    _ignored_paid, external_id, tx_id = wiinpay.parse_payment_event(body)
+    payment = _find_plan_payment(db, external_id=external_id, tx_id=tx_id)
     if payment is None:
-        log.warning(
-            "wiinpay webhook payment não encontrado external_id=%s tx=%s",
-            external_id,
-            tx_id,
-        )
-        return JSONResponse({"ok": True, "ignored": "unknown_payment"})
+        log.info("wiinpay webhook ignored ip=%s reason=unknown_payment", client_ip(request) or "-")
+        return JSONResponse({"ok": True})
 
-    _finalize_paid_payment(request, db, payment, tx_id=tx_id, source="wiinpay")
+    if not _wiinpay_secret_ok(payment, secret):
+        reason = "missing_secret" if not secret else "bad_secret"
+        if not (payment.webhook_secret or "").strip() and not _legacy_wiinpay_allowed(payment):
+            reason = "legacy_window_closed"
+        return _reject_webhook(request, gateway="wiinpay", reason=reason, status=401)
+
+    if not (payment.webhook_secret or "").strip():
+        log.warning(
+            "wiinpay webhook legacy without secret ip=%s payment=%s",
+            client_ip(request) or "-",
+            payment.id,
+        )
+
+    if payment.paid:
+        return JSONResponse({"ok": True})
+
+    consult_id = (payment.provider_tx_id or tx_id or "").strip()
+    if not consult_id:
+        return _reject_webhook(request, gateway="wiinpay", reason="missing_payment_id", status=503)
+
+    try:
+        consulted = wiinpay.fetch_payment(consult_id)
+    except wiinpay.WiinPayError:
+        return _reject_webhook(request, gateway="wiinpay", reason="consult_unavailable", status=503)
+
+    snap = wiinpay.consult_snapshot(consulted if isinstance(consulted, dict) else {})
+    consulted_id = str(snap.get("payment_id") or "").strip()
+    if consulted_id and payment.provider_tx_id and consulted_id != payment.provider_tx_id:
+        return _reject_webhook(request, gateway="wiinpay", reason="consult_id_mismatch", status=503)
+
+    if not wiinpay.is_paid_status(snap.get("status")):
+        log.info(
+            "wiinpay webhook not paid on consult ip=%s payment=%s",
+            client_ip(request) or "-",
+            payment.id,
+        )
+        return JSONResponse({"ok": False}, status_code=503)
+
+    confirmed = _as_money(snap.get("value"))
+    expected = _as_money(payment.amount)
+    if confirmed is None or expected is None:
+        return _reject_webhook(request, gateway="wiinpay", reason="consult_amount_missing", status=503)
+
+    if not _order_matches(
+        payment,
+        external_id=str(snap.get("external_id") or ""),
+        currency=str(snap.get("currency") or ""),
+        product="",
+    ):
+        _mark_payment_status(db, payment, "order_mismatch")
+        log.warning(
+            "wiinpay webhook order mismatch ip=%s payment=%s",
+            client_ip(request) or "-",
+            payment.id,
+        )
+        return JSONResponse({"ok": True})
+
+    if confirmed < expected:
+        _mark_payment_status(db, payment, "amount_mismatch")
+        log.warning(
+            "wiinpay webhook amount mismatch ip=%s payment=%s",
+            client_ip(request) or "-",
+            payment.id,
+        )
+        return JSONResponse({"ok": True})
+
+    _finalize_paid_payment(request, db, payment, tx_id=consult_id, source="wiinpay")
     return JSONResponse({"ok": True})
+
+
+def _tichu_signed_amount(body: dict) -> object:
+    tx = body.get("transaction") if isinstance(body.get("transaction"), dict) else {}
+    for src in (body, tx):
+        for key in ("amount", "value"):
+            if src.get(key) is not None:
+                return src.get(key)
+    return None
+
+
+def _tichu_signed_currency(body: dict) -> str:
+    tx = body.get("transaction") if isinstance(body.get("transaction"), dict) else {}
+    for src in (body, tx):
+        raw = src.get("currency")
+        if raw:
+            return str(raw)
+    return ""
+
+
+def _tichu_signed_product(body: dict) -> str:
+    tx = body.get("transaction") if isinstance(body.get("transaction"), dict) else {}
+    for src in (body, tx):
+        prod = src.get("product")
+        if isinstance(prod, dict) and prod.get("id"):
+            return str(prod.get("id"))
+        if isinstance(prod, str) and prod.strip():
+            return prod.strip()
+    return ""
 
 
 @router.post("/webhooks/tichupay")
 async def tichupay_webhook(request: Request, db: Session = Depends(get_db)):
-    """Legado — mantido se ainda houver cobranças TichuPay pendentes."""
+    """Legado. Desligado por padrão via TICHUPAY_WEBHOOK_ENABLED."""
+    if not bool(getattr(settings, "tichupay_webhook_enabled", False)):
+        return _reject_webhook(request, gateway="tichupay", reason="disabled", status=404)
+
     raw = await request.body()
     sig = request.headers.get("x-webhook-signature")
     if not tichupay.verify_webhook_signature(raw, sig):
-        return JSONResponse({"ok": False, "error": "invalid_signature"}, status_code=401)
+        return _reject_webhook(request, gateway="tichupay", reason="bad_signature", status=401)
 
     try:
         body = json.loads(raw.decode("utf-8") or "{}")
     except Exception:
-        return JSONResponse({"ok": False, "error": "bad_json"}, status_code=400)
+        return _reject_webhook(request, gateway="tichupay", reason="bad_json", status=400)
 
     if not isinstance(body, dict):
-        return JSONResponse({"ok": False, "error": "bad_payload"}, status_code=400)
+        return _reject_webhook(request, gateway="tichupay", reason="bad_payload", status=400)
 
+    # O cabeçalho x-webhook-event fica fora da assinatura. Só o corpo vale.
     event, external_id, tx_id = tichupay.parse_payment_event(body)
-    header_event = (request.headers.get("x-webhook-event") or "").strip()
-    if header_event:
-        event = header_event
 
     if event != "payment.confirmed":
-        return JSONResponse({"ok": True, "ignored": event or "unknown"})
+        return JSONResponse({"ok": True})
 
-    if not external_id:
-        log.warning("tichupay webhook sem external_id tx=%s", tx_id)
-        return JSONResponse({"ok": True, "ignored": "no_external_id"})
-
-    payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id))
-    if payment is None and tx_id:
-        payment = db.scalar(select(PlanPayment).where(PlanPayment.provider_tx_id == tx_id))
-
+    payment = _find_plan_payment(db, external_id=external_id, tx_id=tx_id)
     if payment is None:
-        log.warning("tichupay webhook payment não encontrado external_id=%s", external_id)
-        return JSONResponse({"ok": True, "ignored": "unknown_payment"})
+        log.info("tichupay webhook ignored ip=%s reason=unknown_payment", client_ip(request) or "-")
+        return JSONResponse({"ok": True})
+
+    if payment.paid:
+        return JSONResponse({"ok": True})
+
+    confirmed = _as_money(_tichu_signed_amount(body))
+    expected = _as_money(payment.amount)
+    if confirmed is None or expected is None:
+        return _reject_webhook(request, gateway="tichupay", reason="amount_missing", status=503)
+
+    if not _order_matches(
+        payment,
+        external_id=external_id or "",
+        currency=_tichu_signed_currency(body),
+        product=_tichu_signed_product(body),
+    ):
+        _mark_payment_status(db, payment, "order_mismatch")
+        log.warning(
+            "tichupay webhook order mismatch ip=%s payment=%s",
+            client_ip(request) or "-",
+            payment.id,
+        )
+        return JSONResponse({"ok": True})
+
+    if confirmed < expected:
+        _mark_payment_status(db, payment, "amount_mismatch")
+        log.warning(
+            "tichupay webhook amount mismatch ip=%s payment=%s",
+            client_ip(request) or "-",
+            payment.id,
+        )
+        return JSONResponse({"ok": True})
 
     _finalize_paid_payment(request, db, payment, tx_id=tx_id, source="tichupay")
     return JSONResponse({"ok": True})
