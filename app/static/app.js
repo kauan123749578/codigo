@@ -203,19 +203,86 @@
   function closeDrawer() { drawer?.classList.remove("open"); }
 
   function refreshCurrentScreen() {
-    const btn = document.getElementById("mobile-refresh-btn");
     const drawerBtn = document.getElementById("drawer-refresh-btn");
-    btn?.classList.add("is-spinning");
     drawerBtn?.classList.add("is-spinning");
     // Hard reload para pegar KPIs / logs / status atualizados do servidor.
     window.location.reload();
   }
 
-  document.getElementById("mobile-refresh-btn")?.addEventListener("click", refreshCurrentScreen);
   document.getElementById("drawer-refresh-btn")?.addEventListener("click", () => {
     closeDrawer();
     refreshCurrentScreen();
   });
+
+  (function bindPullToRefresh() {
+    const scroller = document.getElementById("app-content");
+    if (!scroller) return;
+    const mobile = window.matchMedia("(max-width: 768px)");
+    let startY = 0;
+    let startX = 0;
+    let pulling = false;
+    let armed = false;
+    const threshold = 72;
+    let hint = document.getElementById("pull-refresh");
+    if (!hint) {
+      hint = document.createElement("div");
+      hint.id = "pull-refresh";
+      hint.className = "pull-refresh";
+      hint.setAttribute("aria-hidden", "true");
+      hint.textContent = "Puxe para atualizar";
+      document.body.appendChild(hint);
+    }
+    function hide() {
+      hint.classList.remove("is-visible", "is-armed");
+      hint.style.transform = "";
+    }
+    function show(dy) {
+      const dist = Math.max(0, Math.min(dy, 96));
+      hint.style.transform = "translate(-50%, " + dist + "px)";
+      hint.classList.add("is-visible");
+      hint.classList.toggle("is-armed", dy >= threshold);
+      hint.textContent = dy >= threshold ? "Solte para atualizar" : "Puxe para atualizar";
+    }
+    scroller.addEventListener("touchstart", (e) => {
+      if (!mobile.matches || e.touches.length !== 1) return;
+      if (document.querySelector(".mobile-drawer.open")) return;
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+      pulling = scroller.scrollTop <= 0;
+      armed = false;
+    }, { passive: true });
+    scroller.addEventListener("touchmove", (e) => {
+      if (!pulling || !e.touches.length) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = e.touches[0].clientX - startX;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
+        pulling = false;
+        hide();
+        return;
+      }
+      if (dy <= 0 || scroller.scrollTop > 0) {
+        pulling = false;
+        hide();
+        return;
+      }
+      if (dy > 8) e.preventDefault();
+      armed = dy >= threshold;
+      show(dy);
+    }, { passive: false });
+    function finish() {
+      if (pulling && armed) {
+        hint.textContent = "Atualizando…";
+        hint.classList.add("is-visible", "is-armed");
+        window.location.reload();
+        return;
+      }
+      pulling = false;
+      armed = false;
+      hide();
+    }
+    scroller.addEventListener("touchend", finish);
+    scroller.addEventListener("touchcancel", finish);
+  })();
 
   drawerOpen?.addEventListener("click", () => drawer?.classList.add("open"));
   drawerBackdrop?.addEventListener("click", closeDrawer);
