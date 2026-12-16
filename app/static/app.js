@@ -145,6 +145,7 @@
       sidebar.classList.contains("is-pinned") ||
       sidebar.classList.contains("is-open");
     appShell.classList.toggle("sidebar-expanded", open);
+    appShell.classList.toggle("sidebar-pinned", sidebar.classList.contains("is-pinned"));
   }
 
   function applySidebarPin(pinned) {
@@ -183,12 +184,14 @@
       }
       sidebar.classList.add("is-open");
       syncSidebarExpanded();
+      pauseIb2CardBeams(220);
     });
     sidebar.addEventListener("mouseleave", () => {
       if (sidebar.classList.contains("is-pinned")) return;
       sidebarCloseTimer = window.setTimeout(() => {
         sidebar.classList.remove("is-open");
         syncSidebarExpanded();
+        pauseIb2CardBeams(220);
         sidebarCloseTimer = 0;
       }, 60);
     });
@@ -361,6 +364,9 @@
     return Promise.all(pending);
   }
 
+  let ib2BeamsPaused = false;
+  let ib2BeamResumeTimer = 0;
+
   const CARD_BEAM_SEL = [
     ".og-glass-card",
     ".pf-card",
@@ -385,6 +391,18 @@
       delete card.dataset.beamTimer;
       card.style.setProperty("--og-beam-opacity", "0");
     });
+  }
+
+  function pauseIb2CardBeams(ms) {
+    ib2BeamsPaused = true;
+    document.querySelectorAll(CARD_BEAM_SEL).forEach((card) => {
+      card.style.setProperty("--og-beam-opacity", "0");
+    });
+    if (ib2BeamResumeTimer) clearTimeout(ib2BeamResumeTimer);
+    ib2BeamResumeTimer = window.setTimeout(() => {
+      ib2BeamResumeTimer = 0;
+      ib2BeamsPaused = false;
+    }, ms || 160);
   }
 
   function startIb2CardBeams(scope) {
@@ -414,6 +432,10 @@
         card.dataset.beamTimer = String(tid);
       }
       function runSweep() {
+        if (ib2BeamsPaused) {
+          schedule(700);
+          return;
+        }
         let nextIdx = Math.floor(Math.random() * corners.length);
         if (nextIdx === prevIdx) nextIdx = (nextIdx + 1 + Math.floor(Math.random() * 3)) % corners.length;
         prevIdx = nextIdx;
@@ -426,6 +448,11 @@
         card.style.setProperty("--og-beam-opacity", "0");
         if (raf) cancelAnimationFrame(raf);
         function tick(now) {
+          if (ib2BeamsPaused) {
+            card.style.setProperty("--og-beam-opacity", "0");
+            schedule(700);
+            return;
+          }
           const p = Math.min(1, (now - t0) / dur);
           const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
           const ang = start + dir * travel * e;
@@ -475,6 +502,16 @@
   document.addEventListener("ib:page", () => {
     runIb2DashboardBoot(document.getElementById("app-content") || document);
   });
+
+  const dashScroller = document.getElementById("app-content");
+  dashScroller?.addEventListener(
+    "scroll",
+    () => {
+      if (!document.querySelector(".ib2")) return;
+      pauseIb2CardBeams(180);
+    },
+    { passive: true }
+  );
 
   async function navigateTo(url, push = true) {
     // Em "Ver como", força reload completo para todas as abas usarem o usuário alvo.

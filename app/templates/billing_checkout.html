@@ -195,7 +195,7 @@
         <button type="submit" class="btn" {% if not gateway_ok %}disabled{% endif %}>Gerar PIX</button>
       </form>
       <a class="btn btn-ghost" href="{{ login_url }}">Já tenho conta — entrar</a>
-      <a class="btn btn-ghost" href="/#planos">Voltar aos planos</a>
+      <a class="btn btn-ghost" href="{{ plans_url or '/#planos' }}">Voltar aos planos</a>
     {% elif payment and payment.pix_copia_cola %}
       {% if payment.qr_code_base64 %}
       <img class="qr" src="{{ payment.qr_code_base64 }}" alt="QR Code PIX" width="220" height="220" />
@@ -210,7 +210,7 @@
       {% else %}
       <p class="wait" id="pay-wait">Aguardando confirmação do pagamento…</p>
       {% endif %}
-      <a class="btn btn-ghost" href="{% if cycle == 'x' %}/billing/contas-extras{% else %}/#planos{% endif %}">{% if cycle == 'x' %}Voltar{% else %}Voltar aos planos{% endif %}</a>
+      <a class="btn btn-ghost" href="{% if cycle == 'x' %}/billing/contas-extras{% else %}{{ plans_url or '/#planos' }}{% endif %}">{% if cycle == 'x' %}Voltar{% else %}Voltar aos planos{% endif %}</a>
       <script>
         (function () {
           const copyBtn = document.getElementById("copy-pix");
@@ -274,7 +274,7 @@
           Gerar PIX
         </button>
       </form>
-      <a class="btn btn-ghost" href="{% if cycle == 'x' %}/billing/contas-extras{% else %}/#planos{% endif %}">{% if cycle == 'x' %}Voltar{% else %}Voltar aos planos{% endif %}</a>
+      <a class="btn btn-ghost" href="{% if cycle == 'x' %}/billing/contas-extras{% else %}{{ plans_url or '/#planos' }}{% endif %}">{% if cycle == 'x' %}Voltar{% else %}Voltar aos planos{% endif %}</a>
     {% endif %}
   </div>
   <script>

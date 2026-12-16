@@ -27,7 +27,7 @@ from app.billing.plans import (
     paid_days,
 )
 from app.config import settings
-from app.deps import get_auth_user, get_current_user, maybe_auth_user
+from app.deps import get_auth_user, get_current_user, maybe_auth_user, maybe_effective_user
 from app.rate_limit import check_auth_rate_limit
 from app.security_http import ensure_csrf_token
 from app.templating import templates
@@ -308,6 +308,7 @@ def _checkout_ctx(
     guest_name: str = "",
     guest_email: str = "",
     await_activation: bool = False,
+    plans_url: str = "/#planos",
 ) -> dict:
     return {
         "request": request,
@@ -325,7 +326,29 @@ def _checkout_ctx(
         "guest_name": guest_name,
         "guest_email": guest_email,
         "await_activation": await_activation,
+        "plans_url": plans_url,
     }
+
+
+@router.get("/planos")
+def plans_page(
+    request: Request,
+    user: Optional[User] = Depends(maybe_effective_user),
+):
+    """Página de planos. Logado vê Pro, Master e Creator aqui; a home logada continua no painel."""
+    plan_id = ""
+    if user is not None:
+        plan_id = (getattr(user, "plan_id", None) or "free").strip().lower() or "free"
+    return templates.TemplateResponse(
+        "landing.html",
+        {
+            "request": request,
+            "logged_in": user is not None,
+            "plans_page": True,
+            "current_plan_id": plan_id,
+        },
+        headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},
+    )
 
 
 def _remember_guest_payment(request: Request, external_id: str) -> None:
@@ -579,7 +602,7 @@ def _render_extra_checkout(
 @router.get("/billing/checkout")
 def checkout_page(
     request: Request,
-    plan: str = "master",
+    plan: str | None = None,
     cycle: str = "m",
     ext: str = "",
     db: Session = Depends(get_db),
@@ -613,6 +636,10 @@ def checkout_page(
             )
         return _render_extra_checkout(request, db, user, payment)
 
+    requested_plan = (plan or "").strip().lower()
+    if not requested_plan:
+        return RedirectResponse("/planos" if user is not None else "/#planos", status_code=303)
+
     guest_payment = _guest_session_payment(request, db)
     if guest_payment is not None and extra_qty_from_plan_id(guest_payment.plan_id) is None:
         guest_payment = _confirm_pending_payment(request, db, guest_payment)
@@ -639,10 +666,11 @@ def checkout_page(
                 payment=guest_payment,
                 gateway_ok=True,
                 await_activation=bool(pay_user and getattr(pay_user, "must_set_password", False)),
+                plans_url="/planos" if user is not None else "/#planos",
             ),
         )
 
-    plan_obj = get_plan(plan) or get_plan("master")
+    plan_obj = get_plan(requested_plan) or get_plan("master")
     assert plan_obj is not None
     cycle_n = normalize_cycle(cycle)
     amount = charge_amount(plan_obj, cycle_n)
@@ -660,6 +688,7 @@ def checkout_page(
                 payment=_demo_payment(plan_obj.id, cycle_n, amount),
                 gateway_ok=False,
                 demo_mode=True,
+                plans_url="/planos" if user is not None else "/#planos",
             ),
         )
 
@@ -707,6 +736,7 @@ def checkout_page(
                 error=error,
                 gateway_ok=True,
                 await_activation=bool(getattr(user, "must_set_password", False)),
+                plans_url="/planos",
             ),
             status_code=502 if error else 200,
         )
@@ -724,6 +754,7 @@ def checkout_page(
             gateway_ok=True,
             guest_mode=True,
             login_url=login_url,
+            plans_url="/#planos",
         ),
     )
 

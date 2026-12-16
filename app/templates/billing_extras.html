@@ -36,7 +36,7 @@
   <p class="muted">Dono e admin já têm contas ilimitadas. Não precisa comprar extras.</p>
   {% elif not can_buy %}
   <p class="muted">Assine Pro, Master ou Creator para comprar contas extras. Pro R$ 5,00 · Master R$ 3,50 · Creator R$ 2,65 por conta.</p>
-  <a class="btn" href="/billing/checkout?plan=pro&cycle=m">Ver planos</a>
+  <a class="btn" href="/planos">Ver planos</a>
   {% else %}
   <form method="post" action="/billing/contas-extras" class="extras-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

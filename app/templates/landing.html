@@ -19,12 +19,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <style>html,body{background:#000!important;}</style>
 </head>
-<body class="lp-body">
+<body class="lp-body"{% if logged_in %} data-logged-in="1" data-plan="{{ current_plan_id or '' }}"{% endif %}{% if plans_page %} data-plans-page="1"{% endif %}>
   <div id="lp-sky" aria-hidden="true"></div>
 
   <div class="lp-nav-wrap">
     <nav class="lp-nav" aria-label="Principal">
-      <a class="lp-nav__brand" href="#top">
+      <a class="lp-nav__brand" href="{% if logged_in %}/dashboard{% else %}#top{% endif %}">
         <img class="lp-nav__logo" src="/static/logo.png?v=4" alt="" width="44" height="44" />
         <span class="lp-nav__name"><strong>Zayon</strong><span>Flow</span></span>
       </a>
@@ -34,8 +34,13 @@
         <a href="#faq">FAQ</a>
       </div>
       <div class="lp-nav__actions">
+        {% if logged_in %}
+        <a class="lp-nav__enter" href="/dashboard">Painel</a>
+        <a class="lp-nav__cta" href="/perfil">Minha conta</a>
+        {% else %}
         <a class="lp-nav__enter" href="/login">Entrar</a>
         <a class="lp-nav__cta" href="/register">Começar agora</a>
+        {% endif %}
       </div>
       <button type="button" class="lp-nav__toggle" id="lp-nav-toggle" aria-label="Abrir menu" aria-expanded="false">
         <span></span><span></span><span></span>
@@ -47,8 +52,13 @@
     <a href="#como">Como funciona</a>
     <a href="#planos">Planos</a>
     <a href="#faq">FAQ</a>
+    {% if logged_in %}
+    <a href="/dashboard">Painel</a>
+    <a class="lp-nav__cta" href="/perfil">Minha conta</a>
+    {% else %}
     <a href="/login">Entrar</a>
     <a class="lp-nav__cta" href="/register">Começar agora</a>
+    {% endif %}
   </div>
 
   <header class="lp-hero" id="top">
@@ -176,6 +186,6 @@
     <span class="zf-wa-float__icon" aria-hidden="true"></span>
   </a>
 
-  <script src="/static/landing.js?v=13" defer></script>
+  <script src="/static/landing.js?v=14" defer></script>
 </body>
 </html>

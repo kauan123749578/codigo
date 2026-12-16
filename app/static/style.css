@@ -413,7 +413,8 @@ a:hover { color: var(--primary-hover); }
   overscroll-behavior: contain;
   transition: margin-left var(--sidebar-motion), width var(--sidebar-motion);
 }
-.app.sidebar-expanded .main-wrap {
+/* Hover abre a sidebar por cima do painel. Só o pin empurra o conteúdo. */
+.app.sidebar-pinned .main-wrap {
   margin-left: var(--sidebar-w-open);
   width: calc(100% - var(--sidebar-w-open));
 }
@@ -3632,6 +3633,7 @@ body.is-billing-locked .view-as-banner {
   .sidebar { transform: translateX(-100%); }
   .sidebar.mobile-open { transform: translateX(0); width: var(--sidebar-w-open); }
   .main-wrap,
+  .app.sidebar-pinned .main-wrap,
   .app.sidebar-expanded .main-wrap {
     margin-left: 0 !important;
     width: 100% !important;

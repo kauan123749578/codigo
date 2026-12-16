@@ -93,7 +93,7 @@
         </p>
         <p class="pf-plan-limit">{{ ig_count }} / {{ account_limit_label }} contas no limite do plano</p>
         {% if not user.is_owner and not user.is_admin %}
-        <a class="btn btn-primary pf-plan-cta" href="/billing/checkout?plan=master&cycle=m">Ver / mudar plano</a>
+        <a class="btn btn-primary pf-plan-cta" href="/planos">Ver / mudar plano</a>
         <a class="btn pf-plan-cta" href="/billing/contas-extras" data-nav="/billing/contas-extras">Comprar contas extras</a>
         {% endif %}
       </section>

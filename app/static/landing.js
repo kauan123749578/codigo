@@ -90,6 +90,9 @@
   const grid = document.getElementById("lp-plans-grid");
   if (!grid) return;
 
+  const loggedIn = document.body.dataset.loggedIn === "1";
+  const currentPlan = (document.body.dataset.plan || "").trim().toLowerCase();
+
   function renderPlans() {
     grid.innerHTML = PLANS.map((p) => {
       const isFree = !!p.free;
@@ -108,9 +111,16 @@
           return `<li class="${hi.trim()}">${b}</li>`;
         })
         .join("");
-      const href = isFree
+      let href = isFree
         ? "/register"
         : `/billing/checkout?plan=${encodeURIComponent(p.id)}&cycle=m`;
+      let cta = p.cta;
+      if (loggedIn && isFree) {
+        href = "/dashboard";
+        cta = currentPlan === "free" || !currentPlan ? "Plano atual" : "Voltar ao painel";
+      } else if (loggedIn && currentPlan === p.id) {
+        cta = "Renovar " + p.name;
+      }
       return `
         <article class="lp-plan${pop}${depth}" data-plan="${p.id}">
           ${tag}
@@ -121,13 +131,16 @@
             <span class="lp-plan__value">${price}</span>
             <small>${period}</small>
           </div>
-          <a class="lp-plan__btn" href="${href}">${p.cta}</a>
+          <a class="lp-plan__btn" href="${href}">${cta}</a>
           <ul class="lp-plan__list">${benefits}</ul>
         </article>`;
     }).join("");
   }
 
   renderPlans();
+  if (document.body.dataset.plansPage === "1") {
+    document.getElementById("planos")?.scrollIntoView({ block: "start" });
+  }
 
   /* nav mobile */
   const toggle = document.getElementById("lp-nav-toggle");

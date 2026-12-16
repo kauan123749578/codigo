@@ -411,6 +411,66 @@ def test_guest_checkout_refresh_confirms_paid_pix_and_login_does_not_open_new_qr
     assert "Aguardando confirmação" not in (logged.headers.get("location") or "")
 
 
+def test_choose_plan_opens_plans_page_instead_of_single_checkout(client):
+    client.cookies.clear()
+    guest = client.get("/billing/checkout", follow_redirects=False)
+    assert guest.status_code == 303
+    assert guest.headers["location"] == "/#planos"
+
+    plans = client.get("/planos", follow_redirects=False)
+    assert plans.status_code == 200
+    assert 'id="lp-plans-grid"' in plans.text
+    assert "Assinar Pro" in plans.text or "lp-plans-grid" in plans.text
+
+    db = SessionLocal()
+    try:
+        user = _user(db, "free_plans_pick")
+        user.plan_id = "free"
+        db.add(user)
+        db.commit()
+    finally:
+        db.close()
+
+    login_page = client.get("/login", follow_redirects=False)
+    logged = client.post(
+        "/login",
+        data={
+            "username": "free_plans_pick",
+            "password": "pytest-pass",
+            "next": "/dashboard",
+            "csrf_token": _csrf_token(login_page.text),
+        },
+        follow_redirects=False,
+    )
+    assert logged.status_code == 303
+
+    bare = client.get("/billing/checkout", follow_redirects=False)
+    assert bare.status_code == 303
+    assert bare.headers["location"] == "/planos"
+
+    page = client.get("/planos", follow_redirects=False)
+    assert page.status_code == 200
+    assert 'data-logged-in="1"' in page.text
+    assert 'data-plan="free"' in page.text
+    assert "99,90" not in page.text or "lp-plans-grid" in page.text
+
+    profile = client.get("/perfil", follow_redirects=False)
+    assert profile.status_code == 200
+    assert 'href="/planos"' in profile.text
+    assert "/billing/checkout?plan=master" not in profile.text
+
+    extras = client.get("/billing/contas-extras", follow_redirects=False)
+    assert extras.status_code == 200
+    assert 'href="/planos"' in extras.text
+    assert "/billing/checkout?plan=pro" not in extras.text
+
+    checkout = client.get("/billing/checkout?plan=pro&cycle=m", follow_redirects=False)
+    assert checkout.status_code in (200, 502)
+    assert "Plano Pro" in checkout.text
+    assert 'href="/planos"' in checkout.text
+    client.cookies.clear()
+
+
 def test_tichupay_header_event_does_not_change_result(client, monkeypatch):
     monkeypatch.setattr(settings, "tichupay_webhook_enabled", True)
     monkeypatch.setattr(settings, "tichupay_webhook_secret", FAKE_TICHU_SECRET)
