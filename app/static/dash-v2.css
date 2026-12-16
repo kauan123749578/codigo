@@ -550,6 +550,23 @@ body:has(.ib2) #privacy-blur-btn {
   height: 220px;
   display: block;
 }
+.ib2-chart-area {
+  fill: rgba(255, 255, 255, 0.14);
+  stroke: none;
+}
+.ib2-chart-eng {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.38);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 5;
+}
+.ib2-chart-line {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .ib2-chart-axis {
   display: flex;
   justify-content: space-between;

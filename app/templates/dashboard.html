@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=76" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=77" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -124,22 +124,11 @@
         <div class="og-empty">Carregando gráfico…</div>
         {% elif R.chart_line_path %}
         <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Gráfico de visualizações">
-          <defs>
-            <linearGradient id="ib2ViewsFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="rgba(255,255,255,0.28)"/>
-              <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
-            </linearGradient>
-            <linearGradient id="ib2ViewsLine" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#9a9a9a"/>
-              <stop offset="50%" stop-color="#ffffff"/>
-              <stop offset="100%" stop-color="#cfcfcf"/>
-            </linearGradient>
-          </defs>
-          <path class="ib2-chart-area" fill="url(#ib2ViewsFill)" d="{{ R.chart_area_path }}"></path>
+          <path class="ib2-chart-area" d="{{ R.chart_area_path }}"></path>
           {% if R.chart_eng_path %}
-          <path class="ib2-chart-eng" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" stroke-dasharray="4 5" d="{{ R.chart_eng_path }}"></path>
+          <path class="ib2-chart-eng" d="{{ R.chart_eng_path }}"></path>
           {% endif %}
-          <path class="ib2-chart-line" fill="none" stroke="url(#ib2ViewsLine)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="{{ R.chart_line_path }}"></path>
+          <path class="ib2-chart-line" d="{{ R.chart_line_path }}"></path>
         </svg>
         <div class="ib2-chart-axis">
           {% for pt in R.chart %}
