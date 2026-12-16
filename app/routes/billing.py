@@ -341,11 +341,50 @@ def _guest_owns_payment(request: Request, external_id: str) -> bool:
     return isinstance(ids, list) and external_id in ids
 
 
-def _reuse_pending_payment(
+def _guest_session_payment(request: Request, db: Session) -> PlanPayment | None:
+    ids = request.session.get("billing_guest_external_ids")
+    if not isinstance(ids, list):
+        return None
+    for raw in ids:
+        ext = str(raw or "").strip()
+        if not ext or ext.startswith("demo-"):
+            continue
+        payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == ext))
+        if payment is not None:
+            return payment
+    return None
+
+
+def guest_checkout_destination(request: Request) -> str | None:
+    """Depois do login, não abrir um PIX novo se esta sessão já gerou o checkout."""
+    ids = request.session.get("billing_guest_external_ids")
+    if not isinstance(ids, list) or not ids:
+        return None
+    ext = str(ids[0] or "").strip()
+    if not ext or ext.startswith("demo-"):
+        return None
+    return f"/billing/paid?ext={quote(ext, safe='')}"
+
+
+def _confirm_pending_payment(request: Request, db: Session, payment: PlanPayment) -> PlanPayment:
+    if payment.paid or not wiinpay.configured() or not (payment.provider_tx_id or "").strip():
+        return payment
+    try:
+        _confirm_wiinpay_payment(request, db, payment)
+        db.refresh(payment)
+    except Exception:
+        log.exception("wiinpay checkout confirm failed payment=%s", payment.id)
+        try:
+            db.rollback()
+        except Exception:
+            pass
+    return payment
+
+
+def _latest_unpaid_plan_payment(
     db: Session, user: User, plan_id: str, cycle: str, amount: float | None = None
 ) -> PlanPayment | None:
-    """Reaproveita PIX pendente recente do mesmo plano (evita cobrança a cada refresh)."""
-    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=40)
+    """Último PIX ainda não confirmado deste plano, mesmo fora da janela de reuso."""
     payment = db.scalar(
         select(PlanPayment)
         .where(
@@ -354,6 +393,54 @@ def _reuse_pending_payment(
             PlanPayment.cycle == cycle,
             PlanPayment.paid.is_(False),
             PlanPayment.pix_copia_cola.is_not(None),
+        )
+        .order_by(desc(PlanPayment.created_at))
+        .limit(1)
+    )
+    if payment is None or amount is None:
+        return payment
+    if _as_money(payment.amount) != _as_money(amount):
+        return None
+    return payment
+
+
+def _reuse_pending_payment(
+    db: Session, user: User, plan_id: str, cycle: str, amount: float | None = None
+) -> PlanPayment | None:
+    """Reaproveita PIX pendente recente do mesmo plano (evita cobrança a cada refresh)."""
+    payment = _latest_unpaid_plan_payment(db, user, plan_id, cycle, amount)
+    if payment is None:
+        return None
+    created = payment.created_at
+    if created is None:
+        return None
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=dt.timezone.utc)
+    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=40)
+    if created < cutoff:
+        return None
+    return payment
+
+
+def _paid_checkout_redirect(payment: PlanPayment) -> RedirectResponse:
+    return RedirectResponse(
+        f"/billing/paid?ext={quote(payment.external_id, safe='')}",
+        status_code=303,
+    )
+
+
+def _recent_paid_plan_payment(
+    db: Session, user: User, plan_id: str, cycle: str, amount: float | None = None
+) -> PlanPayment | None:
+    """PIX deste plano já confirmado há pouco. Evita cobrar de novo o mesmo checkout."""
+    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=48)
+    payment = db.scalar(
+        select(PlanPayment)
+        .where(
+            PlanPayment.user_id == user.id,
+            PlanPayment.plan_id == plan_id,
+            PlanPayment.cycle == cycle,
+            PlanPayment.paid.is_(True),
             PlanPayment.created_at >= cutoff,
         )
         .order_by(desc(PlanPayment.created_at))
@@ -525,6 +612,35 @@ def checkout_page(
             )
         return _render_extra_checkout(request, db, user, payment)
 
+    guest_payment = _guest_session_payment(request, db)
+    if guest_payment is not None and extra_qty_from_plan_id(guest_payment.plan_id) is None:
+        guest_payment = _confirm_pending_payment(request, db, guest_payment)
+        if guest_payment.paid:
+            return RedirectResponse(
+                f"/billing/paid?ext={quote(guest_payment.external_id, safe='')}",
+                status_code=303,
+            )
+        plan_guest = get_plan(guest_payment.plan_id) or get_plan("pro")
+        assert plan_guest is not None
+        try:
+            guest_amount = float(guest_payment.amount)
+        except (TypeError, ValueError):
+            guest_amount = charge_amount(plan_guest, guest_payment.cycle)
+        guest_payment = _ensure_payment_qr(db, guest_payment)
+        pay_user = db.get(User, guest_payment.user_id)
+        return templates.TemplateResponse(
+            "billing_checkout.html",
+            _checkout_ctx(
+                request,
+                plan_obj=plan_guest,
+                cycle=guest_payment.cycle,
+                amount=guest_amount,
+                payment=guest_payment,
+                gateway_ok=True,
+                await_activation=bool(pay_user and getattr(pay_user, "must_set_password", False)),
+            ),
+        )
+
     plan_obj = get_plan(plan) or get_plan("master")
     assert plan_obj is not None
     cycle_n = normalize_cycle(cycle)
@@ -548,7 +664,22 @@ def checkout_page(
 
     # Logado: gera/reusa PIX automaticamente.
     if user is not None:
+        payment = _latest_unpaid_plan_payment(db, user, plan_obj.id, cycle_n, amount)
+        if payment is not None:
+            payment = _confirm_pending_payment(request, db, payment)
+            if payment.paid:
+                return _paid_checkout_redirect(payment)
+        paid_payment = _recent_paid_plan_payment(db, user, plan_obj.id, cycle_n, amount)
+        if paid_payment is not None:
+            return _paid_checkout_redirect(paid_payment)
         payment = _reuse_pending_payment(db, user, plan_obj.id, cycle_n, amount)
+        if payment is None:
+            pending = _latest_unpaid_plan_payment(db, user, plan_obj.id, cycle_n, amount)
+            created = pending.created_at if pending is not None else None
+            if created is not None and created.tzinfo is None:
+                created = created.replace(tzinfo=dt.timezone.utc)
+            if pending is not None and created is not None and created >= dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=48):
+                payment = pending
         error = None
         if payment is None:
             try:
@@ -725,7 +856,26 @@ async def checkout_create(
                 )
 
     assert user is not None
+    payment = _latest_unpaid_plan_payment(db, user, plan_obj.id, cycle, amount)
+    if payment is not None:
+        payment = _confirm_pending_payment(request, db, payment)
+        if payment.paid:
+            if payment.external_id:
+                _remember_guest_payment(request, payment.external_id)
+            return _paid_checkout_redirect(payment)
+    paid_payment = _recent_paid_plan_payment(db, user, plan_obj.id, cycle, amount)
+    if paid_payment is not None:
+        if paid_payment.external_id:
+            _remember_guest_payment(request, paid_payment.external_id)
+        return _paid_checkout_redirect(paid_payment)
     payment = _reuse_pending_payment(db, user, plan_obj.id, cycle, amount)
+    if payment is None:
+        pending = _latest_unpaid_plan_payment(db, user, plan_obj.id, cycle, amount)
+        created = pending.created_at if pending is not None else None
+        if created is not None and created.tzinfo is None:
+            created = created.replace(tzinfo=dt.timezone.utc)
+        if pending is not None and created is not None and created >= dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=48):
+            payment = pending
     error = None
     if payment is None:
         try:
@@ -745,6 +895,10 @@ async def checkout_create(
 
     if payment and payment.external_id:
         _remember_guest_payment(request, payment.external_id)
+        if not payment.paid:
+            payment = _confirm_pending_payment(request, db, payment)
+        if payment.paid:
+            return _paid_checkout_redirect(payment)
     payment = _ensure_payment_qr(db, payment)
 
     return templates.TemplateResponse(
@@ -778,6 +932,8 @@ def billing_paid_page(
     payment = None
     if external_id:
         payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id))
+    if payment is not None and not payment.paid:
+        payment = _confirm_pending_payment(request, db, payment)
     allowed = False
     if payment and user is not None and payment.user_id == user.id:
         allowed = True

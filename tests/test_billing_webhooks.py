@@ -268,6 +268,77 @@ def test_wiinpay_nested_consult_activates_when_net_value_is_lower(client, monkey
     assert user.extra_accounts == 2
 
 
+def _fake_create_pix(**kwargs):
+    return {
+        "id": "pay_guest_flow",
+        "external_id": kwargs["external_id"],
+        "status": "pending",
+        "pix_copia_cola": "00020126TESTPIXCODEFORCHECKOUTONLY1234567890",
+        "qr_code_base64": None,
+    }
+
+
+def test_guest_checkout_refresh_confirms_paid_pix_and_login_does_not_open_new_qr(client, monkeypatch):
+    created_calls = {"n": 0}
+
+    def _counting_create(**kwargs):
+        created_calls["n"] += 1
+        return _fake_create_pix(**kwargs)
+
+    monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
+    monkeypatch.setattr(wiinpay, "create_pix", _counting_create)
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PENDING", 2.87, "pay_guest_flow", total=3.0))
+
+    created = client.post(
+        "/billing/checkout",
+        data={"plan": "pro", "cycle": "m", "guest_name": "Cliente Teste", "guest_email": "cliente.teste@gmail.com"},
+        follow_redirects=False,
+    )
+    assert created.status_code == 200
+    assert "Aguardando confirmação" in created.text
+
+    refreshed = client.get("/billing/checkout?plan=pro&cycle=m", follow_redirects=False)
+    assert refreshed.status_code == 200
+    assert "Aguardando confirmação" in refreshed.text
+
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 2.87, "pay_guest_flow", total=3.0))
+    confirmed = client.get("/billing/checkout?plan=pro&cycle=m", follow_redirects=False)
+    assert confirmed.status_code == 303
+    assert "/billing/paid?ext=" in confirmed.headers["location"]
+
+    again = client.post(
+        "/billing/checkout",
+        data={"plan": "pro", "cycle": "m", "guest_name": "Cliente Teste", "guest_email": "cliente.teste@gmail.com"},
+        follow_redirects=False,
+    )
+    assert again.status_code == 303
+    assert "/billing/paid?ext=" in again.headers["location"]
+    assert created_calls["n"] == 1
+
+    db = SessionLocal()
+    try:
+        payment = db.scalar(select(PlanPayment).where(PlanPayment.provider_tx_id == "pay_guest_flow"))
+        user = db.get(User, payment.user_id)
+        assert payment.paid is True
+        assert user.plan_id == "pro"
+        assert user.must_set_password is True
+        login_user = _user(db, "login_existente")
+        login_user.password_hash = hash_password("senha-existente")
+        db.add(login_user)
+        db.commit()
+    finally:
+        db.close()
+
+    logged = client.post(
+        "/login",
+        data={"username": "login_existente", "password": "senha-existente", "next": "/billing/checkout?plan=pro&cycle=m"},
+        follow_redirects=False,
+    )
+    assert logged.status_code == 303
+    assert "/billing/paid?ext=" in logged.headers["location"]
+    assert "Aguardando confirmação" not in (logged.headers.get("location") or "")
+
+
 def test_tichupay_header_event_does_not_change_result(client, monkeypatch):
     monkeypatch.setattr(settings, "tichupay_webhook_enabled", True)
     monkeypatch.setattr(settings, "tichupay_webhook_secret", FAKE_TICHU_SECRET)

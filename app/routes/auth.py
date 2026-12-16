@@ -82,9 +82,20 @@ def _issue_exclusive_session(
         db.refresh(user)
     # Preserva destino pós-login (checkout) — session.clear() apagava e 2FA ia pro dashboard.
     keep_next = request.session.get("post_login_next")
+    keep_guest = request.session.get("billing_guest_external_ids")
     request.session.clear()
     if isinstance(keep_next, str) and keep_next.startswith("/billing/"):
         request.session["post_login_next"] = keep_next
+    if isinstance(keep_guest, list):
+        guest_ids = []
+        for raw in keep_guest:
+            ext = str(raw or "").strip()
+            if ext and ext not in guest_ids:
+                guest_ids.append(ext)
+            if len(guest_ids) >= 20:
+                break
+        if guest_ids:
+            request.session["billing_guest_external_ids"] = guest_ids
     request.session["user_id"] = user.id
     request.session["session_version"] = int(getattr(user, "session_version", 0) or 0)
     apply_session_ttl(request, remember=remember)
@@ -104,9 +115,11 @@ def _issue_exclusive_session(
 
 def _billing_next_from_request(request: Request, *, form_next: str = "") -> str | None:
     """Destino seguro pós-login (só /billing/...)."""
-    from app.routes.billing import consume_post_login_next
+    from app.routes.billing import consume_post_login_next, guest_checkout_destination
 
+    guest_dest = guest_checkout_destination(request)
     candidates = (
+        guest_dest or "",
         consume_post_login_next(request),
         (form_next or "").strip(),
         (request.query_params.get("next") or "").strip(),
