@@ -281,18 +281,30 @@ def fetch_payment(payment_id: str) -> dict[str, Any]:
 
 
 def consult_snapshot(data: dict[str, Any]) -> dict[str, Any]:
-    """Extrai status, valor, moeda e ids da consulta. Não decide se está pago."""
-    raw = data.get("data") if isinstance(data.get("data"), dict) else None
-    if raw is None:
-        raw = data.get("payment") if isinstance(data.get("payment"), dict) else None
-    if raw is None:
+    """Extrai status, valor cobrado, moeda e ids da consulta.
+
+    A consulta real devolve o pagamento em data.payment. O campo value é o
+    líquido depois da taxa; o valor cobrado fica em total.
+    """
+    data_obj = data.get("data") if isinstance(data.get("data"), dict) else None
+    if data_obj and isinstance(data_obj.get("payment"), dict):
+        raw = data_obj["payment"]
+    elif isinstance(data.get("payment"), dict):
+        raw = data["payment"]
+    elif data_obj is not None:
+        raw = data_obj
+    else:
         raw = data
     meta = raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}
     if not meta and isinstance(data.get("metadata"), dict):
         meta = data["metadata"]
-    value = raw.get("value", data.get("value"))
-    if value is None:
-        value = raw.get("amount", data.get("amount"))
+    charged = raw.get("total")
+    if charged is None and data_obj is not None:
+        charged = data_obj.get("total")
+    if charged is None:
+        charged = raw.get("value", data.get("value"))
+    if charged is None:
+        charged = raw.get("amount", data.get("amount"))
     currency = raw.get("currency") or data.get("currency")
     external_id = (
         meta.get("external_id")
@@ -301,7 +313,7 @@ def consult_snapshot(data: dict[str, Any]) -> dict[str, Any]:
     )
     return {
         "status": raw.get("status") or data.get("status") or "",
-        "value": value,
+        "value": charged,
         "currency": str(currency).strip() if currency else "",
         "payment_id": str(raw.get("paymentId") or raw.get("payment_id") or _pick_id(raw, data) or ""),
         "external_id": str(external_id).strip() if external_id else "",

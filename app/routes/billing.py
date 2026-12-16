@@ -974,6 +974,17 @@ def checkout_status(
     if not allowed:
         return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
 
+    if not payment.paid and wiinpay.configured() and (payment.provider_tx_id or "").strip():
+        try:
+            _confirm_wiinpay_payment(request, db, payment)
+            db.refresh(payment)
+        except Exception:
+            log.exception("wiinpay status confirm failed payment=%s", payment.id)
+            try:
+                db.rollback()
+            except Exception:
+                pass
+
     pay_user = db.get(User, payment.user_id)
     await_activation = bool(pay_user and getattr(pay_user, "must_set_password", False))
     return JSONResponse(
@@ -1068,6 +1079,52 @@ def _mark_payment_status(db: Session, payment: PlanPayment, status: str) -> None
             _sqlite_payment_lock.release()
 
 
+def _confirm_wiinpay_payment(
+    request: Request,
+    db: Session,
+    payment: PlanPayment,
+    *,
+    tx_id: str | None = None,
+) -> str:
+    """Reconsulta a WiinPay e só então ativa. Não confia no JSON do webhook."""
+    if payment.paid:
+        return "already"
+    consult_id = (payment.provider_tx_id or tx_id or "").strip()
+    if not consult_id:
+        return "unavailable"
+    try:
+        consulted = wiinpay.fetch_payment(consult_id)
+    except wiinpay.WiinPayError:
+        return "unavailable"
+
+    snap = wiinpay.consult_snapshot(consulted if isinstance(consulted, dict) else {})
+    consulted_id = str(snap.get("payment_id") or "").strip()
+    if consulted_id and payment.provider_tx_id and consulted_id != payment.provider_tx_id:
+        return "unavailable"
+    if not wiinpay.is_paid_status(snap.get("status")):
+        return "unpaid"
+
+    confirmed = _as_money(snap.get("value"))
+    expected = _as_money(payment.amount)
+    if confirmed is None or expected is None:
+        return "amount_missing"
+    if not _order_matches(
+        payment,
+        external_id=str(snap.get("external_id") or ""),
+        currency=str(snap.get("currency") or ""),
+        product="",
+    ):
+        _mark_payment_status(db, payment, "order_mismatch")
+        log.warning("wiinpay order mismatch payment=%s", payment.id)
+        return "mismatch"
+    if confirmed < expected:
+        _mark_payment_status(db, payment, "amount_mismatch")
+        log.warning("wiinpay amount mismatch payment=%s", payment.id)
+        return "mismatch"
+    _finalize_paid_payment(request, db, payment, tx_id=consult_id, source="wiinpay")
+    return "activated"
+
+
 def _find_plan_payment(db: Session, *, external_id: str | None, tx_id: str | None) -> PlanPayment | None:
     by_ext = None
     by_tx = None
@@ -1119,57 +1176,18 @@ async def wiinpay_webhook(request: Request, db: Session = Depends(get_db)):
     if payment.paid:
         return JSONResponse({"ok": True})
 
-    consult_id = (payment.provider_tx_id or tx_id or "").strip()
-    if not consult_id:
-        return _reject_webhook(request, gateway="wiinpay", reason="missing_payment_id", status=503)
-
-    try:
-        consulted = wiinpay.fetch_payment(consult_id)
-    except wiinpay.WiinPayError:
+    result = _confirm_wiinpay_payment(request, db, payment, tx_id=tx_id)
+    if result == "unavailable":
         return _reject_webhook(request, gateway="wiinpay", reason="consult_unavailable", status=503)
-
-    snap = wiinpay.consult_snapshot(consulted if isinstance(consulted, dict) else {})
-    consulted_id = str(snap.get("payment_id") or "").strip()
-    if consulted_id and payment.provider_tx_id and consulted_id != payment.provider_tx_id:
-        return _reject_webhook(request, gateway="wiinpay", reason="consult_id_mismatch", status=503)
-
-    if not wiinpay.is_paid_status(snap.get("status")):
+    if result == "unpaid":
         log.info(
             "wiinpay webhook not paid on consult ip=%s payment=%s",
             client_ip(request) or "-",
             payment.id,
         )
         return JSONResponse({"ok": False}, status_code=503)
-
-    confirmed = _as_money(snap.get("value"))
-    expected = _as_money(payment.amount)
-    if confirmed is None or expected is None:
+    if result == "amount_missing":
         return _reject_webhook(request, gateway="wiinpay", reason="consult_amount_missing", status=503)
-
-    if not _order_matches(
-        payment,
-        external_id=str(snap.get("external_id") or ""),
-        currency=str(snap.get("currency") or ""),
-        product="",
-    ):
-        _mark_payment_status(db, payment, "order_mismatch")
-        log.warning(
-            "wiinpay webhook order mismatch ip=%s payment=%s",
-            client_ip(request) or "-",
-            payment.id,
-        )
-        return JSONResponse({"ok": True})
-
-    if confirmed < expected:
-        _mark_payment_status(db, payment, "amount_mismatch")
-        log.warning(
-            "wiinpay webhook amount mismatch ip=%s payment=%s",
-            client_ip(request) or "-",
-            payment.id,
-        )
-        return JSONResponse({"ok": True})
-
-    _finalize_paid_payment(request, db, payment, tx_id=consult_id, source="wiinpay")
     return JSONResponse({"ok": True})
 
 

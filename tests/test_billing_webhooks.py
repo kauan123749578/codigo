@@ -86,10 +86,23 @@ def _body(external_id: str, tx_id: str, *, status: str = "PAID", value: float = 
     }
 
 
-def _consult(status: str, value: float, tx_id: str):
+def _consult(status: str, value: float, tx_id: str, *, total: float | None = None):
+    charged = value if total is None else total
+
     def _fetch(payment_id: str):
         assert payment_id == tx_id
-        return {"data": {"paymentId": tx_id, "status": status, "value": value}}
+        return {
+            "data": {
+                "message": "Seu pagamento foi encontrado com sucesso.",
+                "payment": {
+                    "paymentId": tx_id,
+                    "status": status,
+                    "value": value,
+                    "total": charged,
+                    "metadata": {"external_id": ""},
+                },
+            }
+        }
 
     return _fetch
 
@@ -151,7 +164,7 @@ def test_wiinpay_amount_mismatch_does_not_activate(client, monkeypatch):
     finally:
         db.close()
 
-    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 1.0, "pay_amount_1"))
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 1.0, "pay_amount_1", total=1.0))
     resp = client.post(
         f"/webhooks/wiinpay?wh={FAKE_SECRET}",
         json=_body("zf-amount-1", "pay_amount_1", value=10.0),
@@ -228,6 +241,31 @@ def _tichu_headers(raw: bytes, event_header: str) -> dict[str, str]:
         "x-webhook-event": event_header,
         "content-type": "application/json",
     }
+
+
+def test_wiinpay_nested_consult_activates_when_net_value_is_lower(client, monkeypatch):
+    monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
+    db = SessionLocal()
+    try:
+        user = _user(db, "wh_net")
+        payment = _payment(db, user, external_id="zf-net-1", tx_id="pay_net_1")
+        payment_id = payment.id
+    finally:
+        db.close()
+
+    monkeypatch.setattr(
+        wiinpay,
+        "fetch_payment",
+        _consult("PAID", 2.87, "pay_net_1", total=10.0),
+    )
+    resp = client.post(
+        f"/webhooks/wiinpay?wh={FAKE_SECRET}",
+        json=_body("zf-net-1", "pay_net_1"),
+    )
+    assert resp.status_code == 200
+    payment, user = _reload(payment_id)
+    assert payment.paid is True
+    assert user.extra_accounts == 2
 
 
 def test_tichupay_header_event_does_not_change_result(client, monkeypatch):
