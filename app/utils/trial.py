@@ -25,12 +25,9 @@ def _hash_claim(value: str) -> str:
 
 
 def client_ip(request: Any) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded[:64]
-    if getattr(request, "client", None) and request.client.host:
-        return str(request.client.host)[:64]
-    return ""
+    from app.utils.login_sessions import client_ip as trusted_client_ip
+
+    return trusted_client_ip(request)
 
 
 def start_free_trial(user: User) -> None:

@@ -1733,8 +1733,12 @@ def _get_owned_account(db: Session, account_id: int, user: User) -> InstagramAcc
 
 
 @router.post("/test-proxy")
-def test_proxy(proxy: str = Form(...)):
+def test_proxy(
+    proxy: str = Form(...),
+    user: User = Depends(get_current_user),
+):
     """Testa proxy sem salvar (AJAX)."""
+    _ = user
     try:
         validate_proxy_url(proxy)
     except ValueError as exc:

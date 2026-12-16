@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.deps import get_current_user
+from app.deps import get_current_user, reject_view_as_secrets
 from app.security import decrypt_secret, encrypt_secret
 from app.templating import templates
 from app.utils.totp import TotpError, current_totp_code, normalize_totp_secret
@@ -46,6 +46,7 @@ class EntryRename(BaseModel):
 def authenticator_page(
     request: Request,
     user: User = Depends(get_current_user),
+    _: None = Depends(reject_view_as_secrets),
 ):
     return templates.TemplateResponse(
         "vault_authenticator.html",
@@ -60,6 +61,7 @@ def list_entries(
     request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    _: None = Depends(reject_view_as_secrets),
 ):
     entries = (
         db.query(AuthenticatorEntry)
@@ -147,8 +149,10 @@ def delete_entry(
 
 @router.get("/codes")
 def live_codes(
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    _: None = Depends(reject_view_as_secrets),
 ):
     """Endpoint de polling — retorna todos os códigos TOTP atualizados."""
     entries = (

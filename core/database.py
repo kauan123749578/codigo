@@ -412,7 +412,6 @@ def _sqlite_migrate(bind=None) -> None:
                     )
                 if "webhook_secret" not in ppc:
                     conn.execute(text("ALTER TABLE plan_payments ADD COLUMN webhook_secret VARCHAR(128)"))
-            conn.execute(text("UPDATE users SET is_admin = 1 WHERE username = 'admin'"))
         if "instagram_accounts" in insp.get_table_names():
             acols = {c["name"] for c in insp.get_columns("instagram_accounts")}
             if "provider" not in acols:
@@ -788,12 +787,6 @@ def _postgres_migrate(bind=None) -> None:
             ],
         )
         if _table_exists(conn, "users"):
-            conn.execute(
-                text(
-                    "UPDATE users SET is_admin = TRUE "
-                    "WHERE username = 'admin' AND is_admin IS NOT TRUE"
-                )
-            )
             _create_indexes_safe(
                 conn,
                 [

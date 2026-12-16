@@ -33,17 +33,8 @@ _CSRF_EXEMPT_PREFIXES = (
     "/webhooks/wiinpay",
 )
 
-# Login/registro: form clássico; atrás de proxy a sessão às vezes não volta no 1º POST.
-# Proteção: rate limit em auth.py. Logout mantém CSRF.
-_CSRF_EXEMPT_PATHS = frozenset({
-    "/login",
-    "/login/2fa",
-    "/register",
-    "/forgot-password",
-    "/reset-password",
-    "/activate-password",
-    "/billing/checkout",
-})
+# Logout e formulários de auth/checkout exigem o token CSRF já emitido na página.
+_CSRF_EXEMPT_PATHS = frozenset()
 
 
 def ensure_csrf_token(request: Request) -> str:
@@ -73,6 +64,23 @@ def validate_csrf(request: Request, submitted: str | None) -> bool:
     return secrets.compare_digest(expected, submitted)
 
 
+_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "base-uri 'self'; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'; "
+    "form-action 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob: https:; "
+    "media-src 'self' blob:; "
+    "connect-src 'self'; "
+    "worker-src 'self'; "
+    "frame-src 'self' https:"
+)
+
+
 def security_headers_for(response: Response, *, production: bool) -> None:
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
@@ -86,6 +94,7 @@ def security_headers_for(response: Response, *, production: bool) -> None:
             "Strict-Transport-Security",
             "max-age=31536000; includeSubDomains",
         )
+        response.headers.setdefault("Content-Security-Policy", _CONTENT_SECURITY_POLICY)
 
 
 def csrf_forbidden_response(request: Request) -> Response:

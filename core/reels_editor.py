@@ -113,11 +113,21 @@ def _escape_drawtext(text: str) -> str:
     )
 
 
+_FFMPEG_COLOR_NAMES = frozenset({
+    "white", "black", "yellow", "red", "blue", "green", "orange", "gray", "grey",
+})
+_FFMPEG_HEX = re.compile(r"^#?[0-9A-Fa-f]{6}$")
+
+
 def _ffmpeg_color(raw: str, *, fallback: str = "white") -> str:
     color = (raw or fallback).strip() or fallback
-    if color.startswith("#") and len(color) >= 7:
-        return f"0x{color[1:7].upper()}"
-    return color
+    if _FFMPEG_HEX.fullmatch(color):
+        return "0x" + color.lstrip("#").upper()
+    if color.lower() in _FFMPEG_COLOR_NAMES:
+        return color.lower()
+    if _FFMPEG_HEX.fullmatch(fallback) or fallback.lower() in _FFMPEG_COLOR_NAMES:
+        return _ffmpeg_color(fallback, fallback="white")
+    return "white"
 
 
 def calculate_optimal_font_size(

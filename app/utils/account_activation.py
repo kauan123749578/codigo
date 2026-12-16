@@ -35,6 +35,25 @@ def hash_token(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def reserved_usernames() -> set[str]:
+    from app.config import settings
+
+    names = {"admin", "owner", "root", "administrator"}
+    for raw in (
+        settings.owner_username,
+        settings.bootstrap_admin_username,
+        settings.bootstrap_partner_admin_username,
+    ):
+        value = (raw or "").strip().lower()
+        if value:
+            names.add(value)
+    return names
+
+
+def is_reserved_username(username: str) -> bool:
+    return (username or "").strip().lower() in reserved_usernames()
+
+
 def derive_username_from_email(db: Session, email: str) -> str:
     local = normalize_email(email).split("@", 1)[0]
     base = re.sub(r"[^a-z0-9_]", "", local.lower())[:24] or "cliente"
@@ -42,11 +61,36 @@ def derive_username_from_email(db: Session, email: str) -> str:
         base = (base + "usr")[:3]
     candidate = base
     n = 0
-    while db.scalar(select(User.id).where(User.username == candidate)):
+    while (
+        is_reserved_username(candidate)
+        or db.scalar(select(User.id).where(User.username == candidate))
+    ):
         n += 1
         suffix = f"_{n}" if n < 100 else f"_{secrets.token_hex(2)}"
         candidate = (base[: 30 - len(suffix)] + suffix)[:30]
     return candidate
+
+
+def invalidate_unused_tokens(
+    db: Session,
+    user_id: int,
+    purpose: str,
+    *,
+    except_id: int | None = None,
+) -> None:
+    now = dt.datetime.now(dt.timezone.utc)
+    rows = db.scalars(
+        select(PasswordResetToken).where(
+            PasswordResetToken.user_id == user_id,
+            PasswordResetToken.purpose == purpose,
+            PasswordResetToken.used_at.is_(None),
+        )
+    ).all()
+    for row in rows:
+        if except_id is not None and row.id == except_id:
+            continue
+        row.used_at = now
+        db.add(row)
 
 
 def find_user_by_email(db: Session, email: str) -> Optional[User]:

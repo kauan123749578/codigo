@@ -1,7 +1,9 @@
 """Normalização de strings de proxy para o formato aceito pelo instagrapi."""
 from __future__ import annotations
 
+import ipaddress
 import re
+import socket
 from urllib.parse import quote, unquote, urlparse
 
 
@@ -62,9 +64,42 @@ def validate_proxy_url(raw: str) -> str:
     }
     if host.lower() in blocked or host.startswith("169.254."):
         raise ValueError("Host de proxy não permitido.")
+    if _proxy_host_is_private(host):
+        raise ValueError("Host de proxy não permitido.")
     if parsed.port is not None and not (1 <= int(parsed.port) <= 65535):
         raise ValueError("Porta de proxy inválida.")
     return normalized
+
+
+def _proxy_host_is_private(host: str) -> bool:
+    candidates: list[str] = []
+    try:
+        ipaddress.ip_address(host)
+        candidates.append(host)
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(host, None)
+        except socket.gaierror:
+            return False
+        for info in infos:
+            addr = info[4][0] if info and info[4] else ""
+            if addr:
+                candidates.append(addr)
+    for addr in candidates:
+        try:
+            ip = ipaddress.ip_address(addr)
+        except ValueError:
+            continue
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        ):
+            return True
+    return False
 
 
 def proxy_label(url: str) -> str:

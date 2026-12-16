@@ -12,6 +12,10 @@ _REGISTER_MAX = 20
 _REGISTER_WINDOW_SEC = 3600
 _FORGOT_MAX = 5
 _FORGOT_WINDOW_SEC = 3600
+_TWOFA_MAX = 5
+_TWOFA_WINDOW_SEC = 600
+_CHECKOUT_MAX = 8
+_CHECKOUT_WINDOW_SEC = 3600
 
 
 def _redis() -> Any | None:
@@ -32,12 +36,9 @@ def _redis() -> Any | None:
 
 
 def _client_ip(request) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded[:64]
-    if request.client and request.client.host:
-        return str(request.client.host)[:64]
-    return "unknown"
+    from app.utils.login_sessions import client_ip
+
+    return client_ip(request) or "unknown"
 
 
 def check_auth_rate_limit(
@@ -48,10 +49,15 @@ def check_auth_rate_limit(
 ) -> tuple[bool, int]:
     """Retorna (allowed, retry_after_seconds).
 
-    Se Redis cair, libera (fail-open) para não derrubar o painel — mas loga.
+    Em produção, Redis fora do ar recusa a tentativa. Em desenvolvimento, libera.
     """
+    from app.config import settings
+
     client = _redis()
     if client is None:
+        if settings.is_production:
+            log.warning("rate_limit: Redis indisponível em produção — recusando %s", action)
+            return False, 30
         return True, 0
 
     ip = _client_ip(request)
@@ -62,6 +68,12 @@ def check_auth_rate_limit(
     elif action == "forgot":
         key = f"auth:rl:forgot:{ip}"
         limit, window = _FORGOT_MAX, _FORGOT_WINDOW_SEC
+    elif action == "2fa":
+        key = f"auth:rl:2fa:{ip}:{user_part}"
+        limit, window = _TWOFA_MAX, _TWOFA_WINDOW_SEC
+    elif action == "checkout":
+        key = f"auth:rl:checkout:{ip}"
+        limit, window = _CHECKOUT_MAX, _CHECKOUT_WINDOW_SEC
     else:
         key = f"auth:rl:register:{ip}"
         limit, window = _REGISTER_MAX, _REGISTER_WINDOW_SEC
@@ -76,6 +88,8 @@ def check_auth_rate_limit(
         return True, 0
     except Exception as exc:
         log.warning("rate_limit check falhou: %s", exc)
+        if settings.is_production:
+            return False, 30
         return True, 0
 
 
@@ -88,5 +102,6 @@ def clear_login_rate_limit(request, username: str) -> None:
     user_part = (username or "").strip().lower()[:64] or "-"
     try:
         client.delete(f"auth:rl:login:{ip}:{user_part}")
+        client.delete(f"auth:rl:2fa:{ip}:{user_part}")
     except Exception:
         pass

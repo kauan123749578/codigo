@@ -28,6 +28,7 @@ from app.billing.plans import (
 )
 from app.config import settings
 from app.deps import get_auth_user, get_current_user, maybe_auth_user
+from app.rate_limit import check_auth_rate_limit
 from app.security_http import ensure_csrf_token
 from app.templating import templates
 from app.utils.login_sessions import client_ip
@@ -761,8 +762,27 @@ async def checkout_create(
 
     # Guest checkout (nome + e-mail) quando anônimo.
     if user is None:
-        from app.utils.account_activation import resolve_checkout_user
+        from app.utils.account_activation import find_user_by_email, resolve_checkout_user
         from app.utils.signup_requests import is_gmail_address, normalize_email
+
+        allowed, retry_after = check_auth_rate_limit(request, action="checkout")
+        if not allowed:
+            return templates.TemplateResponse(
+                "billing_checkout.html",
+                _checkout_ctx(
+                    request,
+                    plan_obj=plan_obj,
+                    cycle=cycle,
+                    amount=amount,
+                    gateway_ok=True,
+                    guest_mode=True,
+                    guest_name=guest_name,
+                    guest_email=guest_email,
+                    error=f"Muitas tentativas. Aguarde {retry_after}s.",
+                ),
+                status_code=429,
+                headers={"Retry-After": str(retry_after)},
+            )
 
         email_norm = normalize_email(guest_email)
         if len(guest_name) < 2:
@@ -794,6 +814,23 @@ async def checkout_create(
                     guest_name=guest_name,
                     guest_email=guest_email,
                     error="Use um Gmail válido (@gmail.com). Outros e-mails não são aceitos.",
+                ),
+                status_code=400,
+            )
+        existing = find_user_by_email(db, email_norm)
+        if existing is not None and not bool(getattr(existing, "must_set_password", False)):
+            return templates.TemplateResponse(
+                "billing_checkout.html",
+                _checkout_ctx(
+                    request,
+                    plan_obj=plan_obj,
+                    cycle=cycle,
+                    amount=amount,
+                    gateway_ok=True,
+                    guest_mode=True,
+                    guest_name=guest_name,
+                    guest_email=guest_email,
+                    error="Este Gmail já tem conta. Entre para gerar o PIX.",
                 ),
                 status_code=400,
             )

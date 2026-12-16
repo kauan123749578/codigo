@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import get_effective_user
+from app.deps import get_effective_user, reject_view_as_secrets
 from app.security import decrypt_secret
 from app.templating import templates
 from app.utils.account_health import VISIBLE_ACCOUNT_STATUSES
@@ -74,10 +74,12 @@ def comments_page(
 
 @router.get("/media")
 def comments_media_list(
+    request: Request,
     account_id: int = Query(...),
     after: str = Query(""),
     db: Session = Depends(get_db),
     user: User = Depends(get_effective_user),
+    _: None = Depends(reject_view_as_secrets),
 ):
     acc = _load_meta_account(db, user, account_id)
     token = decrypt_secret(acc.encrypted_meta_access_token or "")
@@ -108,11 +110,13 @@ def comments_media_list(
 
 @router.get("/list")
 def comments_list(
+    request: Request,
     account_id: int = Query(...),
     media_id: str = Query(...),
     after: str = Query(""),
     db: Session = Depends(get_db),
     user: User = Depends(get_effective_user),
+    _: None = Depends(reject_view_as_secrets),
 ):
     acc = _load_meta_account(db, user, account_id)
     token = decrypt_secret(acc.encrypted_meta_access_token or "")

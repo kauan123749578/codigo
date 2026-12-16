@@ -295,7 +295,7 @@ def get_settings() -> Settings:
 
 try:
     settings = get_settings()
-except Exception:  # nunca deixa a config derrubar o boot do processo
-    log.exception("Falha ao carregar Settings; usando defaults.")
+except Exception:
+    log.exception("Falha ao carregar Settings; o processo não sobe com segredo padrão.")
     get_settings.cache_clear()
-    settings = Settings.model_construct()
+    raise

@@ -22,8 +22,11 @@ from app.utils.account_activation import (
     complete_password_set,
     get_valid_token,
     hash_token,
+    invalidate_unused_tokens,
+    is_reserved_username,
     send_ready_email,
 )
+from app.utils.invite_codes import consume_invite, is_valid_invite_code
 from app.utils.mail import email_configured, send_password_reset_email
 from app.utils.session_ttl import (
     apply_session_ttl,
@@ -43,7 +46,7 @@ from app.utils.trial import (
     start_free_trial,
 )
 from core.database import get_db
-from models.models import PasswordResetToken, User
+from models.models import PasswordResetToken, User, UserLoginSession
 
 router = APIRouter(tags=["auth"])
 log = logging.getLogger(__name__)
@@ -380,6 +383,21 @@ async def login_2fa(
         _clear_pending_login(request)
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
 
+    allowed, retry_after = check_auth_rate_limit(
+        request, action="2fa", username=str(user.id)
+    )
+    if not allowed:
+        _clear_pending_login(request)
+        return templates.TemplateResponse(
+            "login.html",
+            _auth_page_ctx(
+                request,
+                error=f"Muitas tentativas. Aguarde {retry_after}s e entre de novo.",
+            ),
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(retry_after)},
+        )
+
     secret = decrypt_secret(user.encrypted_totp_secret or "")
     if not secret or not verify_totp_code(secret, totp_code):
         return templates.TemplateResponse(
@@ -400,9 +418,10 @@ async def login_2fa(
 def register_page(request: Request):
     if not settings.allow_registration:
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    invite = (request.query_params.get("invite") or "").strip()
     return templates.TemplateResponse(
         "register.html",
-        _auth_page_ctx(request, error=None),
+        _auth_page_ctx(request, error=None, invite=invite),
     )
 
 
@@ -419,6 +438,7 @@ async def register(
     password = await _form_str(request, "password")
     password_confirm = await _form_str(request, "password_confirm")
     fingerprint = (await _form_str(request, "fp")).strip()[:128]
+    invite = (await _form_str(request, "invite")).strip()
 
     allowed, retry_after = check_auth_rate_limit(request, action="register")
     if not allowed:
@@ -437,8 +457,15 @@ async def register(
     ip = client_ip(request)
     error: str | None = None
 
-    if not username_norm or len(username_norm) < 3:
+    taken = (
+        "Não foi possível criar a conta. Confira os dados ou entre se já tiver cadastro."
+    )
+    if not invite or not is_valid_invite_code(db, invite):
+        error = "Informe um convite válido para criar a conta."
+    elif not username_norm or len(username_norm) < 3:
         error = "Informe um usuário com pelo menos 3 caracteres."
+    elif is_reserved_username(username_norm):
+        error = taken
     elif not is_gmail_address(email_norm):
         error = "Use um Gmail válido (@gmail.com). Outros e-mails não são aceitos."
     elif len(password) < 8:
@@ -446,11 +473,11 @@ async def register(
     elif password != password_confirm:
         error = "As senhas não conferem."
     elif db.scalar(select(User).where(User.username == username_norm)) is not None:
-        error = "Já existe um usuário com esse nome."
+        error = taken
     elif db.scalar(select(User).where(User.email == email_norm)) is not None:
-        error = "Este Gmail já está em uso."
+        error = taken
     elif find_pending_signup(db, username=username_norm, email=email_norm):
-        error = "Já há um pedido pendente com esse usuário ou e-mail."
+        error = taken
     else:
         ok_trial, trial_err = claim_trial_allowed(db, ip=ip, fingerprint=fingerprint)
         if not ok_trial:
@@ -459,7 +486,7 @@ async def register(
     if error:
         return templates.TemplateResponse(
             "register.html",
-            _auth_page_ctx(request, error=error),
+            _auth_page_ctx(request, error=error, invite=invite),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -492,6 +519,7 @@ async def register(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     db.refresh(user)
+    consume_invite(db, invite, user)
 
     _issue_exclusive_session(request, db, user, remember=False)
     return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
@@ -564,6 +592,7 @@ async def forgot_password(request: Request, db: Session = Depends(get_db)):
         and not bool(getattr(user, "must_set_password", False))
     ):
         raw = secrets.token_urlsafe(32)
+        invalidate_unused_tokens(db, user.id, PURPOSE_RESET)
         token = PasswordResetToken(
             user_id=user.id,
             token_hash=_hash_reset_token(raw),
@@ -655,6 +684,7 @@ async def reset_password(request: Request, db: Session = Depends(get_db)):
         )
 
     complete_password_set(db, row, user, password)
+    invalidate_unused_tokens(db, user.id, PURPOSE_RESET, except_id=row.id)
     db.commit()
     request.session.clear()
     return RedirectResponse("/login?reason=reset_ok", status_code=303)
@@ -736,7 +766,23 @@ async def activate_password(request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("/logout")
-def logout(request: Request):
+def logout(request: Request, db: Session = Depends(get_db)):
+    user_id = request.session.get("user_id")
+    raw_sid = request.session.get("login_sid")
+    if user_id and isinstance(raw_sid, str) and raw_sid:
+        from app.utils.login_sessions import _hash_token
+
+        row = db.scalar(
+            select(UserLoginSession).where(
+                UserLoginSession.user_id == int(user_id),
+                UserLoginSession.token_hash == _hash_token(raw_sid),
+                UserLoginSession.revoked_at.is_(None),
+            )
+        )
+        if row is not None:
+            row.revoked_at = dt.datetime.now(dt.timezone.utc)
+            db.add(row)
+            db.commit()
     request.session.clear()
     return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
 

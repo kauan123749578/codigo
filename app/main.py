@@ -623,7 +623,7 @@ def create_app() -> FastAPI:
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz():
-        return {"status": "ok", "env": settings.app_env}
+        return {"status": "ok"}
 
     @app.get("/readyz", include_in_schema=False)
     async def readyz():
@@ -637,21 +637,15 @@ def create_app() -> FastAPI:
             except Exception as exc:
                 return False, f"{label}: {exc}"
 
-        db_ok, db_msg = await _run(check_database, "database")
-        redis_ok, redis_msg = await _run(check_redis, "redis")
-        storage_ok, storage_msg = await _run(check_storage, "storage")
+        db_ok, _db_msg = await _run(check_database, "database")
+        redis_ok, _redis_msg = await _run(check_redis, "redis")
+        storage_ok, _storage_msg = await _run(check_storage, "storage")
         issues = settings.production_issues
         healthy = db_ok and redis_ok and storage_ok and not issues
-        body = {
-            "status": "ok" if healthy else "degraded",
-            "database": db_msg,
-            "redis": redis_msg,
-            "storage": storage_msg,
-            "storage_backend": settings.storage_backend,
-            "config_issues": issues,
-            "env": settings.app_env,
-        }
-        return JSONResponse(body, status_code=200 if healthy else 503)
+        return JSONResponse(
+            {"status": "ok" if healthy else "degraded"},
+            status_code=200 if healthy else 503,
+        )
 
     return app
 

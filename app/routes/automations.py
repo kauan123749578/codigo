@@ -47,6 +47,7 @@ from app.utils.automation_schedule import (
     parse_rest_minutes,
 )
 from app.utils.automation_videos import (
+    VIDEO_EXTENSIONS,
     is_video_filename,
     media_key_referenced_elsewhere,
     media_keys_for_automation,
@@ -923,6 +924,15 @@ async def create_calendar_automation(
         error = "Informe pelo menos um horário de publicação."
     elif not video or not video.filename:
         error = "Envie o arquivo de mídia."
+    elif Path(video.filename or "").suffix.lower() not in VIDEO_EXTENSIONS:
+        error = "Envie um vídeo em MP4, MOV, WEBM, M4V ou MKV."
+    elif thumb and thumb.filename and Path(thumb.filename).suffix.lower() not in {
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".webp",
+    }:
+        error = "A capa precisa ser JPG, PNG ou WEBP."
 
     accounts: list[InstagramAccount] = []
     if not error:
@@ -964,13 +974,13 @@ async def create_calendar_automation(
 
     has_accounts = bool(accounts)
     storage = get_storage()
-    ext = Path(video.filename).suffix or ".mp4"
+    ext = Path(video.filename).suffix.lower()
     video_key = storage.save(video.file, suggested_ext=ext)
 
     thumb_key = None
     thumb_original_name = None
     if thumb and thumb.filename:
-        thumb_ext = Path(thumb.filename).suffix or ".jpg"
+        thumb_ext = Path(thumb.filename).suffix.lower()
         thumb_key = storage.save(thumb.file, suggested_ext=thumb_ext)
         thumb_original_name = thumb.filename
 

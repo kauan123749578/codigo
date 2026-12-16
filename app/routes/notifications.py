@@ -206,7 +206,8 @@ async def api_push_subscribe(
     )
     ua = (request.headers.get("user-agent") or "")[:500]
     if existing:
-        existing.user_id = user.id
+        if int(existing.user_id) != int(user.id):
+            return JSONResponse({"ok": False, "error": "endpoint_in_use"}, status_code=409)
         existing.p256dh = p256dh
         existing.auth = auth
         existing.user_agent = ua

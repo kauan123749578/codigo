@@ -48,9 +48,22 @@ def parse_ua_label(user_agent: str) -> str:
 
 
 def client_ip(request: Request) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded[:64]
+    """IP do cliente. Com proxy confiável, usa o último salto de X-Forwarded-For.
+
+    O primeiro valor pode ser escrito pelo próprio cliente. O proxy acrescenta
+    o endereço que ele viu no fim da lista.
+    """
+    from app.config import settings
+
+    if bool(getattr(settings, "trust_proxy", False)):
+        forwarded = (request.headers.get("x-forwarded-for") or "").strip()
+        if forwarded:
+            hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+            if hops:
+                return hops[-1][:64]
+        real_ip = (request.headers.get("x-real-ip") or "").strip()
+        if real_ip:
+            return real_ip[:64]
     if getattr(request, "client", None) and request.client.host:
         return str(request.client.host)[:64]
     return ""

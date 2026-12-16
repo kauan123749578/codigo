@@ -29,6 +29,16 @@ def client():
         yield test_client
 
 
+def _csrf_token(html: str) -> str:
+    marker = 'name="csrf_token" value="'
+    start = html.find(marker)
+    if start < 0:
+        return ""
+    start += len(marker)
+    end = html.find('"', start)
+    return html[start:end] if end > start else ""
+
+
 def _user(db, username: str) -> User:
     user = User(
         username=username,
@@ -329,11 +339,18 @@ def test_guest_checkout_refresh_confirms_paid_pix_and_login_does_not_open_new_qr
 
     monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
     monkeypatch.setattr(wiinpay, "create_pix", _counting_create)
-    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PENDING", 2.87, "pay_guest_flow", total=3.0))
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PENDING", 96.0, "pay_guest_flow", total=99.90))
 
+    checkout_page = client.get("/billing/checkout?plan=pro&cycle=m", follow_redirects=False)
     created = client.post(
         "/billing/checkout",
-        data={"plan": "pro", "cycle": "m", "guest_name": "Cliente Teste", "guest_email": "cliente.teste@gmail.com"},
+        data={
+            "plan": "pro",
+            "cycle": "m",
+            "guest_name": "Cliente Teste",
+            "guest_email": "cliente.teste@gmail.com",
+            "csrf_token": _csrf_token(checkout_page.text),
+        },
         follow_redirects=False,
     )
     assert created.status_code == 200
@@ -343,14 +360,21 @@ def test_guest_checkout_refresh_confirms_paid_pix_and_login_does_not_open_new_qr
     assert refreshed.status_code == 200
     assert "Aguardando confirmação" in refreshed.text
 
-    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 2.87, "pay_guest_flow", total=3.0))
+    monkeypatch.setattr(wiinpay, "fetch_payment", _consult("PAID", 96.0, "pay_guest_flow", total=99.90))
     confirmed = client.get("/billing/checkout?plan=pro&cycle=m", follow_redirects=False)
     assert confirmed.status_code == 303
     assert "/billing/paid?ext=" in confirmed.headers["location"]
 
+    again_page = client.get("/billing/checkout?plan=pro&cycle=m", follow_redirects=False)
     again = client.post(
         "/billing/checkout",
-        data={"plan": "pro", "cycle": "m", "guest_name": "Cliente Teste", "guest_email": "cliente.teste@gmail.com"},
+        data={
+            "plan": "pro",
+            "cycle": "m",
+            "guest_name": "Cliente Teste",
+            "guest_email": "cliente.teste@gmail.com",
+            "csrf_token": _csrf_token(again_page.text) or _csrf_token(checkout_page.text),
+        },
         follow_redirects=False,
     )
     assert again.status_code == 303
@@ -371,9 +395,15 @@ def test_guest_checkout_refresh_confirms_paid_pix_and_login_does_not_open_new_qr
     finally:
         db.close()
 
+    login_page = client.get("/login", follow_redirects=False)
     logged = client.post(
         "/login",
-        data={"username": "login_existente", "password": "senha-existente", "next": "/billing/checkout?plan=pro&cycle=m"},
+        data={
+            "username": "login_existente",
+            "password": "senha-existente",
+            "next": "/billing/checkout?plan=pro&cycle=m",
+            "csrf_token": _csrf_token(login_page.text),
+        },
         follow_redirects=False,
     )
     assert logged.status_code == 303
