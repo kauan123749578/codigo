@@ -4185,34 +4185,60 @@
     });
   }
 
+  function connectedAccountFolderFilter() {
+    const board = document.querySelector(".acc-folder-board");
+    if (board && board.dataset.accFilter) return board.dataset.accFilter;
+    const on = board && board.querySelector(".acc-folder-chip.is-on");
+    return (on && on.getAttribute("data-filter")) || "all";
+  }
+
+  function filterConnectedAccounts() {
+    const search = document.getElementById("acc-account-search");
+    const emptySearch = document.getElementById("acc-search-empty");
+    const filter = connectedAccountFolderFilter();
+    const query = (search && search.value ? search.value : "").trim().toLowerCase().replace(/^@+/, "");
+    const rows = document.querySelectorAll("tr[data-account-id]");
+    let visible = 0;
+    document.querySelectorAll(".acc-folder-chip").forEach((chip) => {
+      chip.classList.toggle("is-on", String(chip.getAttribute("data-filter")) === String(filter));
+    });
+    rows.forEach((row) => {
+      const fid = row.getAttribute("data-folder-id") || "";
+      let show = true;
+      if (filter === "none") show = !fid;
+      else if (filter !== "all") show = fid === String(filter);
+      if (show && query) {
+        const hay = (row.getAttribute("data-search") || row.textContent || "").toLowerCase();
+        show = hay.includes(query);
+      }
+      row.classList.toggle("is-hidden-folder", !show);
+      if (show) visible += 1;
+    });
+    if (emptySearch) emptySearch.hidden = !(query && visible === 0 && rows.length);
+  }
+
+  function bindConnectedAccountSearch() {
+    if (document.documentElement.dataset.accSearchBound === "1") return;
+    document.documentElement.dataset.accSearchBound = "1";
+    const onSearch = (event) => {
+      const target = event.target;
+      if (target && target.id === "acc-account-search") filterConnectedAccounts();
+    };
+    document.addEventListener("input", onSearch);
+    document.addEventListener("search", onSearch);
+  }
+
   function initAccountFolders() {
     const board = document.querySelector(".acc-folder-board");
     if (!board) return;
 
     const rows = () => document.querySelectorAll("tr[data-account-id]");
     const search = document.getElementById("acc-account-search");
-    const emptySearch = document.getElementById("acc-search-empty");
-    let filter = "all";
+    let filter = board.dataset.accFilter || "all";
 
     function applyFilter() {
-      const query = (search && search.value ? search.value : "").trim().toLowerCase().replace(/^@+/, "");
-      let visible = 0;
-      document.querySelectorAll(".acc-folder-chip").forEach((chip) => {
-        chip.classList.toggle("is-on", String(chip.dataset.filter) === String(filter));
-      });
-      rows().forEach((row) => {
-        const fid = row.getAttribute("data-folder-id") || "";
-        let show = true;
-        if (filter === "none") show = !fid;
-        else if (filter !== "all") show = fid === String(filter);
-        if (show && query) {
-          const hay = (row.getAttribute("data-search") || row.textContent || "").toLowerCase();
-          show = hay.includes(query);
-        }
-        row.classList.toggle("is-hidden-folder", !show);
-        if (show) visible += 1;
-      });
-      if (emptySearch) emptySearch.hidden = !(query && visible === 0 && rows().length);
+      board.dataset.accFilter = filter;
+      filterConnectedAccounts();
     }
 
     function recount() {
@@ -4384,10 +4410,8 @@
       });
     });
 
-    if (search && search.dataset.bound !== "1") {
-      search.dataset.bound = "1";
-      search.addEventListener("input", applyFilter);
-    }
+    bindConnectedAccountSearch();
+    if (search) search.dataset.bound = "1";
     applyFilter();
     recount();
   }
@@ -4759,10 +4783,20 @@
         initAccountsConnect();
         initAuthMethodForm();
       }
-      if (document.body.dataset.pageAccountsConnected === "1") {
+      if (
+        document.body.dataset.pageAccountsConnected === "1" ||
+        document.querySelector("[data-page-accounts-connected]") ||
+        document.getElementById("acc-account-search")
+      ) {
+        document.body.dataset.pageAccountsConnected = "1";
         initAccountsReconnect();
-        initAccountFolders();
+        try {
+          initAccountFolders();
+        } catch (err) {
+          console.error(err);
+        }
         initAccountProxyUpdate();
+        filterConnectedAccounts();
       }
       if (document.querySelector("[data-account-folder-pick]")) initAccountFolderPicks();
       if (document.body.dataset.pageCommentsReply === "1") initCommentsReply();
@@ -4774,6 +4808,7 @@
     });
   }
 
+  bindConnectedAccountSearch();
   initPage();
   runIb2DashboardBoot(document.getElementById("app-content") || document);
 
