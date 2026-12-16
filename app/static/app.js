@@ -593,8 +593,19 @@
     const href = link.getAttribute("data-nav") || link.getAttribute("href");
     if (!href || href.startsWith("http") || link.target === "_blank") return;
     e.preventDefault();
+    rememberDashboardDays(href);
     navigateTo(href);
   }, true);
+
+  function rememberDashboardDays(href) {
+    try {
+      const url = new URL(href, window.location.origin);
+      if (url.pathname !== "/dashboard") return;
+      const days = url.searchParams.get("days");
+      if (days !== "0" && days !== "1" && days !== "7" && days !== "30") return;
+      document.cookie = "zf_dash_days=" + days + ";path=/;max-age=31536000;samesite=lax" + (window.location.protocol === "https:" ? ";secure" : "");
+    } catch (_) {}
+  }
 
   async function copyToClipboard(text) {
     const value = String(text || "");
@@ -3005,7 +3016,7 @@
       try { dashPanelAbort.abort(); } catch (_) {}
     }
     dashPanelAbort = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const days = root.getAttribute("data-chart-days") || "7";
+    const days = root.getAttribute("data-chart-days") || "1";
     const mounts = {
       kpi: document.getElementById("dash-kpi-mount"),
       chart: document.getElementById("dash-chart-mount"),

@@ -122,12 +122,33 @@ def _maybe_enqueue_profile_pics(user_id: int, accounts: list[InstagramAccount]) 
         log.warning("falha ao enfileirar profile pics: %s", exc)
 
 
+DASH_DAYS_COOKIE = "zf_dash_days"
+
+
 def _parse_chart_days(raw: str | int | None) -> int:
     try:
-        days = int(raw if raw is not None else 7)
+        days = int(raw if raw is not None else 1)
     except (TypeError, ValueError):
-        return 7
-    return days if days in ALLOWED_CHART_DAYS else 7
+        return 1
+    return days if days in ALLOWED_CHART_DAYS else 1
+
+
+def _chart_days_from_request(request: Request, days: int | None) -> int:
+    if days is not None:
+        return _parse_chart_days(days)
+    return _parse_chart_days(request.cookies.get(DASH_DAYS_COOKIE))
+
+
+def _remember_chart_days(response, chart_days: int) -> None:
+    response.set_cookie(
+        DASH_DAYS_COOKIE,
+        str(chart_days),
+        max_age=60 * 60 * 24 * 365,
+        path="/",
+        samesite="lax",
+        secure=settings.is_production,
+        httponly=False,
+    )
 
 
 def _period_window(chart_days: int) -> tuple[dt.date, dt.date, str]:
@@ -906,24 +927,25 @@ def api_dashboard_rank(
 
 @router.get("/api/dashboard/kpi")
 def api_dashboard_kpi(
-    days: int = 7,
+    request: Request,
+    days: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """KPIs do painel — carregados após GET / para não travar o login."""
-    chart_days = _parse_chart_days(days)
+    chart_days = _chart_days_from_request(request, days)
     return JSONResponse(_dashboard_fast_context(db, user, chart_days))
 
 
 @router.get("/api/dashboard/load")
 def api_dashboard_load(
     request: Request,
-    days: int = 7,
+    days: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """HTML do painel pesado — carregado após login para não travar GET /."""
-    chart_days = _parse_chart_days(days)
+    chart_days = _chart_days_from_request(request, days)
     ctx = _dashboard_heavy_context(db, user, chart_days)
     ctx["request"] = request
     ctx["user"] = user
@@ -1474,14 +1496,14 @@ def home(
 @router.get("/dashboard")
 def dashboard_page(
     request: Request,
-    days: int = 7,
+    days: int | None = None,
     db: Session = Depends(get_db),
     user: User | None = Depends(maybe_effective_user),
 ):
     if user is None:
         return RedirectResponse("/login", status_code=303)
 
-    chart_days = _parse_chart_days(days)
+    chart_days = _chart_days_from_request(request, days)
     viewing = bool(getattr(request.state, "view_as_active", False))
     if viewing:
         # Ver como: o dono precisa ver os números do usuário já no primeiro HTML.
@@ -1498,18 +1520,20 @@ def dashboard_page(
         ctx = _dashboard_shell_context(chart_days)
     ctx["request"] = request
     ctx["user"] = user
-    return templates.TemplateResponse("dashboard.html", ctx)
+    response = templates.TemplateResponse("dashboard.html", ctx)
+    _remember_chart_days(response, chart_days)
+    return response
 
 
 @router.get("/api/dashboard/panel")
 def api_dashboard_panel(
     request: Request,
-    days: int = 7,
+    days: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """KPIs, gráfico e listas do painel, depois do HTML inicial."""
-    chart_days = _parse_chart_days(days)
+    chart_days = _chart_days_from_request(request, days)
     viewing = bool(getattr(request.state, "view_as_active", False))
     try:
         ctx = _dashboard_context(
