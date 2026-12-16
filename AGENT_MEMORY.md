@@ -152,6 +152,8 @@ Timezone helpers: `_brt_day_bounds`, `_utc_naive`, `_brt_date_from_db`, `brt_now
 
 Carga do painel: `GET /dashboard` usa `_dashboard_shell_context` (sem as queries pesadas). O HTML marca `data-dash-lazy="1"` e o `app.js` busca `/api/dashboard/panel`, que chama `_dashboard_context`. Não voltar a montar o painel inteiro no GET só para “simplificar”. SPA com `X-Partial: 1` não deve voltar a baixar sidebar + scripts da página inteira.
 
+SPA e CSS da página: os templates escrevem `<link rel="stylesheet" ... />`. O parcial precisa coletar esses hrefs também em `handle_startendtag`. Se o parcial sair só com a fonte do Google, a navegação SPA e o Voltar remontam a dashboard sem `dash-v2.css` — estrela gigante e cards comprimidos. Não “corrigir” isso com reload completo.
+
 ---
 
 ## Deploy Railway (checklist)
@@ -189,6 +191,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-16 | fix SPA CSS/Voltar | O parcial da SPA (`build_spa_partial`) ignorava `<link rel="stylesheet" ... />` porque o HTMLParser entrega tag auto-fechada em `handle_startendtag`. A dashboard entrava sem `dash-v2.css`: estrela em 520px e KPIs sem grid. O Voltar dispara `popstate` e remonta a página por esse parcial. Corrigir a coleta dos links, esperar o CSS novo antes de trocar o conteúdo, e no `popstate` remontar a URL atual quando `history.state` é null. Não recarregar a página como solução. `app.js?v=183`, `ib-app-v` 176. Redeploy **web**. |
 | 2026-12-16 | perfil/publish/pastas | Ranking do dia mostra `@username` do painel. `/perfil` troca esse usuário com a senha atual (3–30, `a-z0-9_`). Publish Meta prepara JPEG e MP4 com faststart antes do container. Poll e `media_publish` async usam o mesmo host do OAuth: Instagram Login `graph.instagram.com`, Login Unificado `graph.facebook.com`. Carrossel: filhos `is_carousel_item=true` (vídeo com `media_type=VIDEO`), pai `media_type=CAROUSEL` + `children`, depois `media_publish`. Limite lido em `GET /{ig}/content_publishing_limit` (`quota_usage` / `config.quota_total`). Contas: marcar várias e arrastar para a pasta (`POST /accounts/folders/move`). Redeploy **web + worker-publish**. |
 | 2026-12-16 | webhook 503 | A WiinPay marcou o webhook como 503 e o checkout ficou em “Aguardando”. A consulta boa é `GET /payment/list/{paymentId}` com o `paymentId` da criação (`261216-...`). O id interno `data.payment.id` e um id de webhook que a consulta devolve 404 não liberam o plano. Confirmação tenta o `paymentId` gravado na resposta da criação, manda User-Agent, e só ativa se a consulta disser pago. Checkout e poll reconsultam o mesmo PIX. |
 | 2026-12-16 | checkout visitante | Atualizar `/billing/checkout` reabre o PIX da sessão e reconsulta a WiinPay. O login fazia `session.clear()` e apagava `billing_guest_external_ids`; o `next` do checkout então gerava outro QR na conta que entrou. O login preserva esses ids e manda para `/billing/paid`. Se a sessão já tiver sido limpa, gerar de novo com o mesmo Gmail reconsulta o PIX pendente desse e-mail e, se a WiinPay disser pago, não cria outra cobrança. |

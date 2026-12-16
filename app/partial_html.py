@@ -38,8 +38,7 @@ class _PartialExtractor(HTMLParser):
         ad = {k: (v or "") for k, v in attrs}
         if tag == "meta" and ad.get("name") == "ib-app-v":
             self.app_v = ad.get("content", "")
-        if tag == "link" and ad.get("rel", "").lower() == "stylesheet" and ad.get("href"):
-            self.styles.append(ad["href"])
+        self._remember_stylesheet(tag, ad)
         if tag == "title":
             self._in_title = True
 
@@ -63,7 +62,18 @@ class _PartialExtractor(HTMLParser):
             self._depth = 1
             self._buf = [raw]
 
+    def _remember_stylesheet(self, tag: str, ad: dict[str, str]) -> None:
+        # Templates usam <link ... />. O HTMLParser entrega isso em handle_startendtag,
+        # não em handle_starttag. Sem este caminho o parcial da SPA sai sem o CSS da página.
+        if tag != "link" or not ad.get("href"):
+            return
+        rel = {part for part in ad.get("rel", "").lower().split() if part}
+        if "stylesheet" in rel:
+            self.styles.append(ad["href"])
+
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        ad = {k: (v or "") for k, v in attrs}
+        self._remember_stylesheet(tag, ad)
         raw = self.get_starttag_text() or ""
         if self._capture:
             self._buf.append(raw)

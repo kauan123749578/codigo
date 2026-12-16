@@ -322,19 +322,43 @@
     });
   }
 
+  function stylesheetHref(link) {
+    return link.getAttribute("href") || "";
+  }
+
+  function waitForStylesheet(link) {
+    try {
+      if (link.sheet) return Promise.resolve();
+    } catch (_) {}
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      link.addEventListener("load", done, { once: true });
+      link.addEventListener("error", done, { once: true });
+      window.setTimeout(done, 2500);
+    });
+  }
+
   function ensureStylesFromPartial(doc) {
+    const pending = [];
     doc.querySelectorAll("head link[rel='stylesheet']").forEach((link) => {
-      const href = link.getAttribute("href");
+      const href = stylesheetHref(link);
       if (!href) return;
       const exists = [...document.querySelectorAll("head link[rel='stylesheet']")].some(
-        (l) => l.getAttribute("href") === href
+        (item) => stylesheetHref(item) === href
       );
       if (exists) return;
       const el = document.createElement("link");
       el.rel = "stylesheet";
+      pending.push(waitForStylesheet(el));
       el.href = href;
       document.head.appendChild(el);
     });
+    return Promise.all(pending);
   }
 
   const CARD_BEAM_SEL = [
@@ -517,7 +541,8 @@
         }
         // Só aplica se esta ainda for a navegação vigente.
         if (abort && navAbort !== abort) return;
-        ensureStylesFromPartial(doc);
+        await ensureStylesFromPartial(doc);
+        if (abort && navAbort !== abort) return;
         syncTopbarFromPartial(doc);
         appContent.innerHTML = newContent.innerHTML;
         void appContent.offsetHeight;
@@ -666,8 +691,22 @@
     }
   }, true);
 
+  function currentSpaUrl() {
+    return window.location.pathname + window.location.search + window.location.hash;
+  }
+
+  try {
+    if (!history.state || !history.state.url) {
+      history.replaceState({ url: currentSpaUrl() }, "", window.location.href);
+    }
+  } catch (_) {}
+
   window.addEventListener("popstate", (e) => {
-    if (e.state?.url) navigateTo(e.state.url, false);
+    // A primeira entrada do documento nasce com state null. O Voltar do navegador
+    // troca a URL, e sem este fallback a dashboard não é remontada.
+    const url = (e.state && e.state.url) || currentSpaUrl();
+    if (!url) return;
+    navigateTo(url, false);
   });
 
   function initMetaAppsPage() {
