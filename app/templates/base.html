@@ -49,7 +49,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=98" />
+  <link rel="stylesheet" href="/static/style.css?v=99" />
   <link rel="stylesheet" href="/static/dashboard.css?v=70" />
   {% block head %}{% endblock %}
 </head>
@@ -180,6 +180,10 @@
             <p class="vz-greeting">{{ greeting_period() }}, <span>{{ user_display_name(user) }}</span></p>
             <p class="vz-greeting-date">{{ format_date_header() }}</p>
           </div>
+          <a href="/dashboard" class="topbar-mobile-brand" data-nav="/dashboard" title="ZayonFlow">
+            <img src="/static/logo-star.svg?v=13" alt="" width="28" height="28">
+            <span>ZayonFlow</span>
+          </a>
           {% endblock %}
         </div>
           <div class="topbar-slot topbar-right">
@@ -257,7 +261,16 @@
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
     <div class="drawer-panel">
       <div class="drawer-head">
-        <div class="drawer-user">
+        <a href="/dashboard" class="drawer-brand" data-nav="/dashboard">
+          <img src="/static/logo-star.svg?v=13" alt="" class="drawer-brand-logo" width="28" height="28">
+          <span>ZayonFlow</span>
+        </a>
+        <button type="button" class="drawer-close" id="drawer-close" aria-label="Fechar menu">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="drawer-user-card">
+        <a href="/perfil" class="drawer-user" data-nav="/perfil">
           {% if user_avatar_url(user) %}
           <img src="{{ user_avatar_url(user) }}" alt="" class="drawer-user-avatar">
           {% else %}
@@ -265,38 +278,33 @@
           {% endif %}
           <div class="drawer-user-text">
             <strong>{{ user_display_name(user) }}</strong>
-            <span>@{{ user.username }}</span>
+            <span>{{ plan_label(nav_auth.plan_id) }}</span>
           </div>
-        </div>
-        <button type="button" class="drawer-close" id="drawer-close" aria-label="Fechar menu">
-          <i data-lucide="x"></i>
-        </button>
+        </a>
       </div>
       <nav class="drawer-nav">
         <div class="drawer-section-label">Principal</div>
         <a href="/dashboard" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
-        <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="instagram"></i><span>Contas conectadas</span></a>
         <a href="/accounts" data-nav="/accounts"><i data-lucide="user-plus"></i><span>Adicionar conta</span></a>
+        <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="users"></i><span>Contas conectadas</span></a>
         {% if not request.state.view_as_active %}
         <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps"><i data-lucide="boxes"></i><span>Meus Apps</span></a>
         {% endif %}
-
-        <div class="drawer-section-label">Ferramentas</div>
         <a href="/automations" data-nav="/automations"><i data-lucide="refresh-cw"></i><span>Automações</span></a>
-        <a href="/automations/media-library" data-nav="/automations/media-library"><i data-lucide="image"></i><span>Biblioteca</span></a>
-        <a href="/automations/new/story"><i data-lucide="circle-dot"></i><span>Agendar Story</span></a>
+        <a href="/automations/media-library" data-nav="/automations/media-library"><i data-lucide="image"></i><span>Biblioteca de Mídia</span></a>
+
         <div class="drawer-section-label">Relatórios</div>
         <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>
 
         <div class="drawer-section-label">Conta</div>
-        <button type="button" class="drawer-refresh" id="drawer-refresh-btn">
-          <i data-lucide="rotate-cw"></i><span>Atualizar tela</span>
-        </button>
         <a href="/membros" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Área de membros</span></a>
         <a href="/perfil" data-nav="/perfil"><i data-lucide="user-round"></i><span>Perfil</span></a>
         {% if nav_auth.is_admin %}
         <a href="/admin" data-nav="/admin"><i data-lucide="shield"></i><span>Admin</span></a>
         {% endif %}
+        <button type="button" class="drawer-refresh" id="drawer-refresh-btn">
+          <i data-lucide="rotate-cw"></i><span>Atualizar tela</span>
+        </button>
       </nav>
       <form action="/logout" method="post" class="drawer-logout">
         <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">

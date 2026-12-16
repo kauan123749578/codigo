@@ -1841,19 +1841,25 @@ body:has(.ib2) #privacy-blur-btn {
   .ib2-panels { grid-template-columns: 1fr; }
   .ib2-grid { grid-template-columns: 1fr 1fr; }
   .ib2-card--chart { grid-column: 1 / -1; }
-  /* Mobile: saudação em cima (só texto), períodos + ações embaixo — sem logo */
+  /* Mobile: marca no topo, períodos + ações embaixo */
   body:has(.ib2) .topbar--dash {
     grid-template-columns: 1fr auto;
-    row-gap: 10px;
+    row-gap: 8px;
     padding: 12px 16px 8px;
   }
   body:has(.ib2) .topbar-center {
-    grid-column: 1 / -1;
-    order: -1;
+    grid-column: 1;
+    order: 0;
+    align-items: flex-start;
+    justify-self: start;
+    text-align: left;
   }
-  .ib2-greeting__logo,
-  .ib2-greeting img {
+  body:has(.ib2) .topbar-greeting,
+  body:has(.ib2) .ib2-greeting {
     display: none !important;
+  }
+  body:has(.ib2) .topbar-mobile-brand {
+    display: inline-flex;
   }
 }
 
@@ -1893,10 +1899,6 @@ body:has(.ib2) #privacy-blur-btn {
     padding: 6px 9px;
     font-size: 11px;
     white-space: nowrap;
-  }
-  body:has(.ib2) .topbar--dash .vz-greeting {
-    white-space: normal;
-    font-size: clamp(1.05rem, 5vw, 1.25rem);
   }
 }
 

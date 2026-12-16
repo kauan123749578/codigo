@@ -1,4 +1,4 @@
-"""Limites de contas Instagram por plano (Free 3 / Pro 20 / Master 50 / Creator 150)."""
+"""Limites de contas Instagram por plano (Free 3 / Pro 20 / Master 50 / Creator 150). Dono e admin: ilimitado."""
 from __future__ import annotations
 
 from app.billing.plans import get_plan
@@ -13,8 +13,8 @@ def account_limit_label(limit: int | None) -> str:
 
 
 def resolve_account_limit(user: User) -> int | None:
-    """Limite efetivo: coluna do user, senão catálogo do plano. None = ilimitado (owner)."""
-    if bool(getattr(user, "is_owner", False)):
+    """Limite efetivo: coluna do user, senão catálogo do plano. None = ilimitado (dono e admin)."""
+    if bool(getattr(user, "is_owner", False)) or bool(getattr(user, "is_admin", False)):
         return None
     lim = getattr(user, "account_limit", None)
     if lim is not None:
