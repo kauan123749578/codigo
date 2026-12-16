@@ -74,6 +74,7 @@ from core.meta_instagram import (
     get_container_status,
     meta_graph_host_scope,
     publish_media as publish_meta_media,
+    submit_carousel_container,
     submit_media_container,
     uniquify_caption_for_account,
 )
@@ -409,6 +410,63 @@ def _cleanup_temp_camu_key(temp_camu_key: str | None) -> None:
         log.warning("Falha ao apagar temp camuflagem key=%s", temp_camu_key)
 
 
+def _cleanup_temp_media_keys(keys: list | tuple | None) -> None:
+    if not keys:
+        return
+    for key in keys:
+        _cleanup_temp_camu_key(str(key) if key else None)
+
+
+def _meta_graph_host_for_account(account_id: int) -> str | None:
+    """Login Unificado usa graph.facebook.com; Instagram Login usa o host padrão."""
+    with session_scope() as db:
+        acc = db.get(InstagramAccount, account_id)
+        if acc is None:
+            return None
+        config_id = ""
+        if acc.meta_app is not None:
+            config_id = (getattr(acc.meta_app, "config_id", None) or "").strip()
+        elif acc.user_meta_app_id:
+            from models.models import UserMetaApp
+
+            mapp = db.get(UserMetaApp, acc.user_meta_app_id)
+            if mapp is not None:
+                config_id = (getattr(mapp, "config_id", None) or "").strip()
+        return GRAPH_FACEBOOK_URL if config_id else None
+
+
+def _prepare_meta_publish_key(
+    storage,
+    media_key: str,
+    *,
+    content_type: str,
+    username: str,
+) -> str:
+    """Converte imagem para JPEG e vídeo para MP4 com moov no início."""
+    suffix = Path(media_key).suffix.lower() or ".bin"
+    tmp_dir = Path(tempfile.mkdtemp(prefix="meta_prep_"))
+    try:
+        raw_path = tmp_dir / f"raw{suffix}"
+        _download_media(storage, media_key, raw_path)
+        is_image = suffix in IMAGE_EXT or content_type in ("photo",)
+        if content_type == "carousel" and suffix not in VIDEO_EXT:
+            is_image = True
+        if content_type == "story" and suffix not in VIDEO_EXT:
+            is_image = True
+        clean_ext = ".jpg" if is_image else ".mp4"
+        clean_path = tmp_dir / f"clean{clean_ext}"
+        prepare_type = "photo" if is_image else ("story" if content_type in ("story", "carousel") else "reel")
+        prepared, _meta = prepare_clean_media(
+            raw_path,
+            clean_path,
+            content_type=prepare_type,
+            account_hint=username,
+        )
+        return _upload_temp_media(storage, prepared, suggested_ext=clean_ext)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def _inflight_user_id(client, account_id: int) -> int | None:
     """user_id gravado no valor do key inflight (para liberar slot sem parâmetro)."""
     try:
@@ -664,6 +722,14 @@ def _claim_next_slot(
 
     Retorna (queue_index, video_key, video_name) ou None se esgotou.
     """
+    if (getattr(automation, "content_type", "") or "") == "carousel":
+        entry = items[0]
+        return (
+            0,
+            entry["video_key"],
+            entry.get("video_original_name") or entry["video_key"],
+        )
+
     if len(items) <= 1:
         # Loop no mesmo vídeo (automação de 1 arquivo)
         entry = items[0]
@@ -1151,7 +1217,7 @@ def publish_to_account(
         # Legenda opcional — Reel/Foto pode publicar sem texto.
 
         # Mesma legenda em N contas: fingerprint invisível por slot (Meta dropa spam idêntico)
-        if caption and content_type in ("reel", "photo"):
+        if caption and content_type in ("reel", "photo", "carousel"):
             caption = uniquify_caption_for_account(caption, slot)
 
         thumb_key = automation.thumb_key
@@ -1531,6 +1597,8 @@ def _execute_publish(
 
         publish_key = video_key
         temp_camu_key: str | None = None
+        temp_media_keys: list[str] = []
+        carousel_keys: list[str] = []
         tmp_dir: Path | None = None
         async_submitted = False
         _meta_host_cm = meta_graph_host_scope(
@@ -1596,6 +1664,52 @@ def _execute_publish(
                     _release_meta_inflight(account_id, owner_user_id)
                     raise
 
+            if not temp_camu_key:
+                try:
+                    if (content_type or "reel") == "carousel":
+                        with session_scope() as db:
+                            auto = db.get(Automation, automation_id) if automation_id else None
+                            carousel_keys = [
+                                str(item.get("video_key") or "")
+                                for item in (playlist_items(auto) if auto else [])
+                                if item.get("video_key")
+                            ]
+                        if len(carousel_keys) < 2:
+                            raise MetaInstagramError("Carrossel precisa de 2 a 20 fotos ou vídeos.")
+                        prepared_keys: list[str] = []
+                        for source_key in carousel_keys[:20]:
+                            temp_key = _prepare_meta_publish_key(
+                                storage,
+                                source_key,
+                                content_type="carousel",
+                                username=username,
+                            )
+                            temp_media_keys.append(temp_key)
+                            prepared_keys.append(temp_key)
+                        carousel_keys = prepared_keys
+                        publish_key = carousel_keys[0]
+                    else:
+                        temp_key = _prepare_meta_publish_key(
+                            storage,
+                            publish_key,
+                            content_type=content_type or "reel",
+                            username=username,
+                        )
+                        temp_media_keys.append(temp_key)
+                        publish_key = temp_key
+                except Exception as prep_exc:
+                    _log_failure(
+                        automation_id,
+                        account_id,
+                        f"preparo da mídia: {prep_exc}",
+                        content_type=content_type,
+                        owner_user_id=owner_user_id,
+                        username=username,
+                    )
+                    _release_meta_inflight(account_id, owner_user_id)
+                    _cleanup_temp_media_keys(temp_media_keys)
+                    raise
+
             try:
                 reel_cover = thumb_key if (content_type or "reel") == "reel" else None
                 log.info(
@@ -1612,15 +1726,24 @@ def _execute_publish(
                     import uuid
 
                     t0 = _time.perf_counter()
-                    submitted = submit_media_container(
-                        access_token=meta_access_token,
-                        ig_user_id=meta_ig_user_id,
-                        media_key=publish_key,
-                        content_type=content_type,
-                        caption=caption,
-                        cover_key=reel_cover,
-                        proxy=meta_proxy,
-                    )
+                    if (content_type or "") == "carousel":
+                        submitted = submit_carousel_container(
+                            access_token=meta_access_token,
+                            ig_user_id=meta_ig_user_id,
+                            media_keys=carousel_keys,
+                            caption=caption,
+                            proxy=meta_proxy,
+                        )
+                    else:
+                        submitted = submit_media_container(
+                            access_token=meta_access_token,
+                            ig_user_id=meta_ig_user_id,
+                            media_key=publish_key,
+                            content_type=content_type,
+                            caption=caption,
+                            cover_key=reel_cover,
+                            proxy=meta_proxy,
+                        )
                     submit_sec = max(0.0, _time.perf_counter() - t0)
                     record_meta_poll_sample(submit_seconds=submit_sec)
                     job_token = uuid.uuid4().hex
@@ -1641,6 +1764,7 @@ def _execute_publish(
                                 "video_key": video_key,
                                 "publish_key": publish_key,
                                 "temp_camu_key": temp_camu_key,
+                                "temp_media_keys": list(temp_media_keys),
                                 "thumb_key": thumb_key,
                                 "content_type": content_type or "reel",
                                 "caption": caption or "",
@@ -1679,6 +1803,7 @@ def _execute_publish(
                     except Exception:
                         _release_meta_inflight(account_id, owner_user_id)
                         _cleanup_temp_camu_key(temp_camu_key)
+                        _cleanup_temp_media_keys(temp_media_keys)
                         raise
                     _refresh_meta_slots(account_id, owner_user_id)
                     meta_poll_container.apply_async(
@@ -1715,6 +1840,7 @@ def _execute_publish(
                     # Sem delete/republicar: a API não apaga Reel novo (100/33).
                     cover_key=reel_cover,
                     proxy=meta_proxy,
+                    media_keys=carousel_keys if (content_type or "") == "carousel" else None,
                 )
             except MetaInstagramError as exc:
                 _release_meta_inflight(account_id, owner_user_id)
@@ -1770,6 +1896,8 @@ def _execute_publish(
                     storage.delete(temp_camu_key)
                 except Exception:
                     log.warning("Falha ao apagar temp camuflagem key=%s", temp_camu_key)
+            if temp_media_keys and not async_submitted:
+                _cleanup_temp_media_keys(temp_media_keys)
             if tmp_dir is not None:
                 shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -1809,6 +1937,7 @@ def _execute_publish(
         caption_expected = bool((caption or "").strip()) and (content_type or "reel") in (
             "reel",
             "photo",
+            "carousel",
         )
         caption_verified = result.get("caption_verified")
         via_comment = caption_verified == "via_comment"
@@ -1818,7 +1947,7 @@ def _execute_publish(
             caption_ok = True
         elif caption_verified is True:
             caption_ok = True
-        elif caption_verified is None and (content_type or "reel") in ("reel", "photo"):
+        elif caption_verified is None and (content_type or "reel") in ("reel", "photo", "carousel"):
             caption_ok = None
         else:
             caption_ok = False
@@ -2380,11 +2509,14 @@ def _execute_publish(
 
 def _complete_now_automation_if_ready(db, automation: Automation) -> None:
     entries = playlist_items(automation)
-    expected = {
-        (account.id, entry["video_key"])
-        for account in automation.accounts
-        for entry in entries
-    }
+    if (automation.content_type or "") == "carousel":
+        expected = {(account.id, entries[0]["video_key"]) for account in automation.accounts}
+    else:
+        expected = {
+            (account.id, entry["video_key"])
+            for account in automation.accounts
+            for entry in entries
+        }
     if not expected:
         return
     successful = set(
@@ -2617,6 +2749,7 @@ def _fail_meta_pending_job(
     content_type = job.get("content_type") or "reel"
     _clear_meta_pending(account_id)
     _cleanup_temp_camu_key(job.get("temp_camu_key"))
+    _cleanup_temp_media_keys(job.get("temp_media_keys"))
     _release_meta_inflight(account_id, owner_user_id if owner_user_id else None)
     if timed_out:
         record_meta_poll_sample(timed_out=True)
@@ -2676,14 +2809,14 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
         caption_sent_len = int(result.get("caption_sent_len") or job.get("caption_sent_len") or 0)
     except (TypeError, ValueError):
         caption_sent_len = 0
-    caption_expected = caption_sent_len > 0 and content_type in ("reel", "photo")
+    caption_expected = caption_sent_len > 0 and content_type in ("reel", "photo", "carousel")
     if not caption_expected:
         caption_ok: bool | None = True
     elif via_comment:
         caption_ok = True
     elif caption_verified is True:
         caption_ok = True
-    elif caption_verified is None and content_type in ("reel", "photo"):
+    elif caption_verified is None and content_type in ("reel", "photo", "carousel"):
         caption_ok = None
     else:
         caption_ok = False
@@ -2732,7 +2865,7 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
                 media_id=str(result.get("id") or "")[:64] or None,
                 media_url=str(result.get("url") or "")[:512] or None,
                 video_key=video_key,
-                caption_ok=caption_ok if content_type in ("reel", "photo") else None,
+                caption_ok=caption_ok if content_type in ("reel", "photo", "carousel") else None,
                 error=log_error,
                 scheduled_at=timing.get("scheduled_at"),
                 started_at=timing.get("started_at"),
@@ -2759,6 +2892,7 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
         # Ainda libera slots / limpa pending para não travar a conta.
         _clear_meta_pending(account_id)
         _cleanup_temp_camu_key(job.get("temp_camu_key"))
+        _cleanup_temp_media_keys(job.get("temp_media_keys"))
         _release_meta_inflight(account_id, owner_user_id)
         raise
 
@@ -2769,6 +2903,7 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
 
     _clear_meta_pending(account_id)
     _cleanup_temp_camu_key(job.get("temp_camu_key"))
+    _cleanup_temp_media_keys(job.get("temp_media_keys"))
 
     log.info(
         "META capa RESULT (async) account=%s thumb=%s cover_applied=%s cover_error=%r url=%s log_id=%s",
@@ -2880,172 +3015,182 @@ def meta_poll_container(self, account_id: int, job_token: str) -> dict:
             return _fail_meta_pending_job(
                 account_id=account_id, job=job, error="meta_token_missing"
             )
-
+    graph_host = _meta_graph_host_for_account(account_id)
+    _poll_host_cm = meta_graph_host_scope(graph_host)
+    _poll_host_cm.__enter__()
     try:
-        status, status_detail = get_container_status(
-            container_id, token, proxy=meta_proxy if meta_proxy else None
-        )
-    except MetaInstagramError as exc:
-        if exc.code in (102, 190):
-            _mark_account_needs_login(account_id, str(exc))
-        return _fail_meta_pending_job(
-            account_id=account_id, job=job, error=f"poll status: {exc}"
-        )
 
-    poll_count = int(job.get("poll_count") or 0) + 1
-    job["poll_count"] = poll_count
+        try:
+            status, status_detail = get_container_status(
+                container_id, token, proxy=meta_proxy if meta_proxy else None
+            )
+        except MetaInstagramError as exc:
+            if exc.code in (102, 190):
+                _mark_account_needs_login(account_id, str(exc))
+            return _fail_meta_pending_job(
+                account_id=account_id, job=job, error=f"poll status: {exc}"
+            )
 
-    if status in ("ERROR", "EXPIRED"):
-        # A Meta às vezes marca ERROR cedo e depois FINISHED — tolera alguns polls.
-        if status == "ERROR" and poll_count < 4:
+        poll_count = int(job.get("poll_count") or 0) + 1
+        job["poll_count"] = poll_count
+
+        if status in ("ERROR", "EXPIRED"):
+            # A Meta às vezes marca ERROR cedo e depois FINISHED — tolera alguns polls.
+            if status == "ERROR" and poll_count < 4:
+                _save_meta_pending(account_id, job)
+                countdown = _meta_poll_countdown(poll_count)
+                meta_poll_container.apply_async(
+                    args=[account_id, job_token],
+                    countdown=countdown,
+                )
+                log.warning(
+                    "META poll ERROR early account=%s container=%s poll=%s detail=%r next=%ss",
+                    account_id,
+                    container_id,
+                    poll_count,
+                    status_detail,
+                    countdown,
+                )
+                return {
+                    "ok": True,
+                    "processing": True,
+                    "status": status,
+                    "status_detail": status_detail,
+                    "poll_count": poll_count,
+                    "countdown": countdown,
+                    "error_retry": True,
+                }
+            err = f"Container Meta status={status}"
+            if status_detail:
+                err = f"{err}: {status_detail}"
+            return _fail_meta_pending_job(
+                account_id=account_id,
+                job=job,
+                error=err,
+            )
+
+        if status not in ("FINISHED", "PUBLISHED"):
             _save_meta_pending(account_id, job)
             countdown = _meta_poll_countdown(poll_count)
             meta_poll_container.apply_async(
                 args=[account_id, job_token],
                 countdown=countdown,
             )
-            log.warning(
-                "META poll ERROR early account=%s container=%s poll=%s detail=%r next=%ss",
+            log.info(
+                "META poll PROCESSING account=%s container=%s poll=%s next=%ss age=%.0fs",
                 account_id,
                 container_id,
                 poll_count,
-                status_detail,
                 countdown,
+                age,
             )
             return {
                 "ok": True,
                 "processing": True,
                 "status": status,
-                "status_detail": status_detail,
                 "poll_count": poll_count,
                 "countdown": countdown,
-                "error_retry": True,
             }
-        err = f"Container Meta status={status}"
-        if status_detail:
-            err = f"{err}: {status_detail}"
-        return _fail_meta_pending_job(
-            account_id=account_id,
-            job=job,
-            error=err,
-        )
 
-    if status not in ("FINISHED", "PUBLISHED"):
-        _save_meta_pending(account_id, job)
-        countdown = _meta_poll_countdown(poll_count)
-        meta_poll_container.apply_async(
-            args=[account_id, job_token],
-            countdown=countdown,
-        )
-        log.info(
-            "META poll PROCESSING account=%s container=%s poll=%s next=%ss age=%.0fs",
-            account_id,
-            container_id,
-            poll_count,
-            countdown,
-            age,
-        )
-        return {
-            "ok": True,
-            "processing": True,
-            "status": status,
-            "poll_count": poll_count,
-            "countdown": countdown,
-        }
-
-    process_sec = max(0.0, age)
-    try:
-        finalized = finalize_media_publish(
-            access_token=token,
-            ig_user_id=ig_user_id,
-            container_id=container_id,
-            proxy=meta_proxy if meta_proxy else None,
-            settle_seconds=2.0,
-            allow_not_ready=True,
-        )
-    except MetaInstagramError as exc:
-        if exc.code in (102, 190):
-            _mark_account_needs_login(account_id, str(exc))
-        if exc.code == 25 or exc.subcode == 2207050 or _meta_user_restricted(exc):
-            _mark_account_meta_restricted(account_id, str(exc))
-        return _fail_meta_pending_job(
-            account_id=account_id, job=job, error=f"finalize: {exc}"
-        )
-
-    if finalized.get("not_ready"):
-        _save_meta_pending(account_id, job)
-        countdown = _meta_poll_countdown(poll_count)
-        meta_poll_container.apply_async(
-            args=[account_id, job_token],
-            countdown=countdown,
-        )
-        return {
-            "ok": True,
-            "processing": True,
-            "status": "NOT_READY_9007",
-            "poll_count": poll_count,
-            "countdown": countdown,
-        }
-
-    ready_total = max(0.0, (dt.datetime.utcnow() - submitted_at).total_seconds())
-    record_meta_poll_sample(
-        process_seconds=process_sec,
-        polls=poll_count,
-        ready_total_seconds=ready_total,
-    )
-    try:
-        return _complete_meta_pending_success(
-            account_id=account_id, job=job, result=finalized
-        )
-    except Exception as exc:
-        # Post já está no Instagram — último recurso para não sumir do painel.
-        log.exception(
-            "META complete após publish falhou account=%s media=%s: %s",
-            account_id,
-            finalized.get("id"),
-            exc,
-        )
+        process_sec = max(0.0, age)
         try:
-            with session_scope() as db:
-                plog = PublishLog(
-                    automation_id=job.get("automation_id"),
-                    account_id=account_id,
-                    status="success",
-                    content_type=job.get("content_type") or "reel",
-                    media_id=str(finalized.get("id") or "")[:64] or None,
-                    media_url=str(finalized.get("url") or "")[:512] or None,
-                    video_key=job.get("video_key"),
-                    error=f"log_recover: {exc}"[:500],
-                )
-                db.add(plog)
-                db.flush()
-                recover_id = plog.id
-            _clear_meta_pending(account_id)
-            _cleanup_temp_camu_key(job.get("temp_camu_key"))
-            _mark_meta_published(
-                account_id,
-                int(job.get("cooldown_sec") or 3600),
-                job.get("owner_user_id"),
+            finalized = finalize_media_publish(
+                access_token=token,
+                ig_user_id=ig_user_id,
+                container_id=container_id,
+                proxy=meta_proxy if meta_proxy else None,
+                settle_seconds=2.0,
+                allow_not_ready=True,
             )
-            log.info(
-                "META PublishLog recovered after complete failure log_id=%s account=%s",
-                recover_id,
-                account_id,
+        except MetaInstagramError as exc:
+            if exc.code in (102, 190):
+                _mark_account_needs_login(account_id, str(exc))
+            if exc.code == 25 or exc.subcode == 2207050 or _meta_user_restricted(exc):
+                _mark_account_meta_restricted(account_id, str(exc))
+            return _fail_meta_pending_job(
+                account_id=account_id, job=job, error=f"finalize: {exc}"
+            )
+
+        if finalized.get("not_ready"):
+            _save_meta_pending(account_id, job)
+            countdown = _meta_poll_countdown(poll_count)
+            meta_poll_container.apply_async(
+                args=[account_id, job_token],
+                countdown=countdown,
             )
             return {
                 "ok": True,
-                "provider": "meta",
-                "async": True,
-                "recovered_log": True,
-                "publish_log_id": recover_id,
-                **finalized,
+                "processing": True,
+                "status": "NOT_READY_9007",
+                "poll_count": poll_count,
+                "countdown": countdown,
             }
-        except Exception:
+
+        ready_total = max(0.0, (dt.datetime.utcnow() - submitted_at).total_seconds())
+        record_meta_poll_sample(
+            process_seconds=process_sec,
+            polls=poll_count,
+            ready_total_seconds=ready_total,
+        )
+        try:
+            return _complete_meta_pending_success(
+                account_id=account_id, job=job, result=finalized
+            )
+        except Exception as exc:
+            # Post já está no Instagram — último recurso para não sumir do painel.
             log.exception(
-                "META recover PublishLog ALSO failed account=%s media=%s",
+                "META complete após publish falhou account=%s media=%s: %s",
                 account_id,
                 finalized.get("id"),
+                exc,
             )
-            _clear_meta_pending(account_id)
-            _release_meta_inflight(account_id, job.get("owner_user_id"))
-            raise
+            try:
+                with session_scope() as db:
+                    plog = PublishLog(
+                        automation_id=job.get("automation_id"),
+                        account_id=account_id,
+                        status="success",
+                        content_type=job.get("content_type") or "reel",
+                        media_id=str(finalized.get("id") or "")[:64] or None,
+                        media_url=str(finalized.get("url") or "")[:512] or None,
+                        video_key=job.get("video_key"),
+                        error=f"log_recover: {exc}"[:500],
+                    )
+                    db.add(plog)
+                    db.flush()
+                    recover_id = plog.id
+                _clear_meta_pending(account_id)
+                _cleanup_temp_camu_key(job.get("temp_camu_key"))
+                _cleanup_temp_media_keys(job.get("temp_media_keys"))
+                _mark_meta_published(
+                    account_id,
+                    int(job.get("cooldown_sec") or 3600),
+                    job.get("owner_user_id"),
+                )
+                log.info(
+                    "META PublishLog recovered after complete failure log_id=%s account=%s",
+                    recover_id,
+                    account_id,
+                )
+                return {
+                    "ok": True,
+                    "provider": "meta",
+                    "async": True,
+                    "recovered_log": True,
+                    "publish_log_id": recover_id,
+                    **finalized,
+                }
+            except Exception:
+                log.exception(
+                    "META recover PublishLog ALSO failed account=%s media=%s",
+                    account_id,
+                    finalized.get("id"),
+                )
+                _clear_meta_pending(account_id)
+                _release_meta_inflight(account_id, job.get("owner_user_id"))
+                raise
+    finally:
+        try:
+            _poll_host_cm.__exit__(None, None, None)
+        except Exception:
+            pass

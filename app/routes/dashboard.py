@@ -868,6 +868,7 @@ def api_dashboard_rank(
         "top_players": [
             {
                 "display_name": p["display_name"],
+                "username": p["username"],
                 "avatar_url": p.get("avatar_url"),
                 "tier": p["tier"],
                 "posts_today": p["posts_today"],

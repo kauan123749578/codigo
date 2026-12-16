@@ -95,7 +95,7 @@
         Criar pasta
       </button>
     </form>
-    <p class="acc-folder-hint"><i data-lucide="move"></i> Arraste o @ da conta até uma pasta</p>
+    <p class="acc-folder-hint"><i data-lucide="move"></i> Marque várias contas e arraste uma delas até a pasta. Também dá para arrastar só o @.</p>
   </div>
 </div>
 
@@ -105,7 +105,7 @@
       <span class="acc-accounts-panel__icon" aria-hidden="true"><i data-lucide="users"></i></span>
       <div>
         <h3>Lista de contas</h3>
-        <p class="muted">{{ accounts|length }} no painel · arraste o @ para pastas</p>
+        <p class="muted">{{ accounts|length }} no painel · marque as contas e arraste para uma pasta</p>
       </div>
     </div>
   </div>
@@ -114,6 +114,7 @@
     <table class="table">
       <thead>
         <tr>
+          <th class="acc-select-col"><input type="checkbox" id="acc-select-visible" aria-label="Selecionar contas visíveis"></th>
           <th>@</th>
           <th>Conexão</th>
           <th>App Meta</th>
@@ -129,6 +130,7 @@
         {% for acc in accounts %}
         {% set meta = meta_display.get(acc.id) if meta_display else none %}
         <tr data-account-id="{{ acc.id }}" data-folder-id="{{ acc.folder_id or '' }}">
+          <td class="acc-select-col"><input type="checkbox" class="acc-select" value="{{ acc.id }}" aria-label="Selecionar @{{ acc.username }}"></td>
           <td class="ig-handle acc-drag-handle" draggable="true" title="Arraste para uma pasta">@{{ acc.username }}</td>
           <td>
             {% if acc.provider == 'meta' %}

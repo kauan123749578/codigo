@@ -101,7 +101,7 @@
               <input type="text" name="display_name" value="{{ user.display_name or '' }}" placeholder="{{ user.username }}">
             </label>
             <label class="pf-field">
-              <span class="pf-field-label">Apelido</span>
+              <span class="pf-field-label">Usuário</span>
               <input type="text" value="@{{ user.username }}" disabled>
             </label>
             <label class="pf-field">
@@ -115,6 +115,21 @@
           </div>
           <p class="muted pf-hint">Somente Gmail (@gmail.com) no cadastro.</p>
           <button type="submit" class="btn btn-primary">Salvar perfil</button>
+        </form>
+        <form method="post" action="/perfil/usuario" class="pf-form" id="pf-username-form">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <div class="pf-fields pf-fields--stack">
+            <label class="pf-field">
+              <span class="pf-field-label">Novo usuário</span>
+              <input type="text" name="username" value="{{ user.username }}" maxlength="30" autocomplete="username" required>
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">Senha atual</span>
+              <input type="password" name="current_password" autocomplete="current-password" required>
+            </label>
+          </div>
+          <p class="muted pf-hint">Este @ aparece no ranking e é o usuário do login.</p>
+          <button type="submit" class="btn btn-primary">Salvar usuário</button>
         </form>
       </section>
 

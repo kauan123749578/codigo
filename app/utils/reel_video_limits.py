@@ -11,7 +11,7 @@ from models.models import Automation, User
 MAX_USER_MEDIA_ITEMS = 150
 MAX_REEL_VIDEOS_PER_USER = MAX_USER_MEDIA_ITEMS  # compat legado
 
-MEDIA_QUOTA_CONTENT_TYPES = ("reel", "photo")
+MEDIA_QUOTA_CONTENT_TYPES = ("reel", "photo", "carousel")
 
 
 def count_user_stored_media(db: Session, user_id: int) -> int:

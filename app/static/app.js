@@ -1229,6 +1229,7 @@
     const videoList = document.getElementById("video-file-list");
     const reelUploadHelp = document.getElementById("reel-upload-help");
     const photoUploadHelp = document.getElementById("photo-upload-help");
+    const carouselUploadHelp = document.getElementById("carousel-upload-help");
     if (!sel) return;
 
     const params = new URLSearchParams(window.location.search);
@@ -1253,6 +1254,24 @@
         if (commentAutoReplyWrap) commentAutoReplyWrap.style.display = "none";
         if (reelUploadHelp) reelUploadHelp.style.display = "none";
         if (photoUploadHelp) photoUploadHelp.style.display = "none";
+        if (carouselUploadHelp) carouselUploadHelp.style.display = "none";
+      } else if (t === "carousel") {
+        if (mediaLabel) mediaLabel.firstChild.textContent = "Fotos ou vídeos do carrossel ";
+        if (videoInput) {
+          videoInput.name = "videos";
+          videoInput.setAttribute("multiple", "multiple");
+          videoInput.accept = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime";
+        }
+        if (captionWrap) captionWrap.style.display = "";
+        const capFieldCarousel = document.getElementById("caption-field");
+        if (capFieldCarousel) capFieldCarousel.removeAttribute("required");
+        if (thumbWrap) thumbWrap.style.display = "none";
+        if (camouflageWrap) camouflageWrap.style.display = "none";
+        if (storyLinkWrap) storyLinkWrap.style.display = "none";
+        if (commentAutoReplyWrap) commentAutoReplyWrap.style.display = "none";
+        if (reelUploadHelp) reelUploadHelp.style.display = "none";
+        if (photoUploadHelp) photoUploadHelp.style.display = "none";
+        if (carouselUploadHelp) carouselUploadHelp.style.display = "block";
       } else if (t === "photo") {
         if (mediaLabel) mediaLabel.firstChild.textContent = "Fotos para o feed (.jpg/.png) ";
         if (videoInput) {
@@ -1270,6 +1289,7 @@
         if (commentAutoReplyWrap) commentAutoReplyWrap.style.display = "";
         if (reelUploadHelp) reelUploadHelp.style.display = "none";
         if (photoUploadHelp) photoUploadHelp.style.display = "block";
+        if (carouselUploadHelp) carouselUploadHelp.style.display = "none";
       } else {
         if (mediaLabel) mediaLabel.firstChild.textContent = "Vídeos Reels (.mp4) ";
         if (videoInput) {
@@ -1286,6 +1306,7 @@
         if (commentAutoReplyWrap) commentAutoReplyWrap.style.display = "";
         if (reelUploadHelp) reelUploadHelp.style.display = "block";
         if (photoUploadHelp) photoUploadHelp.style.display = "none";
+        if (carouselUploadHelp) carouselUploadHelp.style.display = "none";
       }
       document.dispatchEvent(new CustomEvent("automation-media-changed"));
     }
@@ -2815,7 +2836,8 @@
     let html = '<ol class="og-rank-list og-rank-list--card">';
     players.forEach((item, i) => {
       const index = i + 1;
-      const initial = (item.display_name || "?")[0].toUpperCase();
+      const rankName = item.username ? ("@" + item.username) : (item.display_name || "?");
+      const initial = (item.username || item.display_name || "?")[0].toUpperCase();
       const avatar = item.avatar_url
         ? `<img src="${escapeHtml(item.avatar_url)}" alt="" class="og-rank-avatar-img">`
         : escapeHtml(initial);
@@ -2823,7 +2845,7 @@
       html +=
         `<li class="og-rank-row${rankRowClass(index)}">` +
         `<div class="og-rank-avatar${item.avatar_url ? " og-rank-avatar--photo" : ""}${gold}">${avatar}</div>` +
-        `<div class="og-rank-info"><strong>${escapeHtml(item.display_name)} <span class="og-rank-badge">#${index}</span></strong>` +
+        `<div class="og-rank-info"><strong>${escapeHtml(rankName)} <span class="og-rank-badge">#${index}</span></strong>` +
         `<span class="og-rank-tier">${escapeHtml(item.tier || "")}</span></div>` +
         `<div class="og-rank-score-stack"><span class="og-rank-score-pill">${item.posts_today}</span></div>` +
         "</li>";
@@ -2843,16 +2865,17 @@
       if (!player && pos !== 1) {
         return `<div class="rank-podium-slot rank-podium-slot--${pos} is-empty"><div class="rank-podium-block"><span>${pos}</span></div></div>`;
       }
+      const podiumName = player.username ? ("@" + player.username) : (player.display_name || "?");
       const av = player.avatar_url
         ? `<img src="${escapeHtml(player.avatar_url)}" alt="">`
-        : escapeHtml((player.display_name || "?")[0].toUpperCase());
+        : escapeHtml((player.username || player.display_name || "?")[0].toUpperCase());
       const crown = pos === 1 ? '<span class="rank-podium-crown" aria-hidden="true"><i data-lucide="crown"></i></span>' : "";
       const gold = pos === 1 ? " rank-podium-avatar--gold" : "";
       return (
         `<div class="rank-podium-slot rank-podium-slot--${pos}${extra || ""}">` +
         crown +
         `<div class="rank-podium-avatar${gold}${player.avatar_url ? " has-photo" : ""}">${av}</div>` +
-        `<strong>${escapeHtml(player.display_name)}</strong>` +
+        `<strong>${escapeHtml(podiumName)}</strong>` +
         `<span class="rank-podium-tier">${escapeHtml(player.tier || "")}</span>` +
         `<span class="rank-podium-score">${player.posts_today} posts</span>` +
         `<div class="rank-podium-block"><span>${pos}</span></div></div>`
@@ -2863,14 +2886,15 @@
       html += '<ol class="rank-modal-list">';
       players.slice(3).forEach((item, i) => {
         const pos = i + 4;
-        const initial = (item.display_name || "?")[0].toUpperCase();
+        const rankName = item.username ? ("@" + item.username) : (item.display_name || "?");
+        const initial = (item.username || item.display_name || "?")[0].toUpperCase();
         const av = item.avatar_url
           ? `<img src="${escapeHtml(item.avatar_url)}" alt="" class="og-rank-avatar-img">`
           : escapeHtml(initial);
         html +=
           "<li><span class=\"rank-modal-pos\">" + pos + "</span>" +
           `<div class="og-rank-avatar${item.avatar_url ? " og-rank-avatar--photo" : ""}">${av}</div>` +
-          `<div class="og-rank-info"><strong>${escapeHtml(item.display_name)}</strong><span class="og-rank-tier">${escapeHtml(item.tier || "")}</span></div>` +
+          `<div class="og-rank-info"><strong>${escapeHtml(rankName)}</strong><span class="og-rank-tier">${escapeHtml(item.tier || "")}</span></div>` +
           `<div class="og-rank-score-stack"><span class="og-rank-score-pill">${item.posts_today}</span></div></li>`;
       });
       html += "</ol>";
@@ -3610,6 +3634,19 @@
           }
           return;
         }
+      } else if (contentType?.value === "carousel") {
+        const carouselExt = /\.(jpe?g|png|webp|mp4|mov)$/i;
+        if (files.length < 2 || files.length > 20) {
+          e.preventDefault();
+          alert("Carrossel precisa de 2 a 20 fotos ou vídeos.");
+          return;
+        }
+        const bad = files.filter((f) => !carouselExt.test(f.name));
+        if (bad.length) {
+          e.preventDefault();
+          alert("Para carrossel, use .jpg, .png, .webp, .mp4 ou .mov: " + bad.map((f) => f.name).join(", "));
+          return;
+        }
       } else if (contentType?.value === "photo") {
         if (maxReelFiles <= 0) {
           e.preventDefault();
@@ -4178,11 +4215,38 @@
       }
     });
 
+    const selectedIds = () => Array.from(document.querySelectorAll(".acc-select:checked"))
+      .map((box) => box.value)
+      .filter(Boolean);
+
+    function syncSelectedRows() {
+      rows().forEach((row) => {
+        const box = row.querySelector(".acc-select");
+        row.classList.toggle("is-acc-selected", !!(box && box.checked));
+      });
+    }
+
+    document.getElementById("acc-select-visible")?.addEventListener("change", (event) => {
+      const on = !!event.target.checked;
+      rows().forEach((row) => {
+        if (row.classList.contains("is-hidden-folder")) return;
+        const box = row.querySelector(".acc-select");
+        if (box) box.checked = on;
+      });
+      syncSelectedRows();
+    });
+    document.querySelectorAll(".acc-select").forEach((box) => {
+      box.addEventListener("change", syncSelectedRows);
+    });
+
     document.querySelectorAll(".acc-drag-handle").forEach((handle) => {
       handle.addEventListener("dragstart", (event) => {
         const row = handle.closest("tr[data-account-id]");
         if (!row) return;
-        event.dataTransfer.setData("text/plain", row.getAttribute("data-account-id") || "");
+        const accountId = row.getAttribute("data-account-id") || "";
+        const box = row.querySelector(".acc-select");
+        const ids = box && box.checked ? selectedIds() : [accountId];
+        event.dataTransfer.setData("text/plain", JSON.stringify(ids.filter(Boolean)));
         event.dataTransfer.effectAllowed = "move";
       });
     });
@@ -4196,20 +4260,30 @@
       chip.addEventListener("drop", (event) => {
         event.preventDefault();
         chip.classList.remove("is-drop");
-        const accountId = event.dataTransfer.getData("text/plain");
-        if (!accountId) return;
+        const rawIds = event.dataTransfer.getData("text/plain");
+        let accountIds = [];
+        try {
+          const parsed = JSON.parse(rawIds);
+          accountIds = Array.isArray(parsed) ? parsed.map(String) : [String(rawIds)];
+        } catch (_) {
+          accountIds = rawIds ? [String(rawIds)] : [];
+        }
+        accountIds = accountIds.filter(Boolean);
+        if (!accountIds.length) return;
         const raw = chip.getAttribute("data-drop");
         const folderId = raw === "none" ? null : Number(raw);
-        fetch(`/accounts/${accountId}/folder`, {
+        fetch("/accounts/folders/move", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ folder_id: folderId }),
+          body: JSON.stringify({ account_ids: accountIds.map(Number), folder_id: folderId }),
         })
           .then(async (res) => {
             const payload = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(asyncJsonError(payload, "Não foi possível mover."));
-            const row = document.querySelector(`tr[data-account-id="${accountId}"]`);
-            if (row) row.setAttribute("data-folder-id", folderId == null ? "" : String(folderId));
+            accountIds.forEach((accountId) => {
+              const row = document.querySelector(`tr[data-account-id="${accountId}"]`);
+              if (row) row.setAttribute("data-folder-id", folderId == null ? "" : String(folderId));
+            });
             recount();
             applyFilter();
           })

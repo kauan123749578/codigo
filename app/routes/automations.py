@@ -77,7 +77,7 @@ from models.models import Automation, InstagramAccount, PublishLog, User
 router = APIRouter(prefix="/automations", tags=["automations"])
 log = logging.getLogger(__name__)
 
-CONTENT_TYPES = ["reel", "story", "photo"]
+CONTENT_TYPES = ["reel", "story", "photo", "carousel"]
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
 # Por criação/seleção — não passa do teto por usuário.
 MAX_REEL_UPLOAD_FILES = MAX_REEL_VIDEOS_PER_USER
@@ -1036,6 +1036,7 @@ async def create_automation(
         name = {
             "story": "Story",
             "photo": "Foto no feed",
+            "carousel": "Carrossel",
             "reel": "Reels",
         }.get(content_type, "Automação")
     caption = normalize_caption_text(_form_str("caption"))
@@ -1149,6 +1150,27 @@ async def create_automation(
             upload_files = _collect_upload_files(form, field_names=("video", "videos"))
             if not upload_files:
                 error = "Envie o arquivo de mídia."
+            elif content_type == "carousel":
+                allowed_carousel_ext = {
+                    ".jpg", ".jpeg", ".png", ".webp",
+                    ".mp4", ".mov",
+                }
+                bad = [
+                    f.filename
+                    for f in upload_files
+                    if Path(f.filename or "").suffix.lower() not in allowed_carousel_ext
+                ]
+                if len(upload_files) < 2 or len(upload_files) > 20:
+                    error = "Carrossel precisa de 2 a 20 fotos ou vídeos."
+                elif bad:
+                    error = (
+                        f"Formato inválido para carrossel: {', '.join(bad)}. "
+                        "Use JPG/PNG/WebP ou MP4/MOV."
+                    )
+                else:
+                    quota = reel_video_quota(db, user, adding=len(upload_files))
+                    if not quota["ok"]:
+                        error = reel_video_quota_error(quota)
             elif content_type == "photo":
                 allowed_photo_ext = {".jpg", ".jpeg", ".png", ".webp"}
                 bad = [
@@ -1309,6 +1331,8 @@ async def create_automation(
         video_original_name = video_entries[0]["video_original_name"]
     elif content_type == "photo":
         video_original_name = f"{len(video_entries)} fotos"
+    elif content_type == "carousel":
+        video_original_name = f"carrossel com {len(video_entries)} itens"
     else:
         video_original_name = f"{len(video_entries)} vídeos"
     # Story calendário: grava horário BRT em cada item da playlist (pairing estável).

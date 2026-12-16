@@ -117,6 +117,11 @@ class MoveFolderBody(BaseModel):
     folder_id: int | None = None
 
 
+class MoveFoldersBody(BaseModel):
+    account_ids: list[int] = Field(default_factory=list)
+    folder_id: int | None = None
+
+
 def _encrypt_totp_secret(raw: str | None) -> str | None:
     if not (raw or "").strip():
         return None
@@ -1260,6 +1265,47 @@ def delete_account_folder(
     db.delete(folder)
     db.commit()
     return {"ok": True}
+
+
+@router.post("/folders/move")
+def move_accounts_folder(
+    body: MoveFoldersBody,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_effective_user),
+):
+    ids = []
+    seen: set[int] = set()
+    for raw in body.account_ids:
+        try:
+            account_id = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if account_id in seen:
+            continue
+        seen.add(account_id)
+        ids.append(account_id)
+    if not ids:
+        raise HTTPException(400, detail="Selecione pelo menos uma conta.")
+    accounts = db.scalars(
+        select(InstagramAccount).where(
+            InstagramAccount.user_id == user.id,
+            InstagramAccount.id.in_(ids),
+        )
+    ).all()
+    if len(accounts) != len(ids):
+        raise HTTPException(404, detail="Conta não encontrada.")
+    folder_id = body.folder_id
+    if folder_id is None:
+        target_id = None
+    else:
+        folder = get_user_folder(db, user.id, folder_id)
+        if not folder:
+            raise HTTPException(404, detail="Pasta não encontrada.")
+        target_id = folder.id
+    for acc in accounts:
+        acc.folder_id = target_id
+    db.commit()
+    return {"ok": True, "account_ids": ids, "folder_id": target_id}
 
 
 @router.post("/{account_id}/folder")

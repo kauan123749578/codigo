@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.deps import get_auth_user, get_current_user
 from app.security import decrypt_secret, encrypt_secret, hash_password, verify_password
+from app.utils.account_activation import _USER_RE
 from app.utils.account_limits import account_limit_label, resolve_account_limit
+from app.utils.signup_requests import find_pending_signup
 from app.utils.login_sessions import (
     register_login_session,
     revoke_all_sessions,
@@ -104,6 +106,7 @@ def profile_page(
         "2fa_on": "2FA ativado — todo login pedirá o código do autenticador.",
         "2fa_off": "2FA desativado.",
         "avatar_removido": "Foto de perfil removida.",
+        "usuario": "Usuário atualizado. O ranking e o login passam a usar este @.",
         "sessao": "Sessão encerrada.",
         "sessoes": "Outras sessões foram encerradas.",
     }.get(ok_key or "")
@@ -204,6 +207,42 @@ async def profile_update(
         return RedirectResponse("/perfil?ok=senha", status_code=303)
 
     return RedirectResponse("/perfil?ok=perfil", status_code=303)
+
+
+def normalize_panel_username(raw: str) -> str:
+    return (raw or "").strip().lstrip("@").lower()
+
+
+@router.post("/usuario")
+def profile_username(
+    request: Request,
+    username: str = Form(""),
+    current_password: str = Form(""),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    username_norm = normalize_panel_username(username)
+    error: str | None = None
+    if not current_password or not verify_password(current_password, user.password_hash):
+        error = "Informe a senha atual para trocar o usuário."
+    elif not _USER_RE.fullmatch(username_norm):
+        error = "Use de 3 a 30 caracteres: letras minúsculas, números ou _."
+    elif username_norm != user.username:
+        taken = db.scalar(select(User.id).where(User.username == username_norm, User.id != user.id))
+        if taken is not None:
+            error = "Já existe um usuário com esse nome."
+        elif find_pending_signup(db, username=username_norm, email=""):
+            error = "Esse usuário está reservado em um cadastro pendente."
+    if error:
+        return templates.TemplateResponse(
+            "profile.html",
+            _profile_context(request, user, db, error=error),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    if username_norm != user.username:
+        user.username = username_norm
+        db.commit()
+    return RedirectResponse("/perfil?ok=usuario", status_code=303)
 
 
 @router.post("/avatar/remover")

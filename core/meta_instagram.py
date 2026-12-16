@@ -1324,6 +1324,92 @@ def _resolve_cover_url(
         return None, reason
 
 
+def content_publishing_limit(
+    access_token: str,
+    ig_user_id: str,
+) -> dict[str, int] | None:
+    """GET /{ig-user-id}/content_publishing_limit. None se a consulta falhar."""
+    if getattr(settings, "meta_http_mock", False):
+        return None
+    try:
+        response = _http(
+            "GET",
+            _graph_url(f"{ig_user_id}/content_publishing_limit"),
+            params={
+                "fields": "quota_usage,config",
+                "access_token": access_token,
+            },
+            timeout=30,
+        )
+        data = _json_or_error(response, "Falha ao consultar limite de publicação")
+    except MetaInstagramError as exc:
+        _log.warning("META content_publishing_limit falhou ig=%s: %s", ig_user_id, exc)
+        return None
+    rows = data.get("data")
+    row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else data
+    if not isinstance(row, dict):
+        return None
+    config = row.get("config") if isinstance(row.get("config"), dict) else {}
+    try:
+        usage = int(row.get("quota_usage"))
+    except (TypeError, ValueError):
+        return None
+    try:
+        total = int(config.get("quota_total"))
+    except (TypeError, ValueError):
+        total = None
+    out = {"quota_usage": usage}
+    if total is not None:
+        out["quota_total"] = total
+    return out
+
+
+def _assert_publishing_quota(access_token: str, ig_user_id: str) -> None:
+    quota = content_publishing_limit(access_token, ig_user_id)
+    if not quota:
+        return
+    total = quota.get("quota_total")
+    usage = quota.get("quota_usage")
+    if total is None or usage is None:
+        return
+    if int(usage) >= int(total):
+        raise MetaInstagramError(
+            f"Limite de publicação da Meta atingido ({usage}/{total} nas últimas 24h)."
+        )
+
+
+def carousel_child_payload(*, access_token: str, media_key: str) -> dict[str, str]:
+    """Filho de carrossel: imagem com image_url ou vídeo com media_type=VIDEO."""
+    media_url = public_media_url(media_key)
+    is_video = Path(media_key).suffix.lower() in VIDEO_EXTENSIONS
+    body: dict[str, str] = {
+        "access_token": access_token,
+        "is_carousel_item": "true",
+    }
+    if is_video:
+        body["media_type"] = "VIDEO"
+        body["video_url"] = media_url
+    else:
+        body["image_url"] = media_url
+    return body
+
+
+def carousel_parent_payload(
+    *,
+    access_token: str,
+    children: list[str],
+    caption_text: str,
+) -> dict[str, str]:
+    body = {
+        "access_token": access_token,
+        "media_type": "CAROUSEL",
+        "children": ",".join(children),
+    }
+    if caption_text:
+        body["caption"] = caption_text
+    return body
+
+
 def _build_media_payload(
     *,
     access_token: str,
@@ -1440,6 +1526,7 @@ def _submit_media_container_inner(
 
     if content_type not in ("reel", "story", "photo"):
         raise MetaInstagramError(f"Tipo de conteúdo não suportado: {content_type}")
+    _assert_publishing_quota(access_token, ig_user_id)
     # Legenda opcional — caption vazio é omitido no payload da Graph.
 
     cover_url, cover_skip_reason = _resolve_cover_url(
@@ -1567,6 +1654,58 @@ def finalize_media_publish(
         }
 
 
+def submit_carousel_container(
+    *,
+    access_token: str,
+    ig_user_id: str,
+    media_keys: list[str],
+    caption: str = "",
+    proxy: str | None = None,
+) -> dict[str, object]:
+    """Cria filhos, espera FINISHED e abre o container CAROUSEL. Não publica."""
+    keys = [str(key).strip() for key in media_keys if str(key).strip()]
+    if len(keys) < 2 or len(keys) > 20:
+        raise MetaInstagramError("Carrossel precisa de 2 a 20 fotos ou vídeos.")
+    with meta_proxy_scope(proxy):
+        _assert_publishing_quota(access_token, ig_user_id)
+        caption_text = _prepare_meta_caption(caption)
+        child_ids: list[str] = []
+        for key in keys:
+            is_video = Path(key).suffix.lower() in VIDEO_EXTENSIONS
+            media_url = public_media_url(key)
+            _validate_public_media_url(
+                media_url,
+                expected_prefix="video/" if is_video else "image/",
+                label="Vídeo do carrossel" if is_video else "Imagem do carrossel",
+            )
+            child_id = _create_media_container(
+                ig_user_id=ig_user_id,
+                content_type="carousel",
+                body=carousel_child_payload(access_token=access_token, media_key=key),
+            )
+            _wait_container(child_id, access_token)
+            child_ids.append(child_id)
+        parent_id = _create_media_container(
+            ig_user_id=ig_user_id,
+            content_type="carousel",
+            body=carousel_parent_payload(
+                access_token=access_token,
+                children=child_ids,
+                caption_text=caption_text,
+            ),
+        )
+    return {
+        "container_id": parent_id,
+        "child_ids": child_ids,
+        "cover_applied": False,
+        "cover_error": None,
+        "caption_sent_len": len(caption_text),
+        "caption_verified": True,
+        "submitted_at": dt.datetime.utcnow().isoformat(),
+        "content_type": "carousel",
+    }
+
+
 def publish_media(
     *,
     access_token: str,
@@ -1576,17 +1715,27 @@ def publish_media(
     caption: str = "",
     cover_key: str | None = None,
     proxy: str | None = None,
+    media_keys: list[str] | None = None,
 ) -> dict[str, object]:
     """Caminho sync: submit + wait local + finalize (flag async off / fallback)."""
     with meta_proxy_scope(proxy):
-        submitted = _submit_media_container_inner(
-            access_token=access_token,
-            ig_user_id=ig_user_id,
-            media_key=media_key,
-            content_type=content_type,
-            caption=caption,
-            cover_key=cover_key,
-        )
+        if content_type == "carousel":
+            submitted = submit_carousel_container(
+                access_token=access_token,
+                ig_user_id=ig_user_id,
+                media_keys=list(media_keys or []),
+                caption=caption,
+                proxy=None,
+            )
+        else:
+            submitted = _submit_media_container_inner(
+                access_token=access_token,
+                ig_user_id=ig_user_id,
+                media_key=media_key,
+                content_type=content_type,
+                caption=caption,
+                cover_key=cover_key,
+            )
         container_id = str(submitted["container_id"])
         _wait_container(container_id, access_token)
         finalized = finalize_media_publish(
