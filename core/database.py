@@ -270,6 +270,8 @@ def _sqlite_migrate(bind=None) -> None:
             conn.execute(text("ALTER TABLE automations ADD COLUMN calendar_days TEXT"))
         if "calendar_time" not in cols:
             conn.execute(text("ALTER TABLE automations ADD COLUMN calendar_time VARCHAR(8)"))
+        if "interval_start_at" not in cols:
+            conn.execute(text("ALTER TABLE automations ADD COLUMN interval_start_at DATETIME"))
         if "story_link" not in cols:
             conn.execute(text("ALTER TABLE automations ADD COLUMN story_link VARCHAR(512)"))
         if "story_sticker_text" not in cols:
@@ -668,6 +670,7 @@ def _postgres_migrate(bind=None) -> None:
                 ("start_mode", "VARCHAR(16) DEFAULT 'recurring'"),
                 ("calendar_days", "TEXT"),
                 ("calendar_time", "VARCHAR(8)"),
+                ("interval_start_at", "TIMESTAMPTZ"),
                 ("story_link", "VARCHAR(512)"),
                 ("story_sticker_text", "VARCHAR(64)"),
                 ("story_layout_json", "TEXT"),

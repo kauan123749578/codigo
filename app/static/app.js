@@ -2457,6 +2457,66 @@
     // legado — página dedicada /accounts/vault
   }
 
+  function initIntervalStartCalendar() {
+    const grid = document.getElementById("interval-start-grid");
+    const dateInput = document.getElementById("interval-start-date");
+    const label = document.getElementById("interval-start-label");
+    if (!grid || !dateInput) return;
+
+    const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    const now = new Date();
+    let year = now.getFullYear();
+    let month = now.getMonth();
+    let selected = dateInput.value || "";
+
+    function isoDay(y, m, d) {
+      return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    }
+
+    function render() {
+      grid.innerHTML = "";
+      if (label) label.textContent = months[month] + " " + year;
+      const firstDow = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayIso = isoDay(now.getFullYear(), now.getMonth(), now.getDate());
+      for (let i = 0; i < firstDow; i++) {
+        const empty = document.createElement("div");
+        empty.className = "cal-day cal-day--empty";
+        grid.appendChild(empty);
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = isoDay(year, month, d);
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "cal-day" + (iso === todayIso ? " cal-day--today" : "") + (iso === selected ? " cal-day--selected" : "");
+        cell.textContent = String(d);
+        cell.addEventListener("click", () => {
+          selected = selected === iso ? "" : iso;
+          dateInput.value = selected;
+          render();
+        });
+        grid.appendChild(cell);
+      }
+    }
+
+    document.getElementById("interval-start-prev")?.addEventListener("click", () => {
+      month -= 1;
+      if (month < 0) { month = 11; year -= 1; }
+      render();
+    });
+    document.getElementById("interval-start-next")?.addEventListener("click", () => {
+      month += 1;
+      if (month > 11) { month = 0; year += 1; }
+      render();
+    });
+    document.getElementById("interval-start-clear")?.addEventListener("click", () => {
+      selected = "";
+      dateInput.value = "";
+      render();
+    });
+    render();
+  }
+
   function initCalendarPicker() {
     const grid = document.getElementById("calendar-grid");
     const input = document.getElementById("calendar-days-input");
@@ -3219,6 +3279,12 @@
         form.querySelectorAll('[name="calendar_times"]').forEach((field) => {
           if (field.value) data.append("calendar_times", field.value);
         });
+      }
+      if (!mode || mode.value === "recurring") {
+        const startDate = form.querySelector('[name="interval_start_date"]');
+        const startTime = form.querySelector('[name="interval_start_time"]');
+        if (startDate && startDate.value) data.append("interval_start_date", startDate.value);
+        if (startTime && startTime.value) data.append("interval_start_time", startTime.value);
       }
       const jitter = form.querySelector('[name="jitter_enabled"]');
       if (jitter && jitter.checked) data.append("jitter_enabled", "1");
@@ -4324,7 +4390,8 @@
       if (document.querySelector("[data-content-type]")) initContentTypeForm();
       if (document.getElementById("edit-caption-form")) initEditAutomationCaption();
       if (document.getElementById("thumb-input")) initThumbPreview();
-      if (document.querySelector("[data-schedule-mode]")) initScheduleMode();
+      if (document.querySelector("[data-schedule-mode]") || document.querySelector('input[name="schedule_mode"]')) initScheduleMode();
+      if (document.getElementById("interval-start-grid")) initIntervalStartCalendar();
       if (document.querySelector("[data-meta-interval]")) initMetaIntervalFilter();
       if (document.getElementById("automation-form") || document.querySelector("[data-playlist-upload-form]")) {
         initAutomationForm();
@@ -4452,6 +4519,10 @@
     if (e.key === "Escape") closeAll();
   });
   window.addEventListener("resize", function () { closeAll(); });
-  window.addEventListener("scroll", function () { closeAll(); }, true);
+  window.addEventListener("scroll", function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest(".admin-more-panel")) return;
+    closeAll();
+  }, true);
   document.addEventListener("ib:page", function () { closeAll(); });
 })();

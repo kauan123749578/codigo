@@ -3,6 +3,17 @@
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=74" />
 {% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  document.querySelectorAll(".members-player video").forEach(function (video) {
+    video.setAttribute("controlsList", "nodownload noplaybackrate");
+    video.disablePictureInPicture = true;
+    video.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="members-page">
   <div class="ib2-stars" aria-hidden="true"></div>
@@ -28,7 +39,9 @@
         </div>
       </div>
       <div class="members-player">
-        <video controls playsinline preload="metadata" src="{{ video.src }}">
+        <video controls controlsList="nodownload noplaybackrate" disablePictureInPicture
+               playsinline preload="metadata" src="{{ video.src }}"
+               oncontextmenu="return false;">
           Seu navegador não reproduz este vídeo.
         </video>
       </div>

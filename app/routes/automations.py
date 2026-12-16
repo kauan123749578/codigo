@@ -25,6 +25,7 @@ from app.utils.calendar_schedule import (
     next_calendar_run,
     parse_calendar_days,
     parse_calendar_times,
+    parse_interval_start,
     times_to_storage,
 )
 from app.utils.anti_farm import (
@@ -1455,6 +1456,12 @@ async def create_automation(
         )
 
     now = dt.datetime.utcnow()
+    interval_start_at = parse_interval_start(
+        _form_str("interval_start_date"),
+        _form_str("interval_start_time"),
+    )
+    if interval_start_at and interval_start_at < now:
+        interval_start_at = now
 
     if schedule_mode == "calendar":
         days = parse_calendar_days(calendar_days)
@@ -1512,8 +1519,9 @@ async def create_automation(
         schedule_type="interval",
         start_mode="recurring",
         interval_minutes=interval_minutes,
+        interval_start_at=interval_start_at,
         status="active" if has_accounts else "paused",
-        next_run_at=now if has_accounts else None,
+        next_run_at=(interval_start_at or now) if has_accounts else None,
         **humanize,
         **comment_auto_reply,
     )
@@ -1635,6 +1643,10 @@ async def create_reel_upload_draft(
         caption_rotate_by_reel=caption_rotate_by_reel,
     )
     captions_json = None  # rotação removida — só legenda fixa
+    interval_start_at = parse_interval_start(
+        _form_str("interval_start_date"),
+        _form_str("interval_start_time"),
+    )
     storage = get_storage()
     thumb_key, thumb_original_name = _save_thumb(storage, thumb)
     want_camu = _want_camouflage(camouflage_enabled, camouflage_cover)
@@ -1677,6 +1689,7 @@ async def create_reel_upload_draft(
         calendar_days=days_to_json(cal_days) if schedule_mode == "calendar" else None,
         calendar_time=cal_time_stored or None,
         interval_minutes=1440 if schedule_mode == "calendar" else interval_minutes,
+        interval_start_at=interval_start_at if schedule_mode == "recurring" else None,
         status="paused",
         next_run_at=None,
         **humanize,
@@ -1920,7 +1933,14 @@ def finish_reel_batch_upload(
         ) or dt.datetime.utcnow()
     else:
         a.status = "active"
-        a.next_run_at = dt.datetime.utcnow()
+        start_at = getattr(a, "interval_start_at", None)
+        now_utc = dt.datetime.utcnow()
+        if start_at is not None:
+            if start_at.tzinfo is not None:
+                start_at = start_at.astimezone(dt.timezone.utc).replace(tzinfo=None)
+            a.next_run_at = start_at if start_at > now_utc else now_utc
+        else:
+            a.next_run_at = now_utc
     db.commit()
 
     if accounts and start_mode == "now":
@@ -2123,6 +2143,7 @@ def duplicate_automation(
         interval_minutes=src.interval_minutes,
         schedule_type=src.schedule_type or "interval",
         start_mode=src.start_mode or "recurring",
+        interval_start_at=getattr(src, "interval_start_at", None),
         calendar_days=src.calendar_days,
         calendar_time=src.calendar_time,
         jitter_enabled=bool(getattr(src, "jitter_enabled", False)),

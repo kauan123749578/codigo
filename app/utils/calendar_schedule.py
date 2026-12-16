@@ -85,6 +85,23 @@ def format_calendar_times_label(raw: str | None) -> str:
     return ", ".join(times)
 
 
+def parse_interval_start(date_raw: str | None, time_raw: str | None) -> dt.datetime | None:
+    """Data+hora BRT do início do intervalo. Devolve UTC naive, ou None se vazio/inválido."""
+    date_s = (date_raw or "").strip()
+    if not date_s:
+        return None
+    try:
+        day = dt.date.fromisoformat(date_s)
+    except ValueError:
+        return None
+    hhmm = _normalize_hhmm((time_raw or "").strip() or "00:00")
+    if not hhmm:
+        return None
+    hour, minute = (int(x) for x in hhmm.split(":"))
+    local = dt.datetime(day.year, day.month, day.day, hour, minute, tzinfo=BRT)
+    return local.astimezone(dt.timezone.utc).replace(tzinfo=None)
+
+
 def next_calendar_run(
     days: list[int],
     time_hhmm: str,

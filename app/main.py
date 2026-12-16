@@ -106,6 +106,15 @@ def create_app() -> FastAPI:
             _is_exempt,
         )
 
+        path = request.url.path or "/"
+        if path.startswith("/static/members/") and path.lower().rsplit(".", 1)[-1] in {
+            "mp4",
+            "webm",
+            "mov",
+            "m4v",
+        }:
+            return JSONResponse({"detail": "Not found"}, status_code=404)
+
         # Só em GET: em POST, ensure antes do validate trocava o token se a sessão sumiu.
         if request.method in ("GET", "HEAD", "OPTIONS"):
             try:

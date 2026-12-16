@@ -187,7 +187,8 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
-| 2026-12-16 | admin UI | Dono/admin: plano **Ilimitado**. Admin sem badges/botões Instagrapi. Menu Gerenciar em overlay (`position:fixed`). Dar plano pelo `/admin`. Deploy real = `instablack`. |
+| 2026-12-16 | admin UI | Dono/admin: plano **Ilimitado**. Admin sem badges/botões Instagrapi. Menu Gerenciar em overlay (`position:fixed`); scroll **dentro** do menu não fecha. Dar plano pelo `/admin`. Deploy real = `instablack`. |
+| 2026-12-16 | membros/intervalo | Vídeo aula só via `/membros/video/...` (login); `/static/members/*.mp4` = 404. Título: “Como criar app e conectar a conta na Zayon”. Calendário de dias some em intervalo/postar agora. Intervalo pode ter início BRT (`interval_start_at`). |
 | 2026-12-15 | fix Meta host | Insights Unificado usava `graph.instagram.com` → falso “Sessão expirada” / Cannot parse. `unified` em metrics/insights/permalink; revive se métricas OK; recover Redis `v2`. Redeploy **web + worker-misc**. |
 | 2026-12-14 | `91abbde` + push `instablack` | Favicon: `/favicon.ico` + PNG na aba (não na saudação). Globo/planeta `display:none` + skip JS ≤1100px. Deploy real = remote **instablack**, não só `origin`/viralyze. |
 | 2026-12-14 | dash | Dashboard `.ib2` saiu do teto fixo `1400px` → `min(100%, 2200px)` + breakpoints 1500/1800/2200 (hero/globo/grid). Em monitor largo não deixar faixa preta; não voltar `max-width: 1400px` sem media query. |

@@ -136,7 +136,7 @@
       </div>
     </header>
 
-    <fieldset class="schedule-mode-field">
+    <fieldset class="schedule-mode-field" data-schedule-mode>
       <legend>Quando publicar?</legend>
       <div class="radio-row">
       {% if default_content_type == 'story' %}
@@ -234,9 +234,30 @@
           <span class="muted" style="display:block;margin-top:4px;font-size:12px">Após o lote, espera esse tempo e volta a postar.</span>
         </label>
       </fieldset>
+
+      <fieldset class="calendar-fieldset" id="interval-start-wrap" style="margin-top:14px">
+        <legend>Começar a partir de</legend>
+        <p class="muted" style="margin:0 0 8px;font-size:12px">
+          Opcional. Escolha o dia e o horário em que o intervalo começa. Sem dia marcado, começa agora.
+        </p>
+        <div class="calendar-toolbar">
+          <button type="button" class="btn btn-sm" id="interval-start-prev">Mês anterior</button>
+          <strong id="interval-start-label"></strong>
+          <button type="button" class="btn btn-sm" id="interval-start-next">Próximo mês</button>
+          <button type="button" class="btn btn-sm" id="interval-start-clear">Começar agora</button>
+        </div>
+        <div class="calendar-weekdays">
+          <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+        </div>
+        <div class="calendar-grid" id="interval-start-grid"></div>
+        <input type="hidden" name="interval_start_date" id="interval-start-date" value="">
+        <label style="display:block;margin-top:10px">Horário de início (BRT)
+          <input type="time" name="interval_start_time" id="interval-start-time" value="10:00">
+        </label>
+      </fieldset>
     </div>
 
-    <div id="calendar-wrap">
+    <div id="calendar-wrap"{% if default_content_type != 'story' %} style="display:none"{% endif %}>
       <fieldset class="calendar-fieldset">
         <legend>Dias do mês</legend>
         <div class="calendar-toolbar">
