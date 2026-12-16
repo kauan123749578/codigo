@@ -342,11 +342,11 @@ def _guest_owns_payment(request: Request, external_id: str) -> bool:
 
 
 def _reuse_pending_payment(
-    db: Session, user: User, plan_id: str, cycle: str
+    db: Session, user: User, plan_id: str, cycle: str, amount: float | None = None
 ) -> PlanPayment | None:
     """Reaproveita PIX pendente recente do mesmo plano (evita cobrança a cada refresh)."""
     cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=40)
-    return db.scalar(
+    payment = db.scalar(
         select(PlanPayment)
         .where(
             PlanPayment.user_id == user.id,
@@ -359,6 +359,11 @@ def _reuse_pending_payment(
         .order_by(desc(PlanPayment.created_at))
         .limit(1)
     )
+    if payment is None or amount is None:
+        return payment
+    if _as_money(payment.amount) != _as_money(amount):
+        return None
+    return payment
 
 
 def _create_plan_pix(
@@ -543,7 +548,7 @@ def checkout_page(
 
     # Logado: gera/reusa PIX automaticamente.
     if user is not None:
-        payment = _reuse_pending_payment(db, user, plan_obj.id, cycle_n)
+        payment = _reuse_pending_payment(db, user, plan_obj.id, cycle_n, amount)
         error = None
         if payment is None:
             try:
@@ -720,7 +725,7 @@ async def checkout_create(
                 )
 
     assert user is not None
-    payment = _reuse_pending_payment(db, user, plan_obj.id, cycle)
+    payment = _reuse_pending_payment(db, user, plan_obj.id, cycle, amount)
     error = None
     if payment is None:
         try:
@@ -871,7 +876,7 @@ async def extras_create(
             f"/billing/checkout?ext=demo-extra-{qty}",
             status_code=303,
         )
-    payment = _reuse_pending_payment(db, user, plan_id, EXTRA_CYCLE)
+    payment = _reuse_pending_payment(db, user, plan_id, EXTRA_CYCLE, amount)
     if payment is None:
         try:
             payment = _create_plan_pix(

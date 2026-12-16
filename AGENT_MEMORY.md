@@ -189,6 +189,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-16 | teste Pro R$3 | Pro mensal temporário em R$ 3,00 para teste de PIX, liberação e e-mail de senha. Voltar para 99.90 depois. Landing `landing.js?v=12`. Checkout não reusa PIX pendente se o valor mudou. |
 | 2026-12-16 | webhook PIX | Webhook WiinPay não confia no JSON. Reconsulta `GET /payment/list/{id}`, confere valor do `PlanPayment` e trava a linha antes de ativar. PIX novo leva `?wh=` por cobrança (`plan_payments.webhook_secret`). `WIINPAY_WEBHOOK_TOKEN` vazio não abre o endpoint. TichuPay webhook desligado por padrão (`TICHUPAY_WEBHOOK_ENABLED`); se ligar, ignora `x-webhook-event`. Mobile: barra Hoje/Ontem/7d/30d alinhada à direita. Redeploy **web**. |
 | 2026-12-16 | mobile refresh | No celular o botão de recarregar da topbar saiu. Atualizar a tela é puxar o dedo para baixo em `#app-content` (o scroll não é o `body`, então o refresh nativo do navegador não dispara). O selo AO VIVO saiu da barra de períodos do dashboard. No celular o grupo Hoje/Ontem/7d/30d não pode usar `flex: 1`, senão o card estica a faixa inteira. |
 | 2026-12-16 | contas extras | Compra de contas extras em `/billing/contas-extras`. PIX usa `plan_id=extra-{qtd}` e `cycle=x`. Webhook soma em `users.extra_accounts` e **não** chama `_apply_plan`. Limite efetivo = base do plano + extras. Renovar plano não zera extras. Admin busca por usuário/Gmail. Topbar: WhatsApp `wa.me/5521985126480`. |
