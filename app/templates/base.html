@@ -49,7 +49,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=99" />
+  <link rel="stylesheet" href="/static/style.css?v=100" />
   <link rel="stylesheet" href="/static/dashboard.css?v=70" />
   {% block head %}{% endblock %}
 </head>
@@ -172,6 +172,10 @@
     <div class="main-wrap">
       <header class="topbar topbar--dash">
         <div class="topbar-slot topbar-left">
+          <a href="/dashboard" class="topbar-mobile-brand" data-nav="/dashboard" title="ZayonFlow">
+            <img src="/static/logo-star.svg?v=13" alt="" width="28" height="28">
+            <span>ZayonFlow</span>
+          </a>
           {% block topbar_left %}{% endblock %}
         </div>
         <div class="topbar-slot topbar-center">
@@ -180,10 +184,6 @@
             <p class="vz-greeting">{{ greeting_period() }}, <span>{{ user_display_name(user) }}</span></p>
             <p class="vz-greeting-date">{{ format_date_header() }}</p>
           </div>
-          <a href="/dashboard" class="topbar-mobile-brand" data-nav="/dashboard" title="ZayonFlow">
-            <img src="/static/logo-star.svg?v=13" alt="" width="28" height="28">
-            <span>ZayonFlow</span>
-          </a>
           {% endblock %}
         </div>
           <div class="topbar-slot topbar-right">
@@ -251,15 +251,17 @@
   </div>
 
   <nav class="bottom-tabs" id="bottom-tabs">
-    <a href="/dashboard" class="bottom-tab" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Home</span></a>
+    <a href="/dashboard" class="bottom-tab" data-nav="/dashboard"><i data-lucide="home"></i><span>Home</span></a>
     <a href="/accounts/connected" class="bottom-tab" data-nav="/accounts/connected"><i data-lucide="instagram"></i><span>Contas</span></a>
-    <a href="/automations" class="bottom-tab" data-nav="/automations"><i data-lucide="refresh-cw"></i><span>Fluxos</span></a>
-    <button type="button" class="bottom-tab" id="drawer-open"><i data-lucide="menu"></i><span>Menu</span></button>
+    <a href="/automations" class="bottom-tab" data-nav="/automations"><i data-lucide="git-branch"></i><span>Fluxos</span></a>
+    <a href="/membros" class="bottom-tab" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Membros</span></a>
+    <button type="button" class="bottom-tab" id="drawer-open"><i data-lucide="layout-grid"></i><span>Mais</span></button>
   </nav>
 
   <div class="mobile-drawer" id="mobile-drawer">
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
     <div class="drawer-panel">
+      <div class="drawer-handle" aria-hidden="true"></div>
       <div class="drawer-head">
         <a href="/dashboard" class="drawer-brand" data-nav="/dashboard">
           <img src="/static/logo-star.svg?v=13" alt="" class="drawer-brand-logo" width="28" height="28">
@@ -269,42 +271,48 @@
           <i data-lucide="x"></i>
         </button>
       </div>
-      <div class="drawer-user-card">
-        <a href="/perfil" class="drawer-user" data-nav="/perfil">
+      <a href="/perfil" class="drawer-user-card" data-nav="/perfil">
+        <span class="drawer-user">
           {% if user_avatar_url(user) %}
           <img src="{{ user_avatar_url(user) }}" alt="" class="drawer-user-avatar">
           {% else %}
           <span class="drawer-user-avatar drawer-user-avatar--letter">{{ user.username[0]|upper }}</span>
           {% endif %}
-          <div class="drawer-user-text">
+          <span class="drawer-user-text">
             <strong>{{ user_display_name(user) }}</strong>
             <span>{{ plan_label(nav_auth.plan_id) }}</span>
-          </div>
-        </a>
-      </div>
+          </span>
+        </span>
+        <i data-lucide="user-round" class="drawer-user-go"></i>
+      </a>
+      <a href="/accounts/connected" class="drawer-switch" data-nav="/accounts/connected">
+        <span>Trocar conta</span>
+        <i data-lucide="chevron-down"></i>
+      </a>
       <nav class="drawer-nav">
         <div class="drawer-section-label">Principal</div>
-        <a href="/dashboard" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
-        <a href="/accounts" data-nav="/accounts"><i data-lucide="user-plus"></i><span>Adicionar conta</span></a>
-        <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="users"></i><span>Contas conectadas</span></a>
-        {% if not request.state.view_as_active %}
-        <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps"><i data-lucide="boxes"></i><span>Meus Apps</span></a>
-        {% endif %}
-        <a href="/automations" data-nav="/automations"><i data-lucide="refresh-cw"></i><span>Automações</span></a>
-        <a href="/automations/media-library" data-nav="/automations/media-library"><i data-lucide="image"></i><span>Biblioteca de Mídia</span></a>
-
-        <div class="drawer-section-label">Relatórios</div>
-        <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>
-
-        <div class="drawer-section-label">Conta</div>
-        <a href="/membros" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Área de membros</span></a>
-        <a href="/perfil" data-nav="/perfil"><i data-lucide="user-round"></i><span>Perfil</span></a>
-        {% if nav_auth.is_admin %}
-        <a href="/admin" data-nav="/admin"><i data-lucide="shield"></i><span>Admin</span></a>
-        {% endif %}
-        <button type="button" class="drawer-refresh" id="drawer-refresh-btn">
-          <i data-lucide="rotate-cw"></i><span>Atualizar tela</span>
-        </button>
+        <div class="drawer-grid">
+          <a href="/dashboard" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+          <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>
+          <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="users"></i><span>Contas</span></a>
+          <a href="/accounts" data-nav="/accounts"><i data-lucide="user-plus"></i><span>Adicionar</span></a>
+          {% if not request.state.view_as_active %}
+          <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps"><i data-lucide="boxes"></i><span>Meus Apps</span></a>
+          {% endif %}
+          <a href="/automations" data-nav="/automations"><i data-lucide="refresh-cw"></i><span>Automações</span></a>
+        </div>
+        <div class="drawer-section-label">Ferramentas</div>
+        <div class="drawer-grid">
+          <a href="/automations/media-library" data-nav="/automations/media-library"><i data-lucide="image"></i><span>Biblioteca</span></a>
+          <a href="/membros" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Membros</span></a>
+          <a href="/perfil" data-nav="/perfil"><i data-lucide="user-round"></i><span>Perfil</span></a>
+          {% if nav_auth.is_admin %}
+          <a href="/admin" data-nav="/admin"><i data-lucide="shield"></i><span>Admin</span></a>
+          {% endif %}
+          <button type="button" class="drawer-refresh" id="drawer-refresh-btn">
+            <i data-lucide="rotate-cw"></i><span>Atualizar</span>
+          </button>
+        </div>
       </nav>
       <form action="/logout" method="post" class="drawer-logout">
         <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
@@ -366,23 +374,38 @@
   </div>
   {% endif %}
 
-  <!-- Prompt push — banner escuro no topo (estilo referência mobile) -->
-  <div class="zf-push-banner" id="zf-push-modal" hidden>
-    <div class="zf-push-banner__inner" role="dialog" aria-modal="false" aria-labelledby="zf-push-title">
-      <button type="button" class="zf-push-banner__x" id="zf-push-close" aria-label="Fechar">
+  <div class="zf-install-sheet" id="zf-push-modal" hidden>
+    <div class="zf-install-sheet__backdrop" id="zf-push-close"></div>
+    <div class="zf-install-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="zf-push-title">
+      <div class="zf-install-sheet__handle" aria-hidden="true"></div>
+      <button type="button" class="zf-install-sheet__x" id="zf-push-later" aria-label="Fechar">
         <i data-lucide="x"></i>
       </button>
-      <div class="zf-push-banner__row">
-        <span class="zf-push-banner__ico" aria-hidden="true"><i data-lucide="bell"></i></span>
-        <div class="zf-push-banner__copy">
-          <strong id="zf-push-title">Saiba na hora</strong>
-          <p>Receba um aviso no celular quando uma publicação for feita, falhar ou uma conta cair.</p>
+      <div class="zf-install-sheet__brand">
+        <span class="zf-install-sheet__mark" aria-hidden="true"><i data-lucide="smartphone"></i></span>
+        <span>APP ZAYONFLOW</span>
+      </div>
+      <h3 id="zf-push-title">Instale a ZayonFlow</h3>
+      <p class="zf-install-sheet__lead" id="zf-install-lead">No iPhone ou iPad, as notificações funcionam depois que a ZayonFlow é adicionada à Tela de Início.</p>
+      <div class="zf-install-sheet__steps" id="zf-install-ios">
+        <div class="zf-install-sheet__step">
+          <span class="zf-install-sheet__step-ico" aria-hidden="true"><i data-lucide="share"></i></span>
+          <div>
+            <strong>Toque em Compartilhar</strong>
+            <small>Use o menu de compartilhamento do navegador.</small>
+          </div>
+        </div>
+        <div class="zf-install-sheet__step">
+          <span class="zf-install-sheet__step-ico" aria-hidden="true"><i data-lucide="plus-square"></i></span>
+          <div>
+            <strong>Adicionar à Tela de Início</strong>
+            <small>Depois, abra o app e ative seus alertas.</small>
+          </div>
         </div>
       </div>
-      <div class="zf-push-banner__actions">
-        <button type="button" class="zf-push-banner__later" id="zf-push-later">Agora não</button>
-        <button type="button" class="zf-push-banner__go" id="zf-push-go" data-push-btn>Ativar</button>
-      </div>
+      <p class="zf-install-sheet__hint" id="zf-install-hint">Se essa opção não aparecer, abra a ZayonFlow no Safari e tente novamente.</p>
+      <button type="button" class="zf-install-sheet__go" id="zf-push-go" data-push-btn hidden>Ativar notificações</button>
+      <button type="button" class="zf-install-sheet__later" id="zf-install-later">Agora não</button>
     </div>
   </div>
 
@@ -390,7 +413,7 @@
   {% if _panel_guard_auth and not _panel_guard_auth.is_owner %}
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
-  <script src="/static/app.js?v=175"></script>
+  <script src="/static/app.js?v=176"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

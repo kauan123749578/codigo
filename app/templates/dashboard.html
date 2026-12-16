@@ -2,16 +2,19 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=72" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=73" />
 {% endblock %}
 
 {% block topbar_left %}
-<div class="ib2-periods ib2-periods--bar" role="tablist">
-  <a href="/dashboard?days=1" class="ib2-period{% if chart_days == 1 %} is-active{% endif %}" data-nav="/dashboard?days=1">Hoje</a>
-  <a href="/dashboard?days=0" class="ib2-period{% if chart_days == 0 %} is-active{% endif %}" data-nav="/dashboard?days=0">Ontem</a>
-  <a href="/dashboard?days=7" class="ib2-period{% if chart_days == 7 %} is-active{% endif %}" data-nav="/dashboard?days=7">7 dias</a>
-  <a href="/dashboard?days=30" class="ib2-period{% if chart_days == 30 %} is-active{% endif %}" data-nav="/dashboard?days=30">30 dias</a>
-  <a href="/dashboard?days=90" class="ib2-period{% if chart_days == 90 %} is-active{% endif %}" data-nav="/dashboard?days=90">Tudo</a>
+<div class="ib2-livebar">
+  <span class="ib2-live" aria-label="Ao vivo"><i></i> AO VIVO</span>
+  <div class="ib2-periods ib2-periods--bar" role="tablist">
+    <a href="/dashboard?days=1" class="ib2-period{% if chart_days == 1 %} is-active{% endif %}" data-nav="/dashboard?days=1">Hoje</a>
+    <a href="/dashboard?days=0" class="ib2-period{% if chart_days == 0 %} is-active{% endif %}" data-nav="/dashboard?days=0">Ontem</a>
+    <a href="/dashboard?days=7" class="ib2-period{% if chart_days == 7 %} is-active{% endif %}" data-nav="/dashboard?days=7">7d</a>
+    <a href="/dashboard?days=30" class="ib2-period{% if chart_days == 30 %} is-active{% endif %}" data-nav="/dashboard?days=30">30d</a>
+    <a href="/dashboard?days=90" class="ib2-period{% if chart_days == 90 %} is-active{% endif %}" data-nav="/dashboard?days=90">Total</a>
+  </div>
 </div>
 {% endblock %}
 
@@ -20,10 +23,6 @@
   <p class="vz-greeting">{{ greeting_period() }}, <span>{{ user_display_name(user) }}</span></p>
   <p class="vz-greeting-date">{{ format_date_header() }}</p>
 </div>
-<a href="/dashboard" class="topbar-mobile-brand" data-nav="/dashboard" title="ZayonFlow">
-  <img src="/static/logo-star.svg?v=13" alt="" width="28" height="28">
-  <span>ZayonFlow</span>
-</a>
 {% endblock %}
 
 {% block content %}

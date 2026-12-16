@@ -1841,25 +1841,27 @@ body:has(.ib2) #privacy-blur-btn {
   .ib2-panels { grid-template-columns: 1fr; }
   .ib2-grid { grid-template-columns: 1fr 1fr; }
   .ib2-card--chart { grid-column: 1 / -1; }
-  /* Mobile: marca no topo, períodos + ações embaixo */
+  /* Mobile: logo esquerda, ícones direita, AO VIVO + períodos embaixo */
   body:has(.ib2) .topbar--dash {
+    display: grid;
     grid-template-columns: 1fr auto;
-    row-gap: 8px;
+    grid-template-areas:
+      "brand actions"
+      "live live";
+    row-gap: 10px;
     padding: 12px 16px 8px;
   }
-  body:has(.ib2) .topbar-center {
-    grid-column: 1;
-    order: 0;
-    align-items: flex-start;
-    justify-self: start;
-    text-align: left;
+  body:has(.ib2) .topbar-left { display: contents; }
+  body:has(.ib2) .topbar-center { display: none !important; }
+  body:has(.ib2) .topbar-mobile-brand {
+    display: inline-flex;
+    grid-area: brand;
   }
+  body:has(.ib2) .topbar-right { grid-area: actions; }
+  body:has(.ib2) .ib2-livebar { grid-area: live; width: 100%; }
   body:has(.ib2) .topbar-greeting,
   body:has(.ib2) .ib2-greeting {
     display: none !important;
-  }
-  body:has(.ib2) .topbar-mobile-brand {
-    display: inline-flex;
   }
 }
 

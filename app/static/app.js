@@ -781,16 +781,33 @@
   function maybeShowPushModal() {
     const modal = document.getElementById("zf-push-modal");
     if (!modal) return;
-    if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
-    if (Notification.permission === "granted" || Notification.permission === "denied") return;
+    const isMobile = window.matchMedia("(max-width: 860px)").matches
+      || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    if (!isMobile) return;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches
+      || window.navigator.standalone === true;
     try {
       const raw = localStorage.getItem("zf_push_prompt_dismissed");
       if (raw && Date.now() - Number(raw) < 1000 * 60 * 60 * 24 * 5) return;
     } catch (_) {}
-    const isMobile = window.matchMedia("(max-width: 860px)").matches
-      || window.matchMedia("(display-mode: standalone)").matches
-      || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-    if (!isMobile) return;
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+    const lead = document.getElementById("zf-install-lead");
+    const iosSteps = document.getElementById("zf-install-ios");
+    const hint = document.getElementById("zf-install-hint");
+    const go = document.getElementById("zf-push-go");
+    if (isIos && !standalone) {
+      if (lead) lead.textContent = "No iPhone ou iPad, as notificações funcionam depois que a ZayonFlow é adicionada à Tela de Início.";
+      if (iosSteps) iosSteps.hidden = false;
+      if (hint) hint.hidden = false;
+      if (go) go.hidden = true;
+    } else {
+      if (Notification.permission === "granted") return;
+      if (lead) lead.textContent = "Adicione a ZayonFlow à tela inicial e ative os alertas para saber quando um post sai, falha ou uma conta cai.";
+      if (iosSteps) iosSteps.hidden = true;
+      if (hint) hint.textContent = "No Android, use o menu do navegador → Instalar app / Adicionar à tela inicial.";
+      if (go) go.hidden = false;
+    }
+    if (standalone && Notification.permission === "granted") return;
     setTimeout(() => {
       modal.hidden = false;
       try { if (window.lucide) lucide.createIcons({ nodes: [modal] }); } catch (_) {}
@@ -808,14 +825,19 @@
     });
 
     const later = document.getElementById("zf-push-later");
+    const laterBtn = document.getElementById("zf-install-later");
     const close = document.getElementById("zf-push-close");
     if (later) later.addEventListener("click", () => dismissPushModal(true));
+    if (laterBtn) laterBtn.addEventListener("click", () => dismissPushModal(true));
     if (close) close.addEventListener("click", () => dismissPushModal(true));
 
     if ("Notification" in window && Notification.permission === "granted") {
       navigator.serviceWorker.register("/sw.js?v=3", { scope: "/" }).then(() => {
         markPushButtonsEnabled();
       }).catch(() => {});
+      const standalone = window.matchMedia("(display-mode: standalone)").matches
+        || window.navigator.standalone === true;
+      if (!standalone) maybeShowPushModal();
     } else {
       maybeShowPushModal();
     }
