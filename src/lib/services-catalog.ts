@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { getAppConfig } from "./config";
 import { getProviderServices, type ProviderService } from "./otpgmail";
 import { vndToBrlCentavos } from "./pricing";
+import { featuredRank } from "./featured-services";
 
 export type CatalogWarehouse = {
   id: number;
@@ -32,31 +33,44 @@ export type CatalogService = {
 
 const POPULAR = [
   "ig",
+  "fb",
   "tt",
+  "lf",
+  "rd",
+  "bnl",
+  "dr",
+  "acz",
   "tw",
   "x",
   "tg",
-  "fb",
   "wa",
   "dc",
+  "ds",
   "go",
   "sp",
   "nf",
   "st",
+  "mt",
   "li",
+  "lkd",
   "sc",
-  "rd",
+  "fu",
   "twitch",
+  "hb",
   "pp",
-  "bn",
+  "ppl",
   "rb",
   "ms",
+  "mm",
   "am",
   "ub",
+  "ubr",
   "air",
   "kw",
   "cc",
+  "cpc",
   "sh",
+  "ka",
   "ml",
   "ya",
   "ou",
@@ -121,6 +135,9 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
   });
 
   return mapped.sort((a, b) => {
+    const af = featuredRank(a.name);
+    const bf = featuredRank(b.name);
+    if (af !== bf) return af - bf;
     const ap = POPULAR.indexOf(a.code);
     const bp = POPULAR.indexOf(b.code);
     if (ap === -1 && bp === -1) return a.name.localeCompare(b.name);
@@ -130,10 +147,11 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
   });
 }
 
+
 /** Cache curto — evita bater no provider a cada request/poll. */
 export const getCatalogServices = unstable_cache(
   loadCatalogServices,
-  ["mailflow-catalog-services"],
+  ["zayon-catalog-services"],
   { revalidate: 30 }
 );
 

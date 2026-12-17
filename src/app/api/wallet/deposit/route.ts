@@ -59,7 +59,7 @@ export async function POST(req: Request) {
       try {
         pix = await createTichuPix({
           amountReais: reais,
-          description: `MailFlow - saldo R$ ${reais.toFixed(2).replace(".", ",")}`,
+          description: `ZayonOTP - saldo R$ ${reais.toFixed(2).replace(".", ",")}`,
           externalId: deposit.id,
           webhookUrl: publicWebhookUrl(),
           customer: { id: session.user.id, name: session.user.name || undefined },

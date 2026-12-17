@@ -1,4 +1,4 @@
-/* MailFlow — notificações de estoque no celular */
+/* ZayonOTP — notificações de estoque no celular */
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
@@ -12,11 +12,11 @@ self.addEventListener("message", (event) => {
   if (!data || data.type !== "STOCK_NOTIFY") return;
 
   event.waitUntil(
-    self.registration.showNotification(data.title || "MailFlow", {
+    self.registration.showNotification(data.title || "ZayonOTP", {
       body: data.body || "",
       tag: data.tag || "mf-stock",
-      icon: "/favicon.ico",
-      badge: "/favicon.ico",
+      icon: "/zayon-logo.png",
+      badge: "/zayon-logo.png",
       data: { url: data.url || "/app/comprar" },
       renotify: true,
     })

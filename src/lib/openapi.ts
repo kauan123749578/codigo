@@ -2,11 +2,11 @@ export function getOpenApiSpec(baseUrl: string) {
   return {
     openapi: "3.1.0",
     info: {
-      title: "MailFlow Public API",
+      title: "ZayonOTP Public API",
       version: "1.0.0",
       description:
-        "API pública MailFlow para alugar caixas Gmail/iCloud e receber códigos OTP (Instagram, TikTok, X, Telegram, etc.). Preços em BRL. Ideal para automações, bots e integrações de IA.",
-      contact: { name: "MailFlow", email: "suporte@mailflow.app" },
+        "API pública ZayonOTP para alugar caixas Gmail/iCloud e receber códigos OTP (Instagram, TikTok, X, Telegram, etc.). Preços em BRL. Ideal para automações, bots e integrações de IA.",
+      contact: { name: "ZayonOTP", email: "suporte@mailflow.app" },
     },
     servers: [{ url: `${baseUrl}/api/v1`, description: "API v1" }],
     security: [{ bearerAuth: [] }, { apiKeyQuery: [] }],
@@ -433,7 +433,7 @@ export function getOpenApiSpec(baseUrl: string) {
 }
 
 export function getLlmsTxt(baseUrl: string) {
-  return `# MailFlow API
+  return `# ZayonOTP API
 
 > API pública para alugar Gmail/iCloud temporários e receber códigos OTP (Instagram, TikTok, X, Telegram, etc.). Preços em BRL. Feita para automações e agentes de IA.
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatBRL } from "@/lib/format";
 import { ServiceIcon } from "@/lib/service-icons";
+import { featuredRank } from "@/lib/featured-services";
 import { ComprarFlowDecor } from "@/components/flow-connections";
 
 type CatalogWarehouse = {
@@ -55,11 +56,18 @@ export default function ComprarPage() {
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
-    return services.filter((s) => {
-      if (domain === "icloud.com" && !s.icloud) return false;
-      if (!q) return true;
-      return s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q);
-    });
+    return services
+      .filter((s) => {
+        if (domain === "icloud.com" && !s.icloud) return false;
+        if (!q) return true;
+        return s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        const af = featuredRank(a.name);
+        const bf = featuredRank(b.name);
+        if (af !== bf) return af - bf;
+        return 0;
+      });
   }, [services, query, domain]);
 
   async function buy(code: string) {

@@ -86,7 +86,7 @@ export async function createTichuPix(params: {
       ...(params.webhookUrl ? { webhook_url: params.webhookUrl } : {}),
       expiration: 1800,
       ...(params.customer ? { customer: params.customer } : {}),
-      product: { id: "saldo-mailflow", name: "Saldo MailFlow" },
+      product: { id: "saldo-zayonotp", name: "Saldo ZayonOTP" },
       reuse_pending: false,
     }),
   });

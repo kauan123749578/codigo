@@ -18,8 +18,9 @@ const syne = Syne({
 });
 
 export const metadata: Metadata = {
-  title: "MailFlow — Gmail e iCloud temporários",
-  description: "Compre códigos OTP por e-mail para Instagram, TikTok, X e mais.",
+  title: "ZayonOTP — Gmail e iCloud temporários",
+  description: "Compre códigos OTP por e-mail para Instagram, TikTok, Facebook e mais.",
+  icons: { icon: "/zayon-logo.png" },
 };
 
 export default function RootLayout({

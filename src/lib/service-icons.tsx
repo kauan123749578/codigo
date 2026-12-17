@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 import brandPaths from "./brand-paths.json";
 
 type BrandDef = {
@@ -23,7 +25,7 @@ const BRANDS: BrandDef[] = [
     pathKey: "tiktok",
     bg: "#010101",
     fg: "#fff",
-    codes: ["tt"],
+    codes: ["tt", "lf", "tks"],
     names: ["tiktok"],
   },
   {
@@ -44,7 +46,7 @@ const BRANDS: BrandDef[] = [
     pathKey: "facebook",
     bg: "#0866FF",
     fg: "#fff",
-    codes: ["fb"],
+    codes: ["fb", "fbb"],
     names: ["facebook"],
   },
   {
@@ -58,7 +60,7 @@ const BRANDS: BrandDef[] = [
     pathKey: "discord",
     bg: "#5865F2",
     fg: "#fff",
-    codes: ["dc"],
+    codes: ["dc", "ds"],
     names: ["discord"],
   },
   {
@@ -86,49 +88,49 @@ const BRANDS: BrandDef[] = [
     pathKey: "steam",
     bg: "#1b2838",
     fg: "#fff",
-    codes: ["st"],
+    codes: ["st", "mt"],
     names: ["steam"],
   },
   {
     pathKey: "linkedin",
     bg: "#0A66C2",
     fg: "#fff",
-    codes: ["li"],
+    codes: ["li", "lkd"],
     names: ["linkedin"],
   },
   {
     pathKey: "snapchat",
     bg: "#FFFC00",
     fg: "#000",
-    codes: ["sc"],
+    codes: ["sc", "fu"],
     names: ["snapchat"],
   },
   {
     pathKey: "reddit",
     bg: "#FF4500",
     fg: "#fff",
-    codes: ["rd"],
+    codes: ["rd", "bnl"],
     names: ["reddit"],
   },
   {
     pathKey: "twitch",
     bg: "#9146FF",
     fg: "#fff",
-    codes: ["twitch"],
+    codes: ["twitch", "hb"],
     names: ["twitch"],
   },
   {
     pathKey: "paypal",
     bg: "#003087",
     fg: "#fff",
-    codes: ["pp"],
+    codes: ["pp", "ppl"],
     names: ["paypal"],
   },
   {
     pathKey: "binance",
     bg: "#F0B90B",
     fg: "#000",
-    codes: ["bn"],
+    codes: ["bnn"],
     names: ["binance"],
   },
   {
@@ -142,7 +144,7 @@ const BRANDS: BrandDef[] = [
     pathKey: "microsoft",
     bg: "#fff",
     fg: "#00A4EF",
-    codes: ["ms"],
+    codes: ["ms", "mm"],
     names: ["microsoft"],
   },
   {
@@ -163,7 +165,7 @@ const BRANDS: BrandDef[] = [
     pathKey: "uber",
     bg: "#000",
     fg: "#fff",
-    codes: ["ub"],
+    codes: ["ub", "ubr"],
     names: ["uber"],
   },
   {
@@ -184,7 +186,7 @@ const BRANDS: BrandDef[] = [
     pathKey: "shopee",
     bg: "#EE4D2D",
     fg: "#fff",
-    codes: ["sh"],
+    codes: ["sh", "ka"],
     names: ["shopee"],
   },
   // Mercado Livre — amarelo oficial; path do handshake Mercado (grupo)
@@ -276,21 +278,28 @@ const BRANDS: BrandDef[] = [
     pathKey: "github",
     bg: "#181717",
     fg: "#fff",
-    codes: ["gh"],
+    codes: ["gh", "git"],
     names: ["github"],
   },
   {
     pathKey: "openai",
     bg: "#412991",
     fg: "#fff",
-    codes: ["openai"],
+    codes: ["openai", "dr"],
     names: ["openai", "chatgpt"],
+  },
+  {
+    pathKey: "claude",
+    bg: "#D97757",
+    fg: "#fff",
+    codes: ["acz", "claude"],
+    names: ["claude", "anthropic"],
   },
   {
     pathKey: "apple",
     bg: "#000",
     fg: "#fff",
-    codes: ["ap"],
+    codes: ["ap", "wx"],
     names: ["apple", "icloud"],
   },
   {
@@ -405,33 +414,29 @@ export function ServiceIcon({
   const c = code.toLowerCase();
   const n = (name || "").toLowerCase();
 
-  if (c === "cc" || n.includes("capcut")) {
+  if (c === "cc" || c === "cpc" || n.includes("capcut")) {
     return <CapCutIcon size={size} className={className} />;
   }
   if (c === "go" || n === "google") {
     return <GoogleIcon size={size} className={className} />;
   }
-  if (c === "ms" || n === "microsoft") {
+  if (c === "ms" || c === "mm" || n === "microsoft") {
     return <MicrosoftIcon size={size} className={className} />;
   }
 
-  // Exact name "x" only after code match — handled via brands
-  const brand = BRANDS.find((b) => {
-    if (b.codes.includes(c)) return true;
-    if (c === "x" && b.pathKey === "x") return true;
-    // name "x" alone (not twitter/xbox)
-    if (n === "x" && b.pathKey === "x") return true;
-    return (b.names || []).some((part) => {
-      if (part === "line") return n === "line" || n.startsWith("line ");
-      if (part === "vk") return n === "vk" || n.startsWith("vk ");
-      return n.includes(part);
-    });
-  });
+  const byName = n
+    ? BRANDS.find((b) => nameMatches(b, n))
+    : undefined;
+  const byCode = BRANDS.find((b) => b.codes.includes(c) || (c === "x" && b.pathKey === "x"));
+  const brand =
+    byName ||
+    (byCode && (!n || nameMatches(byCode, n) || codeLooksGeneric(n, byCode))
+      ? byCode
+      : undefined);
 
   if (brand) {
-    const d = brandPaths[brand.pathKey];
+    const d = brandPaths[brand.pathKey as keyof typeof brandPaths];
     if (d) {
-      // TikTok: white glyph on black is fine; brand color accents via bg
       const fill =
         brand.pathKey === "netflix"
           ? "#E50914"
@@ -448,10 +453,172 @@ export function ServiceIcon({
     }
   }
 
-  const letter = (name || code || "?").slice(0, 1).toUpperCase();
+  return <RemoteBrandIcon name={name || code} code={code} size={size} className={className} />;
+}
+
+function nameMatches(brand: BrandDef, n: string) {
+  if (n === "x" && brand.pathKey === "x") return true;
+  return (brand.names || []).some((part) => {
+    if (part === "line") return n === "line" || n.startsWith("line ");
+    if (part === "vk") return n === "vk" || n.startsWith("vk ");
+    return n.includes(part);
+  });
+}
+
+function codeLooksGeneric(n: string, brand: BrandDef) {
+  if (!n) return true;
+  return nameMatches(brand, n);
+}
+
+const SLUG_ALIASES: Record<string, string> = {
+  "twitter - x": "x",
+  "openai (chatgpt)": "openai",
+  chatgpt: "openai",
+  "prime video": "primevideo",
+  "epic games": "epicgames",
+  "riot games": "riotgames",
+  aliexpress: "aliexpress",
+  aliexpresscom: "aliexpress",
+  "amazon japan": "amazon",
+  "facebook business": "facebook",
+  "tiktok shop": "tiktok",
+  kakaotalk: "kakao",
+  wechat: "wechat",
+  tinder: "tinder",
+  tumblr: "tumblr",
+  etsy: "etsy",
+  fiverr: "fiverr",
+  vinted: "vinted",
+  walmart: "walmart",
+  ebay: "ebay",
+  kleinanzeigen: "ebay",
+  yandex: "yandex",
+  grok: "x",
+  cursor: "cursor",
+  vercel: "vercel",
+  digitalocean: "digitalocean",
+  cloudflare: "cloudflare",
+  databricks: "databricks",
+  "adobe": "adobe",
+  audible: "audible",
+  hinge: "hinge",
+  badoo: "badoo",
+  okcupid: "okcupid",
+  craigslist: "craigslist",
+  rakuten: "rakuten",
+  tokopedia: "tokopedia",
+  zalando: "zalando",
+  wolt: "wolt",
+  zalo: "zalo",
+  line: "line",
+  signal: "signal",
+  telegram: "telegram",
+  whatsapp: "whatsapp",
+  discord: "discord",
+  twitch: "twitch",
+  reddit: "reddit",
+  pinterest: "pinterest",
+  threads: "threads",
+  snapchat: "snapchat",
+  linkedin: "linkedin",
+  spotify: "spotify",
+  netflix: "netflix",
+  steam: "steam",
+  paypal: "paypal",
+  binance: "binance",
+  roblox: "roblox",
+  amazon: "amazon",
+  uber: "uber",
+  airbnb: "airbnb",
+  shopee: "shopee",
+  nike: "nike",
+  github: "github",
+  apple: "apple",
+  microsoft: "microsoft",
+  google: "google",
+  yahoo: "yahoo",
+  outlook: "microsoftoutlook",
+  "mercado livre": "mercadolivre",
+  mercadolivre: "mercadolivre",
+  "mercado pago": "mercadopago",
+  claude: "claude",
+  anthropic: "anthropic",
+  elevenlabs: "elevenlabs",
+  midjourney: "midjourney",
+  huggingface: "huggingface",
+  openrouter: "openrouter",
+  deepseek: "deepseek",
+  "booking.com": "bookingdotcom",
+  booking: "bookingdotcom",
+  tripadvisor: "tripadvisor",
+  "uber eats": "ubereats",
+  ifood: "ifood",
+  "99": "99",
+  nubank: "nubank",
+  picpay: "picpay",
+};
+
+function slugFor(name: string, code: string) {
+  const n = name.toLowerCase().trim();
+  if (SLUG_ALIASES[n]) return SLUG_ALIASES[n];
+  for (const [key, slug] of Object.entries(SLUG_ALIASES)) {
+    if (n.includes(key)) return slug;
+  }
+  const compact = n
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "");
+  return compact || code.toLowerCase();
+}
+
+function RemoteBrandIcon({
+  name,
+  code,
+  size,
+  className,
+}: {
+  name: string;
+  code: string;
+  size: number;
+  className?: string;
+}) {
+  const slug = slugFor(name, code);
+  const [src, setSrc] = useState(`https://cdn.simpleicons.org/${slug}/ffffff`);
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    const letter = (name || code || "?").slice(0, 1).toUpperCase();
+    return (
+      <Tile bg="#27272a" className={className}>
+        <span className="text-sm font-bold text-white">{letter}</span>
+      </Tile>
+    );
+  }
+
   return (
-    <Tile bg="#27272a" className={className}>
-      <span className="text-sm font-bold text-white">{letter}</span>
+    <Tile bg="#18181b" className={className}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        className="h-[70%] w-[70%] object-contain"
+        onLoad={(event) => {
+          const img = event.currentTarget;
+          if (src.includes("favicons") && img.naturalWidth > 0 && img.naturalWidth < 32) {
+            setFailed(true);
+          }
+        }}
+        onError={() => {
+          if (src.includes("simpleicons")) {
+            const domain = `${slug}.com`;
+            setSrc(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`);
+            return;
+          }
+          setFailed(true);
+        }}
+      />
     </Tile>
   );
 }

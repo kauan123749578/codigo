@@ -87,7 +87,7 @@ export function AuthShell({
             className="text-sm font-extrabold uppercase tracking-[0.14em] text-[#f0f0f0]"
             style={{ fontFamily: "var(--font-syne), sans-serif" }}
           >
-            MailFlow
+            ZayonOTP
           </span>
         </div>
 
