@@ -45,10 +45,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
           <input type="hidden" name="fp" id="register-fp" value="">
 
-          <label class="auth-field">
-            <span class="auth-field__label">Convite</span>
-            <input type="text" name="invite" required autocomplete="off" placeholder="código do convite" value="{{ invite or '' }}">
-          </label>
+          {% if invite %}<input type="hidden" name="invite" value="{{ invite }}">{% endif %}
 
           <label class="auth-field">
             <span class="auth-field__label">Gmail</span>

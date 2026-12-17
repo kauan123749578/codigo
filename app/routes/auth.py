@@ -460,9 +460,9 @@ async def register(
     taken = (
         "Não foi possível criar a conta. Confira os dados ou entre se já tiver cadastro."
     )
-    if not invite or not is_valid_invite_code(db, invite):
-        error = "Informe um convite válido para criar a conta."
-    elif not username_norm or len(username_norm) < 3:
+    if invite and not is_valid_invite_code(db, invite):
+        invite = ""
+    if not username_norm or len(username_norm) < 3:
         error = "Informe um usuário com pelo menos 3 caracteres."
     elif is_reserved_username(username_norm):
         error = taken
@@ -519,7 +519,8 @@ async def register(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     db.refresh(user)
-    consume_invite(db, invite, user)
+    if invite:
+        consume_invite(db, invite, user)
 
     _issue_exclusive_session(request, db, user, remember=False)
     return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
