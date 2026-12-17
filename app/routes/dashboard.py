@@ -1654,7 +1654,7 @@ def api_dashboard_views_diag(
     """Compara a resposta crua da Meta com o que o painel soma. Sem token."""
     from app.security import decrypt_secret
     from celery_app.tasks.insights import _account_uses_unified_login
-    from core.meta_instagram import fetch_media_insights, probe_graph_get
+    from core.meta_instagram import fetch_ig_user_views, fetch_media_insights, probe_graph_get
 
     row = db.execute(
         select(PublishLog, InstagramAccount)
@@ -1684,6 +1684,11 @@ def api_dashboard_views_diag(
     ig_user_id = str(account.meta_ig_user_id or "").strip()
     processed = None
     processed_error = None
+    processed_account_views = None
+    now_brt = brt_now()
+    day_start = now_brt.replace(hour=0, minute=0, second=0, microsecond=0)
+    since = int(day_start.timestamp())
+    until = int(now_brt.timestamp())
     if token:
         try:
             processed = fetch_media_insights(token, media_id, proxy=proxy, unified=unified)
@@ -1691,43 +1696,90 @@ def api_dashboard_views_diag(
             processed_error = str(exc)[:400]
             if token:
                 processed_error = processed_error.replace(token, "[token]")
+        if ig_user_id:
+            processed_account_views = fetch_ig_user_views(
+                token,
+                ig_user_id,
+                since=since,
+                until=until,
+                proxy=proxy,
+                unified=unified,
+            )
+    missing = {"ok": False, "error_message": "token ausente"}
     raw_views = probe_graph_get(
+        token,
+        f"{media_id}/insights",
+        {"metric": "views"},
+        proxy=proxy,
+        unified=unified,
+    ) if token else missing
+    raw_views_period = probe_graph_get(
         token,
         f"{media_id}/insights",
         {"metric": "views", "period": "lifetime"},
         proxy=proxy,
         unified=unified,
-    ) if token else {"ok": False, "error_message": "token ausente"}
+    ) if token else missing
     raw_views_reach = probe_graph_get(
         token,
         f"{media_id}/insights",
-        {"metric": "views,reach", "period": "lifetime"},
+        {"metric": "views,reach"},
         proxy=proxy,
         unified=unified,
-    ) if token else {"ok": False, "error_message": "token ausente"}
+    ) if token else missing
+    raw_engagement = probe_graph_get(
+        token,
+        f"{media_id}/insights",
+        {"metric": "likes,comments,shares,saved,total_interactions"},
+        proxy=proxy,
+        unified=unified,
+    ) if token else missing
     raw_likes = probe_graph_get(
         token,
         media_id,
         {"fields": "id,like_count,comments_count,media_type,media_product_type"},
         proxy=proxy,
         unified=unified,
-    ) if token else {"ok": False, "error_message": "token ausente"}
+    ) if token else missing
     permissions = probe_graph_get(
         token,
         "me/permissions",
         {},
         proxy=proxy,
         unified=unified,
-    ) if token else {"ok": False, "error_message": "token ausente"}
+    ) if token else missing
     account_views = None
+    account_views_day = None
     if token and ig_user_id:
         account_views = probe_graph_get(
+            token,
+            f"{ig_user_id}/insights",
+            {
+                "metric": "views",
+                "period": "day",
+                "metric_type": "total_value",
+                "since": since,
+                "until": until,
+            },
+            proxy=proxy,
+            unified=unified,
+        )
+        account_views_day = probe_graph_get(
             token,
             f"{ig_user_id}/insights",
             {"metric": "views", "period": "day", "metric_type": "total_value"},
             proxy=proxy,
             unified=unified,
         )
+    token_kind = "ausente"
+    if token.startswith("IG"):
+        token_kind = "instagram"
+    elif token.startswith("EAA") or token.startswith("EAAG"):
+        token_kind = "facebook"
+    elif token:
+        token_kind = "outro"
+    media_fields = raw_likes.get("fields") if isinstance(raw_likes, dict) else {}
+    returned_id = str((media_fields or {}).get("id") or "")
     return JSONResponse(
         {
             "ok": True,
@@ -1735,19 +1787,27 @@ def api_dashboard_views_diag(
             "account_id": account.id,
             "account_status": account.status,
             "unified": unified,
+            "graph_version": settings.meta_instagram_graph_version,
+            "mock": bool(settings.meta_http_mock),
+            "token_kind": token_kind,
             "has_token": bool(token),
             "has_ig_user_id": bool(ig_user_id),
             "media_id_len": len(media_id),
             "media_id_digits": media_id.isdigit(),
+            "media_id_matches_graph": bool(returned_id) and returned_id == media_id,
             "stored_play_count": log_row.play_count,
             "stored_like_count": log_row.like_count,
             "insights_fetched": bool(log_row.insights_fetched_at),
             "raw_media_views": raw_views,
+            "raw_media_views_lifetime": raw_views_period,
             "raw_media_views_reach": raw_views_reach,
+            "raw_media_engagement": raw_engagement,
             "raw_media_fields": raw_likes,
             "permissions": permissions,
             "raw_account_views": account_views,
+            "raw_account_views_24h": account_views_day,
             "processed": processed,
+            "processed_account_views": processed_account_views,
             "processed_error": processed_error,
         },
         headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},

@@ -428,7 +428,14 @@ def _sync_one_log_meta(log_id: int, account_id: int, media_id: str) -> bool:
             token, media_id, proxy=proxy, unified=unified
         )
     except MetaInstagramError as exc:
-        log.warning("meta insights %s unified=%s: %s", media_id, unified, exc)
+        log.warning(
+            "meta insights media=%s unified=%s code=%s subcode=%s: %s",
+            media_id,
+            unified,
+            exc.code,
+            exc.subcode,
+            exc,
+        )
 
     permalink: str | None = None
     try:
