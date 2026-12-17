@@ -1,18 +1,9 @@
 {% set R = reels if reels is defined and reels else {} %}
-<div data-dash-mount="kpi"{% if (R.reels_published|default(0)|int) > 0 and (R.views_total|default(0)|int) <= 0 %} data-views-pending="1"{% endif %}>
+<div data-dash-mount="kpi">
   <article class="og-glass-card ib2-kpi__card" role="listitem">
-    <div class="ib2-kpi__head">
-      <span class="ib2-kpi__label">Visualizações totais</span>
-      <span class="ib2-kpi__accounts"><i aria-hidden="true"></i>{{ accounts_count|default(0) }} contas conectadas</span>
-    </div>
-    <strong class="ib2-kpi__value">{{ format_count(R.views_total|default(0)) }}</strong>
-    {% if R.views_growth is not none %}
-    <span class="ib2-kpi__hint {% if R.views_growth >= 0 %}is-up{% else %}is-down{% endif %}">
-      {% if R.views_growth >= 0 %}+{% endif %}{{ R.views_growth }}% vs período anterior
-    </span>
-    {% else %}
-    <span class="ib2-kpi__hint">Views de Reels no período</span>
-    {% endif %}
+    <span class="ib2-kpi__label">Contas conectadas</span>
+    <strong class="ib2-kpi__value">{{ format_count(accounts_count|default(0)) }}</strong>
+    <span class="ib2-kpi__hint">Contas no painel</span>
   </article>
   <article class="og-glass-card ib2-kpi__card" role="listitem">
     <span class="ib2-kpi__label">Curtidas</span>

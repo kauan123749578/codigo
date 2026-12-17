@@ -191,6 +191,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-17 | card de contas | O primeiro KPI da dash deixou de mostrar visualizações. O card agora mostra só o número de contas conectadas. Curtidas, Reels publicados e seguidores ficaram iguais. Redeploy **web**. |
 | 2026-12-17 | views oficiais da Meta | O card de visualizações soma `play_count`. Curtidas atualizavam e views ficavam 0 porque a sync lia `like_count` da mídia mesmo quando `/insights` não devolvia views. A consulta de mídia pede `views` e `reach`, com curtidas, comentários, compartilhamentos e salvos quando a Meta aceita. Saiu o fallback para `plays`, `impressions` e `video_views`. Views da conta usam `period=day` e `metric_type=total_value`, sem somar posts. Erro de Insights mantém o code e a mensagem da Meta. `/api/dashboard/views-diag` compara a resposta crua, o valor processado e o `play_count` gravado, sem token. Redeploy **web + worker-misc**. |
 | 2026-12-17 | navegação, travas e views | Adicionar conta e Nova automação deixaram o reload completo e passam pela SPA, com prefetch no hover e sem esperar a fonte externa. Blur e feixe dos formulários ficaram desligados; a grade 3D do visual embutido também. Views: a sync do usuário na dash não depende mais do Redis, o painel relê o card enquanto as views seguem 0, e Insights tenta `period=lifetime` e o campo `insights.metric(views)`. O card só sobe depois que a Meta gravar `play_count`. `style.css?v=115`, `login.css?v=26`, `app.js?v=194`, `ib-app-v` 189. Redeploy **web + worker-misc**. |
 | 2026-12-17 | adicionar conta, linha e views | O travamento era em **Adicionar conta**, não em Contas conectadas. A tela tirava blur dos cards, o feixe do card de conexão e a animação contínua da estrela; a navegação SPA recarrega `login-fx.js`. A linha branca do gráfico ficou em `1.15px` e o brilho em `2px`. Views: a sync pede `views` sozinho antes das outras métricas, tenta o outro host só se o token não abrir, grava curtidas mesmo se Insights falhar, e a dash pede a sync do usuário quando há Reels e o card está em 0. Beat de views a cada 5 min. `style.css?v=114`, `dash-v2.css?v=84`, `login.css?v=25`, `login-fx.js?v=15`, `app.js?v=191`, `ib-app-v` 186. Redeploy **web + worker-misc + beat**. |
@@ -378,7 +379,7 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 
 ### 3.8) Dashboard — Reels overview
 
-- Sem órbita/globo. Topo: 4 KPIs Reels (views / engajamento / publicados / seguidores) + gráfico + atividade ao vivo.
+- Sem órbita/globo. Topo: 4 KPIs (contas conectadas / curtidas / publicados / seguidores) + gráfico + atividade ao vivo. O primeiro card mostra só `accounts_count`. Não voltar visualizações nesse card.
 - Feixe prateado na borda (= “listras” que passam) via `::after` + `startIb2CardBeams` em `.ib2-kpi`, `.ib2-reels-main` e `.ib2-bottom` — **não** hatch diagonal.
 - Períodos: `days` ∈ `{0=ontem,1,7,30}`. Sem filtro Total/`90`. Mobile: 4 KPIs em coluna. Views/likes de `PublishLog` (reel + success) com bounds BRT (§2).
 - `reels` no context de `_dashboard_context` (`_build_reels_overview`).
