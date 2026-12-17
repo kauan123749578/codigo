@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import threading
 import time
 from zoneinfo import ZoneInfo
 
@@ -305,6 +306,43 @@ def _reels_daily_views_chart(
         label = WEEKDAY_LABELS[d.weekday()] if len(day_list) <= 7 else d.strftime("%d/%m")
         out.append({"label": label, "views": v, "eng": eng, "reels": n, "success": n})
     return out
+
+
+def _nudge_views_sync(user_id: int) -> None:
+    """Pede a sync de views quando o card está zerado e já há Reels no período."""
+    try:
+        import redis
+
+        client = redis.from_url(
+            settings.redis_url,
+            socket_connect_timeout=1,
+            socket_timeout=1,
+        )
+        if client.set("insights:dash_nudge", "1", nx=True, ex=180):
+            from celery_app.tasks.insights import sync_all_views
+
+            sync_all_views.delay()
+    except Exception:
+        log.debug("Não foi possível pedir a sync de views", exc_info=True)
+
+    def _sync_this_user() -> None:
+        try:
+            import redis
+
+            client = redis.from_url(
+                settings.redis_url,
+                socket_connect_timeout=1,
+                socket_timeout=1,
+            )
+            if not client.set(f"insights:user_nudge:{int(user_id)}", "1", nx=True, ex=90):
+                return
+            from celery_app.tasks.insights import sync_user_missing_views
+
+            sync_user_missing_views(int(user_id))
+        except Exception:
+            log.debug("Não foi possível sincronizar as views deste usuário", exc_info=True)
+
+    threading.Thread(target=_sync_this_user, daemon=True, name="dash-views-sync").start()
 
 
 def _nice_chart_max(raw: int) -> int:
@@ -1589,6 +1627,9 @@ def api_dashboard_panel(
             status_code=503,
             headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},
         )
+    reels_ctx = ctx.get("reels") if isinstance(ctx.get("reels"), dict) else {}
+    if int(reels_ctx.get("reels_published") or 0) > 0 and int(reels_ctx.get("views_total") or 0) <= 0:
+        _nudge_views_sync(user.id)
     ctx["request"] = request
     ctx["user"] = user
     return templates.TemplateResponse(

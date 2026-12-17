@@ -158,14 +158,14 @@
             {% endif %}
           </td>
           <td class="meta-token-cell">
-            {% if meta and meta.token %}
-            <div class="meta-token-reveal" data-revealed="0">
-              <code class="meta-token-value token-blurred" title="Clique no olho para visualizar">{{ meta.token }}</code>
+            {% if meta and meta.has_token %}
+            <div class="meta-token-reveal" data-revealed="0" data-account-id="{{ acc.id }}">
+              <code class="meta-token-value token-blurred" title="Clique no olho para visualizar">••••••••••••</code>
               <div class="meta-token-actions">
                 <button type="button" class="btn btn-sm meta-token-toggle" title="Mostrar / ocultar token" aria-label="Mostrar token">
                   <i data-lucide="eye"></i>
                 </button>
-                <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ meta.token }}" data-copy-label="Copiar" data-copy-ok-label="OK" title="Copiar token">
+                <button type="button" class="btn btn-sm copy-url-btn meta-token-copy" data-account-id="{{ acc.id }}" data-copy-label="Copiar" data-copy-ok-label="OK" title="Copiar token">
                   Copiar
                 </button>
               </div>

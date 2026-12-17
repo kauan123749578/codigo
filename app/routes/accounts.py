@@ -296,22 +296,19 @@ def _load_user_accounts(db: Session, user: User) -> list[InstagramAccount]:
     ).all()
 
 
-def _meta_account_display(accounts: list[InstagramAccount]) -> dict[int, dict[str, str]]:
-    """App name + token plaintext para UI (embassado no front)."""
-    out: dict[int, dict[str, str]] = {}
+def _meta_account_display(accounts: list[InstagramAccount]) -> dict[int, dict[str, str | bool]]:
+    """Nome do app e se a conta tem token. O token em si só sai sob pedido."""
+    out: dict[int, dict[str, str | bool]] = {}
     for acc in accounts:
         if (acc.provider or "") != "meta":
             continue
         app_name = ""
         if acc.meta_app is not None:
             app_name = (acc.meta_app.name or "").strip() or f"App #{acc.meta_app.id}"
-        token = ""
-        if acc.encrypted_meta_access_token:
-            try:
-                token = decrypt_secret(acc.encrypted_meta_access_token)
-            except Exception:
-                token = ""
-        out[acc.id] = {"app_name": app_name, "token": token}
+        out[acc.id] = {
+            "app_name": app_name,
+            "has_token": bool(acc.encrypted_meta_access_token),
+        }
     return out
 
 
@@ -1130,6 +1127,34 @@ async def meta_data_deletion(
     )
     status_url = f"{public_origin()}/data-deletion?code={code}"
     return JSONResponse({"url": status_url, "confirmation_code": code})
+
+
+@router.get("/{account_id}/meta-token")
+def account_meta_token(
+    account_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_effective_user),
+    _: None = Depends(reject_view_as_secrets),
+):
+    """Token Meta só quando a pessoa pede para ver ou copiar."""
+    acc = db.get(InstagramAccount, account_id)
+    if (
+        not acc
+        or acc.user_id != user.id
+        or (acc.provider or "") != "meta"
+        or not acc.encrypted_meta_access_token
+    ):
+        raise HTTPException(status_code=404, detail="Conta sem token.")
+    try:
+        token = decrypt_secret(acc.encrypted_meta_access_token)
+    except Exception:
+        token = ""
+    if not token:
+        raise HTTPException(status_code=404, detail="Conta sem token.")
+    return JSONResponse(
+        {"token": token},
+        headers={"Cache-Control": "no-store, max-age=0"},
+    )
 
 
 @router.get("/connected")

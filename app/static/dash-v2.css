@@ -637,7 +637,7 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-chart-prev {
   fill: none;
   stroke: rgba(198, 198, 204, 0.72);
-  stroke-width: 1.6px;
+  stroke-width: 1.15px;
   stroke-dasharray: 5 6;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -654,8 +654,8 @@ body:has(.ib2) #privacy-blur-btn {
 }
 .ib2-chart-line-glow {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.22);
-  stroke-width: 7px;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 2px;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -663,7 +663,7 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-chart-line {
   fill: none;
   stroke: #ffffff;
-  stroke-width: 2.4px;
+  stroke-width: 1.15px;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;

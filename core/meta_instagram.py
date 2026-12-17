@@ -1065,53 +1065,69 @@ def fetch_media_insights(
     proxy: str | None = None,
     unified: bool = False,
 ) -> dict[str, int | None]:
-    """Busca views do Reel. Só para a busca quando a resposta traz views."""
+    """Busca views do Reel. Pede views sozinho antes de juntar outras métricas."""
     metric_sets = (
-        "views,likes,comments,shares,saved,reach,total_interactions",
-        "views,likes",
-        "views,reach",
         "views",
+        "views,likes,comments,shares,saved,reach",
+        "views,likes",
+        "plays",
     )
     parsed: dict[str, int] = {}
     last_error: MetaInstagramError | None = None
     token = (access_token or "").strip()
-    host = _graph_host_for(unified=unified)
+    hosts = [_graph_host_for(unified=unified)]
+    other = GRAPH_BASE_URL if unified else GRAPH_FACEBOOK_URL
+    if other not in hosts:
+        hosts.append(other)
+
+    def _host_mismatch(exc: MetaInstagramError) -> bool:
+        text = str(exc).lower()
+        return exc.code == 190 or "cannot parse" in text or "invalid oauth" in text
+
     with meta_proxy_scope(proxy):
-        with meta_graph_host_scope(host if unified else None):
-            for metrics in metric_sets:
-                response = _http(
-                    "GET",
-                    _graph_url(f"{media_id}/insights", host=host if unified else None),
-                    params={"metric": metrics, "access_token": token},
-                    timeout=30,
-                )
-                try:
-                    current = _parse_insights_payload(
-                        _json_or_error(response, "Falha ao consultar insights")
-                    )
-                except MetaInstagramError as exc:
-                    last_error = exc
-                    continue
-                if not current:
-                    continue
-                parsed.update(current)
-                if _insight_metric(parsed, "views", "plays", "video_views") is not None:
-                    break
-            if _insight_metric(parsed, "likes") is None:
-                try:
+        for index, host in enumerate(hosts):
+            host_arg = None if host == GRAPH_BASE_URL else host
+            with meta_graph_host_scope(host_arg):
+                host_error: MetaInstagramError | None = None
+                for metrics in metric_sets:
                     response = _http(
                         "GET",
-                        _graph_url(f"{media_id}/insights", host=host if unified else None),
-                        params={"metric": "likes", "access_token": token},
+                        _graph_url(f"{media_id}/insights", host=host_arg),
+                        params={"metric": metrics, "access_token": token},
                         timeout=30,
                     )
-                    parsed.update(
-                        _parse_insights_payload(
-                            _json_or_error(response, "Falha ao consultar curtidas")
+                    try:
+                        current = _parse_insights_payload(
+                            _json_or_error(response, "Falha ao consultar insights")
                         )
-                    )
-                except MetaInstagramError:
-                    pass
+                    except MetaInstagramError as exc:
+                        last_error = exc
+                        host_error = exc
+                        continue
+                    if not current:
+                        continue
+                    parsed.update(current)
+                    if _insight_metric(parsed, "views", "plays", "video_views") is not None:
+                        break
+                if _insight_metric(parsed, "likes") is None and parsed:
+                    try:
+                        response = _http(
+                            "GET",
+                            _graph_url(f"{media_id}/insights", host=host_arg),
+                            params={"metric": "likes", "access_token": token},
+                            timeout=30,
+                        )
+                        parsed.update(
+                            _parse_insights_payload(
+                                _json_or_error(response, "Falha ao consultar curtidas")
+                            )
+                        )
+                    except MetaInstagramError:
+                        pass
+            if _insight_metric(parsed, "views", "plays", "video_views") is not None:
+                break
+            if index == 0 and (host_error is None or not _host_mismatch(host_error)):
+                break
     plays = _insight_metric(parsed, "views", "plays", "video_views", "impressions")
     if plays is None and last_error is not None and not parsed:
         raise last_error

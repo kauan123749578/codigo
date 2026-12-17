@@ -8,8 +8,10 @@
 
   const ctx = canvas.getContext("2d", { alpha: true });
   if (!ctx) return;
+  canvas.dataset.fx = "1";
 
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const embed = visual && visual.classList.contains("auth-visual--embed");
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const mobile = window.matchMedia("(max-width: 900px)").matches;
 
@@ -49,7 +51,7 @@
     const size = Math.min(W, H) * 0.92;
     starPath = buildStarPath(cx, cy, size);
 
-    const step = mobile ? 4.2 : 3.15;
+    const step = embed ? (mobile ? 7.2 : 5.4) : (mobile ? 4.2 : 3.15);
     const hit = document.createElement("canvas").getContext("2d");
     dots = [];
     if (!hit) return;
@@ -158,7 +160,7 @@
   }
 
   function initDust() {
-    if (!dustCanvas || reduce) return;
+    if (!dustCanvas || reduce || embed) return;
     dustCtx = dustCanvas.getContext("2d", { alpha: true });
     if (!dustCtx || !visual) return;
     const rect = visual.getBoundingClientRect();
@@ -253,9 +255,10 @@
   }
 
   function draw(now) {
+    if (!canvas.isConnected) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!reduce) t += dt;
+    if (!reduce && !embed) t += dt;
 
     const pulse = reduce ? 1 : 0.92 + 0.08 * Math.sin(t * 0.65);
     if (halo) halo.style.opacity = String(0.7 + pulse * 0.3);
@@ -283,8 +286,8 @@
       ctx.fill();
     }
 
-    if (!reduce) drawDust();
-    requestAnimationFrame(draw);
+    if (!reduce && !embed) drawDust();
+    if (!embed) requestAnimationFrame(draw);
   }
 
   resize();

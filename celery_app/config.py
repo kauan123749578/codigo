@@ -196,7 +196,7 @@ celery_app.conf.beat_schedule = {
     },
     "reel-views-every-15-min": {
         "task": "celery_app.tasks.insights.sync_all_views",
-        "schedule": schedule(run_every=900),
+        "schedule": schedule(run_every=300),
     },
     "purge-publish-logs-daily": {
         "task": "celery_app.tasks.health.purge_old_publish_logs",

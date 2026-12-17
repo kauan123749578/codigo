@@ -43,7 +43,7 @@ def _account_uses_unified_login(account: InstagramAccount) -> bool:
 STALE_HOURS = 1
 ZERO_RETRY_MINUTES = 10
 ZERO_RETRY_DAYS = 2
-MAX_LOGS_PER_RUN = 120
+MAX_LOGS_PER_RUN = 220
 MAX_META_ACCOUNTS_PER_RUN = 40
 MAX_PROFILE_PIC_PER_RUN = 60
 
@@ -148,7 +148,7 @@ def sync_all_views() -> dict:
         except Exception as exc:
             log.warning("insights log %s: %s", log_id, exc)
             errors += 1
-        time.sleep(2)
+        time.sleep(0.4)
 
     followers_updated = _sync_meta_followers()
 
@@ -159,6 +159,42 @@ def sync_all_views() -> dict:
         followers_updated,
     )
     return {"updated": updated, "errors": errors, "followers_updated": followers_updated}
+
+
+def sync_user_missing_views(user_id: int, limit: int = 36) -> dict:
+    """Atualiza views zeradas dos Reels recentes de um usuário, sem esperar a fila geral."""
+    cutoff = dt.datetime.utcnow() - dt.timedelta(days=ZERO_RETRY_DAYS)
+    with session_scope() as db:
+        account_ids = list(
+            db.scalars(
+                select(InstagramAccount.id).where(InstagramAccount.user_id == int(user_id))
+            )
+        )
+        if not account_ids:
+            return {"updated": 0, "checked": 0}
+        logs = db.scalars(
+            select(PublishLog)
+            .where(
+                PublishLog.account_id.in_(account_ids),
+                PublishLog.status == "success",
+                PublishLog.content_type == "reel",
+                PublishLog.media_id.is_not(None),
+                PublishLog.created_at >= cutoff,
+                or_(PublishLog.play_count.is_(None), PublishLog.play_count == 0),
+            )
+            .order_by(PublishLog.created_at.desc())
+            .limit(max(1, min(int(limit), 48)))
+        ).all()
+        jobs = [(row.id, row.account_id, row.media_id) for row in logs]
+    updated = 0
+    for log_id, account_id, media_id in jobs:
+        try:
+            if _sync_one_log(log_id, int(account_id), str(media_id)):
+                updated += 1
+        except Exception as exc:
+            log.warning("insights user %s log %s: %s", user_id, log_id, exc)
+        time.sleep(0.2)
+    return {"updated": updated, "checked": len(jobs)}
 
 
 def _sync_meta_followers() -> int:
@@ -386,13 +422,13 @@ def _sync_one_log_meta(log_id: int, account_id: int, media_id: str) -> bool:
     if proxy and not check_proxy(proxy):
         proxy = None
 
+    stats: dict = {}
     try:
         stats = fetch_media_insights(
             token, media_id, proxy=proxy, unified=unified
         )
     except MetaInstagramError as exc:
         log.warning("meta insights %s unified=%s: %s", media_id, unified, exc)
-        return False
 
     permalink: str | None = None
     try:

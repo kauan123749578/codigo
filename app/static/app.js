@@ -407,7 +407,9 @@
 
   function startIb2CardBeams(scope) {
     const root = scope || document;
-    const cards = root.querySelectorAll(CARD_BEAM_SEL);
+    const cards = [...root.querySelectorAll(CARD_BEAM_SEL)].filter(
+      (card) => !card.classList.contains("form-card--connect")
+    );
     if (!cards.length) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       cards.forEach((card) => {
@@ -672,6 +674,16 @@
     return false;
   }
 
+  async function loadMetaAccountToken(accountId) {
+    const res = await fetch("/accounts/" + encodeURIComponent(accountId) + "/meta-token", {
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch", Accept: "application/json" },
+    });
+    if (!res.ok) throw new Error("token");
+    const data = await res.json();
+    return String(data.token || "");
+  }
+
   document.addEventListener("click", async (e) => {
     const tokenToggle = e.target.closest(".meta-token-toggle");
     if (tokenToggle) {
@@ -680,6 +692,20 @@
       const wrap = tokenToggle.closest(".meta-token-reveal");
       if (!wrap) return;
       const revealed = wrap.getAttribute("data-revealed") === "1";
+      const value = wrap.querySelector(".meta-token-value");
+      if (!revealed) {
+        try {
+          const token = wrap.dataset.token || await loadMetaAccountToken(wrap.getAttribute("data-account-id"));
+          if (!token) throw new Error("token");
+          wrap.dataset.token = token;
+          if (value) value.textContent = token;
+        } catch (_) {
+          if (value) value.textContent = "Não foi possível abrir o token.";
+          return;
+        }
+      } else if (value) {
+        value.textContent = "••••••••••••";
+      }
       wrap.setAttribute("data-revealed", revealed ? "0" : "1");
       const icon = tokenToggle.querySelector("[data-lucide]");
       if (icon) {
@@ -699,6 +725,15 @@
       e.stopPropagation();
       const t = copyBtn.getAttribute("data-copy") || copyBtn.dataset?.copy || "";
       let text = t;
+      if (!text && copyBtn.classList.contains("meta-token-copy")) {
+        const wrap = copyBtn.closest(".meta-token-reveal");
+        try {
+          text = (wrap && wrap.dataset.token) || await loadMetaAccountToken(copyBtn.getAttribute("data-account-id"));
+          if (wrap && text) wrap.dataset.token = text;
+        } catch (_) {
+          text = "";
+        }
+      }
       if (!text) {
         const input =
           copyBtn.parentElement?.querySelector("input[readonly], textarea[readonly]") || null;
@@ -4878,6 +4913,12 @@
       if (document.getElementById("account-add-form")) {
         initAccountsConnect();
         initAuthMethodForm();
+      }
+      const orbit = document.getElementById("auth-orbit");
+      if (orbit && orbit.dataset.fx !== "1") {
+        const fx = document.createElement("script");
+        fx.src = "/static/login-fx.js?v=15";
+        document.body.appendChild(fx);
       }
       if (
         document.body.dataset.pageAccountsConnected === "1" ||
