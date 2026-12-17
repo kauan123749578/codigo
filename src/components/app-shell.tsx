@@ -57,8 +57,15 @@ function ShellInner({
         <main className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-5 lg:p-6">
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
             <Starfield />
-            <div className="absolute -right-20 -top-10 h-[280px] w-[280px] rounded-full bg-white/[0.03] blur-[100px] sm:h-[420px] sm:w-[420px]" />
-            <div className="absolute left-[-80px] top-40 h-[220px] w-[220px] rounded-full bg-white/[0.025] blur-[90px] sm:h-[320px] sm:w-[320px]" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/zayon-logo.png"
+              alt=""
+              className="absolute left-1/2 top-[46%] h-[min(82vh,760px)] w-auto -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.22]"
+            />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_28%,rgba(5,5,5,0.55)_78%)]" />
+            <div className="absolute -right-20 -top-10 h-[280px] w-[280px] rounded-full bg-white/[0.035] blur-[100px] sm:h-[420px] sm:w-[420px]" />
+            <div className="absolute left-[-80px] top-40 h-[220px] w-[220px] rounded-full bg-white/[0.03] blur-[90px] sm:h-[320px] sm:w-[320px]" />
           </div>
           <div className="relative z-10 min-w-0">{children}</div>
         </main>

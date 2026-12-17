@@ -10,7 +10,7 @@ export function MailFlowStar({ size = 36 }: { size?: number }) {
       alt=""
       width={size}
       height={size}
-      className="object-contain"
+      className="object-contain drop-shadow-[0_0_10px_rgba(255,255,255,0.55)]"
       style={{ width: size, height: size }}
     />
   );
@@ -31,8 +31,8 @@ export function MailFlowLogo({
         collapsed ? "justify-center" : ""
       }`}
     >
-      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center">
-        <MailFlowStar size={collapsed ? 30 : 34} />
+      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+        <MailFlowStar size={collapsed ? 40 : 40} />
       </span>
       {!collapsed && (
         <div className="min-w-0 leading-tight">

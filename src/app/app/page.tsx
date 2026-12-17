@@ -59,25 +59,28 @@ export default async function OverviewPage() {
     createdAt: true,
   } as const;
 
-  const [wallet, recent, otpOrders, catalog] = await Promise.all([
-    prisma.wallet.findUnique({
-      where: { userId },
-      select: { balance: true, reserved: true },
-    }),
-    prisma.order.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      select: orderSelect,
-    }),
-    prisma.order.findMany({
-      where: { userId, NOT: { otpJson: "[]" } },
-      orderBy: { createdAt: "desc" },
-      take: 24,
-      select: orderSelect,
-    }),
-    getCatalogServices(),
-  ]);
+  const [wallet, recent, otpOrders, catalog, orderCount, waitingCount] =
+    await Promise.all([
+      prisma.wallet.findUnique({
+        where: { userId },
+        select: { balance: true, reserved: true },
+      }),
+      prisma.order.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: orderSelect,
+      }),
+      prisma.order.findMany({
+        where: { userId, NOT: { otpJson: "[]" } },
+        orderBy: { createdAt: "desc" },
+        take: 24,
+        select: orderSelect,
+      }),
+      getCatalogServices(),
+      prisma.order.count({ where: { userId } }),
+      prisma.order.count({ where: { userId, status: "waiting_code" } }),
+    ]);
 
   const balance = wallet?.balance ?? 0;
   const reserved = wallet?.reserved ?? 0;
@@ -120,46 +123,86 @@ export default async function OverviewPage() {
     };
   });
 
+  const now = new Date();
+  const hour = Number(
+    new Intl.DateTimeFormat("pt-BR", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "America/Sao_Paulo",
+    }).format(now)
+  );
+  const greeting =
+    hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+  const dateLabel = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo",
+  })
+    .format(now)
+    .toUpperCase();
+
+  const stats = [
+    { label: "Saldo", value: formatBRL(balance), hint: reserved > 0 ? `${formatBRL(reserved)} reservado` : "Disponível agora" },
+    { label: "Pedidos", value: String(orderCount), hint: "Total na conta" },
+    { label: "Códigos", value: String(codesFeed.length), hint: "OTPs recebidos" },
+    { label: "Aguardando", value: String(waitingCount), hint: "Pedidos no fluxo" },
+  ];
+
   return (
     <div className="flex w-full flex-col gap-5 md:gap-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-            <MailFlowStar size={24} />
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center">
+            <MailFlowStar size={42} />
           </span>
           <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+              {dateLabel}
+            </p>
             <h1
-              className="text-2xl font-bold tracking-tight text-white sm:text-3xl"
+              className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-[2rem]"
               style={{ fontFamily: "var(--font-syne), sans-serif" }}
             >
-              Fluxo
+              {greeting}, {firstName}
             </h1>
-            <p className="mt-0.5 text-sm text-zinc-500">
-              Olá, {firstName} — saldo {formatBRL(balance)}
-              {reserved > 0 ? ` · ${formatBRL(reserved)} reservado` : ""}
-            </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <OpenBalanceButton className="mf-btn mf-btn-secondary h-11 rounded-2xl px-4 text-sm">
+          <OpenBalanceButton className="mf-btn mf-btn-secondary h-11 rounded-full px-4 text-sm">
             + Pix
           </OpenBalanceButton>
           <Link
             href="/app/comprar"
-            className="mf-btn mf-btn-primary h-11 rounded-2xl px-5 text-sm"
+            className="mf-btn mf-btn-primary h-11 rounded-full px-5 text-sm"
           >
             Novo pedido
           </Link>
         </div>
       </div>
 
-      {/* Live + destinations */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {stats.map((stat) => (
+          <div key={stat.label} className="mf-panel px-4 py-4 sm:px-5">
+            <p className="text-xs text-zinc-500">{stat.label}</p>
+            <p
+              className="mt-2 text-2xl font-semibold tracking-tight text-white"
+              style={{ fontFamily: "var(--font-syne), sans-serif" }}
+            >
+              {stat.value}
+            </p>
+            <p className="mt-1 text-[11px] text-zinc-600">{stat.hint}</p>
+          </div>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
-        <section className="mf-panel mf-panel-glow relative flex min-h-[300px] flex-col justify-between p-5 sm:p-7 xl:col-span-7">
-          <div
-            className="pointer-events-none absolute -right-10 top-0 h-48 w-48 rounded-full bg-white/[0.04] blur-3xl"
-            aria-hidden
+        <section className="mf-panel relative flex min-h-[320px] flex-col justify-between p-5 sm:p-7 xl:col-span-8">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/zayon-logo.png"
+            alt=""
+            className="pointer-events-none absolute -right-8 top-1/2 h-[240px] w-auto -translate-y-1/2 opacity-[0.08] sm:h-[300px]"
           />
 
           <div className="relative">
@@ -187,7 +230,8 @@ export default async function OverviewPage() {
                 </div>
               </div>
               {hasCode ? (
-                <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                   Código no fluxo
                 </span>
               ) : null}
@@ -210,7 +254,7 @@ export default async function OverviewPage() {
                 <CopyButton
                   value={latest!.code}
                   label="Copiar código"
-                  className="mf-btn mf-btn-primary h-11 rounded-2xl px-6 text-sm"
+                  className="mf-btn mf-btn-primary h-11 rounded-full px-6 text-sm"
                 />
                 <Link
                   href="/app/inbox"
@@ -223,7 +267,7 @@ export default async function OverviewPage() {
               <>
                 <Link
                   href="/app/comprar"
-                  className="mf-btn mf-btn-primary h-11 rounded-2xl px-6 text-sm"
+                  className="mf-btn mf-btn-primary h-11 rounded-full px-6 text-sm"
                 >
                   Fazer primeiro pedido
                 </Link>
@@ -235,25 +279,35 @@ export default async function OverviewPage() {
           </div>
         </section>
 
-        <aside className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:col-span-5 xl:grid-cols-1">
-          {DESTINATIONS.map((d) => (
-            <Link
-              key={d.href}
-              href={d.href}
-              className="mf-panel group flex items-center gap-3 p-4 transition hover:border-white/20 hover:bg-white/[0.05]"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-base text-zinc-300 transition group-hover:border-white/20 group-hover:text-white">
-                {d.icon}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-white">{d.title}</p>
-                <p className="truncate text-xs text-zinc-500">{d.desc}</p>
-              </div>
-              <span className="text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-white">
-                →
-              </span>
+        <aside className="mf-panel flex flex-col xl:col-span-4">
+          <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
+            <h2 className="text-sm font-semibold text-white">Atalhos</h2>
+            <Link href="/app/comprar" className="text-xs text-zinc-500 hover:text-white">
+              Catálogo
             </Link>
-          ))}
+          </div>
+          <div className="flex flex-1 flex-col">
+            {DESTINATIONS.map((d, i) => (
+              <Link
+                key={d.href}
+                href={d.href}
+                className={`group flex items-center gap-3 px-5 py-4 transition hover:bg-white/[0.04] ${
+                  i > 0 ? "border-t border-white/[0.06]" : ""
+                }`}
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-base text-zinc-300 transition group-hover:border-white/20 group-hover:text-white">
+                  {d.icon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-white">{d.title}</p>
+                  <p className="truncate text-xs text-zinc-500">{d.desc}</p>
+                </div>
+                <span className="text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-white">
+                  →
+                </span>
+              </Link>
+            ))}
+          </div>
         </aside>
       </div>
 

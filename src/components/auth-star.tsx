@@ -15,7 +15,7 @@ export function AuthStar({
       alt=""
       width={size}
       height={size}
-      className={`object-contain ${className}`}
+      className={`object-contain drop-shadow-[0_0_12px_rgba(255,255,255,0.6)] ${className}`}
       style={{ width: size, height: size }}
     />
   );
