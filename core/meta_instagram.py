@@ -1050,6 +1050,14 @@ def _parse_insights_payload(payload: dict) -> dict[str, int]:
     return out
 
 
+def _insight_metric(parsed: dict[str, int], *names: str) -> int | None:
+    """0 é valor válido. `or` tratava views 0 como métrica ausente."""
+    for name in names:
+        if name in parsed and parsed[name] is not None:
+            return int(parsed[name])
+    return None
+
+
 def fetch_media_insights(
     access_token: str,
     media_id: str,
@@ -1057,10 +1065,10 @@ def fetch_media_insights(
     proxy: str | None = None,
     unified: bool = False,
 ) -> dict[str, int | None]:
-    """Busca views do media. Sem `likes` — Meta rejeita likes em Reels (code 100)."""
+    """Busca views do Reel. Só para a busca quando a resposta traz views."""
     metric_sets = (
-        "views,comments,shares,saved,reach,total_interactions",
-        "views,reach,total_interactions",
+        "views,likes,comments,shares,saved,reach,total_interactions",
+        "views,likes",
         "views,reach",
         "views",
     )
@@ -1078,28 +1086,40 @@ def fetch_media_insights(
                     timeout=30,
                 )
                 try:
-                    parsed = _parse_insights_payload(
+                    current = _parse_insights_payload(
                         _json_or_error(response, "Falha ao consultar insights")
                     )
-                    if parsed:
-                        break
                 except MetaInstagramError as exc:
                     last_error = exc
                     continue
-    if not parsed and last_error is not None:
+                if not current:
+                    continue
+                parsed.update(current)
+                if _insight_metric(parsed, "views", "plays", "video_views") is not None:
+                    break
+            if _insight_metric(parsed, "likes") is None:
+                try:
+                    response = _http(
+                        "GET",
+                        _graph_url(f"{media_id}/insights", host=host if unified else None),
+                        params={"metric": "likes", "access_token": token},
+                        timeout=30,
+                    )
+                    parsed.update(
+                        _parse_insights_payload(
+                            _json_or_error(response, "Falha ao consultar curtidas")
+                        )
+                    )
+                except MetaInstagramError:
+                    pass
+    plays = _insight_metric(parsed, "views", "plays", "video_views", "impressions")
+    if plays is None and last_error is not None and not parsed:
         raise last_error
-
-    plays = (
-        parsed.get("views")
-        or parsed.get("plays")
-        or parsed.get("video_views")
-        or parsed.get("impressions")
-    )
     return {
-        "play_count": int(plays) if plays is not None else None,
-        "like_count": parsed.get("likes"),
-        "comments": parsed.get("comments"),
-        "reach": parsed.get("reach"),
+        "play_count": plays,
+        "like_count": _insight_metric(parsed, "likes"),
+        "comments": _insight_metric(parsed, "comments"),
+        "reach": _insight_metric(parsed, "reach"),
     }
 
 
@@ -1132,6 +1152,34 @@ def fetch_media_permalink(
     if shortcode:
         return f"https://www.instagram.com/reel/{shortcode}/"
     return None
+
+
+def fetch_media_like_count(
+    access_token: str,
+    media_id: str,
+    *,
+    proxy: str | None = None,
+    unified: bool = False,
+) -> int | None:
+    """Curtidas do objeto de mídia. Insights de Reels nem sempre devolve likes."""
+    token = (access_token or "").strip()
+    host = _graph_host_for(unified=unified)
+    with meta_proxy_scope(proxy):
+        with meta_graph_host_scope(host if unified else None):
+            response = _http(
+                "GET",
+                _graph_url(media_id, host=host if unified else None),
+                params={"fields": "like_count", "access_token": token},
+                timeout=30,
+            )
+            data = _json_or_error(response, "Falha ao consultar curtidas da mídia")
+    raw = data.get("like_count")
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
 
 
 def _validate_public_media_url(

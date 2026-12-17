@@ -413,7 +413,8 @@ a:hover { color: var(--primary-hover); }
   overscroll-behavior: contain;
   transition: margin-left var(--sidebar-motion), width var(--sidebar-motion);
 }
-/* Hover abre a sidebar por cima do painel. Só o pin empurra o conteúdo. */
+/* Hover e pin empurram o painel. Blur e feixe continuam pausados na transição. */
+.app.sidebar-expanded .main-wrap,
 .app.sidebar-pinned .main-wrap {
   margin-left: var(--sidebar-w-open);
   width: calc(100% - var(--sidebar-w-open));

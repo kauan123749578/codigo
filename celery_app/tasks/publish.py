@@ -93,6 +93,19 @@ PLAYLIST_CODE = "claim-v5-storage-fallback"
 _redis_client = None
 
 
+def _schedule_views_sync() -> None:
+    """Agenda uma sync de views; vários posts seguidos reaproveitam o mesmo disparo."""
+    try:
+        client = _redis()
+        if client is not None and not client.set("insights:sync_views", "1", nx=True, ex=120):
+            return
+        from celery_app.tasks.insights import sync_all_views
+
+        sync_all_views.apply_async(countdown=90)
+    except Exception:
+        log.debug("Não foi possível agendar sync de views", exc_info=True)
+
+
 def _redis():
     """Cliente Redis lazy (anti-spam de publish). Falha aberta se Redis cair."""
     global _redis_client
@@ -2948,6 +2961,8 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
             )
         except Exception:
             log.exception("notify_publish_success async falhou account=%s", account_id)
+        if content_type == "reel" and publish_log_id:
+            _schedule_views_sync()
     else:
         _release_meta_inflight(account_id, owner_user_id)
 

@@ -118,6 +118,7 @@ body:has(.ib2) .shark-content {
   display: grid;
   place-items: center;
 }
+.app.sidebar-expanded .ib2-mark,
 .app.sidebar-pinned .ib2-mark {
   left: calc(var(--sidebar-w-open, 248px) + (100vw - var(--sidebar-w-open, 248px)) / 2);
 }
@@ -153,6 +154,7 @@ body:has(.ib2) .shark-content {
     left: 50%;
     width: min(78vw, 480px);
   }
+  .app.sidebar-expanded .ib2-mark,
   .app.sidebar-pinned .ib2-mark { left: 50%; }
   .ib2-mark svg,
   .ib2-mark img { opacity: 0.08; }
@@ -512,6 +514,22 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-reels-chart,
 .ib2-reels-live {
   min-height: 320px;
+  height: 320px;
+  max-height: 320px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.ib2-reels-live .og-card-head,
+.ib2-reels-chart .og-card-head {
+  flex-shrink: 0;
+}
+#dash-live-mount {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .ib2-chart-legend {
   display: flex;
@@ -651,8 +669,18 @@ body:has(.ib2) #privacy-blur-btn {
   letter-spacing: 0.06em;
 }
 .ib2-live-feed {
-  max-height: 280px;
-  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.ib2-live-feed::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 @media (max-width: 1280px) {
@@ -663,6 +691,20 @@ body:has(.ib2) #privacy-blur-btn {
   }
 }
 @media (max-width: 1100px) {
+  .ib2-bottom {
+    grid-template-rows: none;
+  }
+  .ib2-bottom .og-panel-activity,
+  .ib2-bottom .og-warmup-panel,
+  .ib2-bottom .og-top-players-shark {
+    height: 320px;
+    max-height: 320px;
+  }
+  .ib2-bottom .og-panel-accounts,
+  .ib2-bottom .og-failed-panel {
+    height: 260px;
+    max-height: 260px;
+  }
   .ib2-kpi { grid-template-columns: 1fr; }
   .ib2-reels-main { grid-template-columns: 1fr; }
   .ib2-kpi__accounts {
@@ -1334,9 +1376,60 @@ body:has(.ib2) #privacy-blur-btn {
   font-size: 12px;
 }
 
-/* Bottom cards */
+/* Bottom cards — altura fixa; a lista rola dentro, sem barra visível */
 .ib2-bottom {
   margin-top: 2px;
+  grid-template-rows: 340px 260px;
+  align-items: stretch;
+}
+.ib2-bottom .og-panel-activity,
+.ib2-bottom .og-warmup-panel,
+.ib2-bottom .og-top-players-shark,
+.ib2-bottom .og-panel-accounts,
+.ib2-bottom .og-failed-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.ib2-bottom .og-card-head,
+.ib2-bottom .og-rank-head {
+  flex-shrink: 0;
+}
+.ib2-bottom #dash-activity-mount,
+.ib2-bottom #dash-problems-mount,
+.ib2-bottom #dash-accounts-mount,
+.ib2-bottom #dash-failures-mount,
+.ib2-bottom #rank-list-mount {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ib2-bottom .og-timeline,
+.ib2-bottom .og-problems-list,
+.ib2-bottom .og-dash-list,
+.ib2-bottom .og-accounts-rank-list,
+.ib2-bottom .og-rank-list--card {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none !important;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.ib2-bottom .og-timeline::-webkit-scrollbar,
+.ib2-bottom .og-problems-list::-webkit-scrollbar,
+.ib2-bottom .og-dash-list::-webkit-scrollbar,
+.ib2-bottom .og-accounts-rank-list::-webkit-scrollbar,
+.ib2-bottom .og-rank-list--card::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
 }
 .og-problems-list .og-dash-list-item {
   align-items: flex-start;
@@ -2034,6 +2127,23 @@ body:has(.ib2) #privacy-blur-btn {
     padding: 6px 9px;
     font-size: 11px;
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 1100px) {
+  .ib2-bottom {
+    grid-template-rows: none;
+  }
+  .ib2-bottom .og-panel-activity,
+  .ib2-bottom .og-warmup-panel,
+  .ib2-bottom .og-top-players-shark {
+    height: 320px;
+    max-height: 320px;
+  }
+  .ib2-bottom .og-panel-accounts,
+  .ib2-bottom .og-failed-panel {
+    height: 260px;
+    max-height: 260px;
   }
 }
 

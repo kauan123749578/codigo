@@ -7,7 +7,7 @@ import time
 from io import BytesIO
 
 import requests
-from sqlalchemy import or_, select
+from sqlalchemy import and_, case, or_, select
 
 from app.security import decrypt_secret
 from celery_app.config import celery_app
@@ -24,6 +24,7 @@ from core.meta_instagram import (
     MetaInstagramError,
     fetch_ig_user_metrics,
     fetch_media_insights,
+    fetch_media_like_count,
     fetch_media_permalink,
 )
 from core.storage import get_storage
@@ -40,7 +41,9 @@ def _account_uses_unified_login(account: InstagramAccount) -> bool:
     return bool((getattr(app, "config_id", None) or "").strip())
 
 STALE_HOURS = 1
-MAX_LOGS_PER_RUN = 80
+ZERO_RETRY_MINUTES = 10
+ZERO_RETRY_DAYS = 2
+MAX_LOGS_PER_RUN = 120
 MAX_META_ACCOUNTS_PER_RUN = 40
 MAX_PROFILE_PIC_PER_RUN = 60
 
@@ -87,12 +90,19 @@ def _cache_profile_picture(account_id: int, remote_url: str) -> str | None:
 def sync_all_views() -> dict:
     """Atualiza play_count dos reels publicados recentemente."""
     cutoff = dt.datetime.utcnow() - dt.timedelta(days=30)
-    stale_before = dt.datetime.utcnow() - dt.timedelta(hours=STALE_HOURS)
+    now = dt.datetime.utcnow()
+    stale_before = now - dt.timedelta(hours=STALE_HOURS)
+    zero_retry_before = now - dt.timedelta(minutes=ZERO_RETRY_MINUTES)
+    recent_zero_after = now - dt.timedelta(days=ZERO_RETRY_DAYS)
     updated = 0
     errors = 0
 
     with session_scope() as db:
-        # Prioriza Meta sem views (métrica `plays` antiga falhava; precisa re-sync com `views`)
+        # Views 0 logo após o post não podem ficar presas até a próxima hora.
+        missing_views = or_(
+            PublishLog.play_count.is_(None),
+            PublishLog.play_count == 0,
+        )
         logs = db.scalars(
             select(PublishLog)
             .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
@@ -103,17 +113,27 @@ def sync_all_views() -> dict:
                 or_(
                     PublishLog.insights_fetched_at.is_(None),
                     PublishLog.insights_fetched_at < stale_before,
-                    # Meta sem views ou sem link (sync antigo quebrava com métrica `plays`)
-                    (
-                        (InstagramAccount.provider == "meta")
-                        & (
-                            PublishLog.play_count.is_(None)
-                            | PublishLog.media_url.is_(None)
-                        )
+                    and_(
+                        PublishLog.created_at >= recent_zero_after,
+                        missing_views,
+                        or_(
+                            PublishLog.insights_fetched_at.is_(None),
+                            PublishLog.insights_fetched_at < zero_retry_before,
+                        ),
+                    ),
+                    and_(
+                        InstagramAccount.provider == "meta",
+                        or_(
+                            PublishLog.play_count.is_(None),
+                            PublishLog.media_url.is_(None),
+                        ),
                     ),
                 ),
             )
-            .order_by(PublishLog.created_at.desc())
+            .order_by(
+                case((missing_views, 0), else_=1),
+                PublishLog.created_at.desc(),
+            )
             .limit(MAX_LOGS_PER_RUN)
         ).all()
         log_ids = [(log.id, log.account_id, log.media_id) for log in logs]
@@ -333,10 +353,10 @@ def _sync_one_log(log_id: int, account_id: int, media_id: str) -> bool:
         acc = db.get(InstagramAccount, account_id)
         if not log_row:
             return False
-        if stats.get("play_count") is not None:
-            log_row.play_count = stats["play_count"]
-        elif log_row.play_count is None:
-            log_row.play_count = 0
+        play = stats.get("play_count")
+        if play is None:
+            return False
+        log_row.play_count = int(play)
         if stats.get("like_count") is not None:
             log_row.like_count = stats["like_count"]
         log_row.insights_fetched_at = dt.datetime.utcnow()
@@ -382,19 +402,26 @@ def _sync_one_log_meta(log_id: int, account_id: int, media_id: str) -> bool:
     except MetaInstagramError:
         permalink = None
 
+    likes = stats.get("like_count")
+    if likes is None:
+        try:
+            likes = fetch_media_like_count(
+                token, media_id, proxy=proxy, unified=unified
+            )
+        except MetaInstagramError:
+            likes = None
+
     with session_scope() as db:
         log_row = db.get(PublishLog, log_id)
         if not log_row:
             return False
         play = stats.get("play_count")
-        if play is not None:
-            log_row.play_count = play
-        elif log_row.play_count is None:
-            log_row.play_count = 0
-        likes = stats.get("like_count")
         if likes is not None:
             log_row.like_count = likes
         if permalink and not log_row.media_url:
             log_row.media_url = permalink[:512]
+        if play is None:
+            return False
+        log_row.play_count = int(play)
         log_row.insights_fetched_at = dt.datetime.utcnow()
     return True
