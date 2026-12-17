@@ -26,7 +26,6 @@ from app.utils.account_activation import (
     is_reserved_username,
     send_ready_email,
 )
-from app.utils.invite_codes import consume_invite, is_valid_invite_code
 from app.utils.mail import email_configured, send_password_reset_email
 from app.utils.session_ttl import (
     apply_session_ttl,
@@ -418,10 +417,9 @@ async def login_2fa(
 def register_page(request: Request):
     if not settings.allow_registration:
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-    invite = (request.query_params.get("invite") or "").strip()
     return templates.TemplateResponse(
         "register.html",
-        _auth_page_ctx(request, error=None, invite=invite),
+        _auth_page_ctx(request, error=None),
     )
 
 
@@ -438,7 +436,6 @@ async def register(
     password = await _form_str(request, "password")
     password_confirm = await _form_str(request, "password_confirm")
     fingerprint = (await _form_str(request, "fp")).strip()[:128]
-    invite = (await _form_str(request, "invite")).strip()
 
     allowed, retry_after = check_auth_rate_limit(request, action="register")
     if not allowed:
@@ -460,8 +457,6 @@ async def register(
     taken = (
         "Não foi possível criar a conta. Confira os dados ou entre se já tiver cadastro."
     )
-    if invite and not is_valid_invite_code(db, invite):
-        invite = ""
     if not username_norm or len(username_norm) < 3:
         error = "Informe um usuário com pelo menos 3 caracteres."
     elif is_reserved_username(username_norm):
@@ -486,7 +481,7 @@ async def register(
     if error:
         return templates.TemplateResponse(
             "register.html",
-            _auth_page_ctx(request, error=error, invite=invite),
+            _auth_page_ctx(request, error=error),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -519,8 +514,6 @@ async def register(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     db.refresh(user)
-    if invite:
-        consume_invite(db, invite, user)
 
     _issue_exclusive_session(request, db, user, remember=False)
     return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
