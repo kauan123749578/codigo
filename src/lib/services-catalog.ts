@@ -1,8 +1,7 @@
 import { unstable_cache } from "next/cache";
-import { getAppConfig } from "./config";
 import { getProviderServices, type ProviderService } from "./otpgmail";
-import { vndToBrlCentavos } from "./pricing";
 import { featuredRank, isMainService } from "./featured-services";
+import { SERVICE_PRICE_BRL } from "./service-price";
 
 export type CatalogWarehouse = {
   id: number;
@@ -32,7 +31,6 @@ export type CatalogService = {
 };
 
 async function loadCatalogServices(): Promise<CatalogService[]> {
-  const config = await getAppConfig();
   let raw: ProviderService[] = [];
 
   try {
@@ -58,7 +56,7 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
         domain,
         stock,
         priceVnd: o.price,
-        priceBrlCentavos: vndToBrlCentavos(o.price, config),
+        priceBrlCentavos: SERVICE_PRICE_BRL,
         isDefault: o.warehouse === 99,
       };
     });
@@ -66,21 +64,21 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
     const warehouses =
       fromOffers.length > 0
         ? fromOffers
-        : buildDefaultWarehouses(s, gmailStock, icloudStock, config);
+        : buildDefaultWarehouses(s, gmailStock, icloudStock);
 
     return {
       code: s.code,
       name: s.name,
       gmail: {
         priceVnd: s.price,
-        priceBrlCentavos: vndToBrlCentavos(s.price, config),
+        priceBrlCentavos: SERVICE_PRICE_BRL,
         stock: gmailStock,
         available: gmailStock > 0,
       },
       icloud: s.icloud
         ? {
             priceVnd: s.icloud.price,
-            priceBrlCentavos: vndToBrlCentavos(s.icloud.price, config),
+            priceBrlCentavos: SERVICE_PRICE_BRL,
             stock: icloudStock!,
             available: icloudStock! > 0,
           }
@@ -98,15 +96,14 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
 /** Cache curto — evita bater no provider a cada request/poll. */
 export const getCatalogServices = unstable_cache(
   loadCatalogServices,
-  ["zayon-catalog-main-services"],
+  ["zayon-catalog-flat-service-price"],
   { revalidate: 30 }
 );
 
 function buildDefaultWarehouses(
   s: ProviderService,
   gmailStock: number,
-  icloudStock: number | null,
-  config: Awaited<ReturnType<typeof getAppConfig>>
+  icloudStock: number | null
 ): CatalogWarehouse[] {
   const list: CatalogWarehouse[] = [
     {
@@ -114,7 +111,7 @@ function buildDefaultWarehouses(
       domain: "gmail.com",
       stock: gmailStock,
       priceVnd: s.price,
-      priceBrlCentavos: vndToBrlCentavos(s.price, config),
+      priceBrlCentavos: SERVICE_PRICE_BRL,
       isDefault: true,
     },
     {
@@ -122,14 +119,14 @@ function buildDefaultWarehouses(
       domain: "gmail.com",
       stock: Math.max(0, Math.floor(gmailStock * 0.35)),
       priceVnd: s.price,
-      priceBrlCentavos: vndToBrlCentavos(s.price, config),
+      priceBrlCentavos: SERVICE_PRICE_BRL,
     },
     {
       id: 2,
       domain: "gmail.com",
       stock: Math.max(0, Math.floor(gmailStock * 0.22)),
       priceVnd: Math.round(s.price * 1.05),
-      priceBrlCentavos: vndToBrlCentavos(Math.round(s.price * 1.05), config),
+      priceBrlCentavos: SERVICE_PRICE_BRL,
     },
   ];
   if (s.icloud && icloudStock != null) {
@@ -139,7 +136,7 @@ function buildDefaultWarehouses(
         domain: "icloud.com",
         stock: icloudStock,
         priceVnd: s.icloud.price,
-        priceBrlCentavos: vndToBrlCentavos(s.icloud.price, config),
+        priceBrlCentavos: SERVICE_PRICE_BRL,
         isDefault: true,
       },
       {
@@ -147,7 +144,7 @@ function buildDefaultWarehouses(
         domain: "icloud.com",
         stock: Math.max(0, Math.floor(icloudStock * 0.4)),
         priceVnd: s.icloud.price,
-        priceBrlCentavos: vndToBrlCentavos(s.icloud.price, config),
+        priceBrlCentavos: SERVICE_PRICE_BRL,
       }
     );
   }

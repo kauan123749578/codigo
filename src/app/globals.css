@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* MailFlow — tema preto + branco (mesmo idioma visual do Instablack) */
+/* ZayonOTP — tema preto + branco */
 :root {
   --bg: #050505;
   --sidebar: #050505;
@@ -123,8 +123,8 @@ textarea {
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-.mf-glass > *,
-.mf-panel > * {
+.mf-glass > *:not(.absolute),
+.mf-panel > *:not(.absolute) {
   position: relative;
   z-index: 2;
 }

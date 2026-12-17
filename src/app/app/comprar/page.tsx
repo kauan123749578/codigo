@@ -152,7 +152,7 @@ export default function ComprarPage() {
       {loading ? (
         <div className="relative text-zinc-500">Carregando serviços...</div>
       ) : (
-        <div className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-3 animate-fade-up-delay-2">
+        <div className="relative grid gap-3 sm:grid-cols-2 xl:grid-cols-3 animate-fade-up-delay-2">
           {filtered.map((s) => {
             const offer = domain === "icloud.com" ? s.icloud : s.gmail;
             if (!offer) return null;
@@ -161,7 +161,7 @@ export default function ComprarPage() {
             return (
               <div
                 key={s.code}
-                className={`mf-glass p-4 transition duration-300 ${brandGlow(
+                className={`mf-glass p-3.5 transition duration-300 ${brandGlow(
                   s.code
                 )} ${isSelected ? "mf-glass-lit border-white/30 shadow-[0_0_24px_rgba(255,255,255,0.08)]" : ""}`}
               >
@@ -190,31 +190,16 @@ export default function ComprarPage() {
                 </div>
 
                 {domainWh.length > 0 && (
-                  <div className="mt-3 rounded-xl border border-white/8 bg-black/20 p-2">
-                    <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-500">
-                      Armazéns · {domain === "icloud.com" ? "iCloud" : "Gmail"}
-                    </p>
-                    <div className="flex flex-col gap-1">
-                      {domainWh.map((w, wi) => (
-                        <div
-                          key={`${s.code}-${w.id}-${w.domain}-${wi}`}
-                          className="flex items-center justify-between gap-2 text-[11px]"
-                        >
-                          <span className="text-zinc-400">
-                            #{w.id}
-                            {w.isDefault ? " · padrão" : ""}
-                          </span>
-                          <span className="font-mono font-semibold text-zinc-200">
-                            {w.stock.toLocaleString("pt-BR")}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <p className="mt-3 text-[11px] text-zinc-500">
+                    {domainWh.length} {domainWh.length === 1 ? "armazém" : "armazéns"} · estoque{" "}
+                    {domainWh
+                      .reduce((sum, w) => sum + w.stock, 0)
+                      .toLocaleString("pt-BR")}
+                  </p>
                 )}
 
                 <button
-                  className="mt-4 flex w-full items-center justify-center rounded-xl bg-gradient-to-br from-white to-zinc-300 py-2.5 text-sm font-semibold text-black shadow-[0_8px_20px_rgba(0,0,0,0.35)] transition hover:scale-[1.02] hover:brightness-105 disabled:opacity-50"
+                  className="mt-3 flex w-full items-center justify-center rounded-xl bg-gradient-to-br from-white to-zinc-300 py-2 text-sm font-semibold text-black shadow-[0_8px_20px_rgba(0,0,0,0.35)] transition hover:brightness-105 disabled:opacity-50"
                   disabled={!offer.available || buying}
                   onClick={() => buy(s.code)}
                 >

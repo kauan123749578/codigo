@@ -14,6 +14,7 @@ const accountLinks = [
   { href: "/app/sms", label: "Números SMS", icon: SmsIcon },
   { href: "/app/inbox", label: "Caixa de entrada", icon: InboxIcon },
   { href: "/app/pedidos", label: "Meus pedidos", icon: OrdersIcon },
+  { href: "/app/historico", label: "Histórico", icon: HistoryIcon },
   { href: "/app/carteira", label: "Minha carteira", icon: WalletIcon },
 ];
 
@@ -539,6 +540,26 @@ function InboxIcon({ active }: { active: boolean }) {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
       <path d="M4 13h4l2 3h4l2-3h4v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
       <path d="M4 13 6.5 5h11L20 13" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function HistoryIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <path
+        d="M4 12a8 8 0 1 0 2.3-5.6"
+        stroke={active ? "#fff" : "currentColor"}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4 5v4h4M12 8v4l2.5 1.5"
+        stroke={active ? "#fff" : "currentColor"}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

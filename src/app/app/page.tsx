@@ -118,7 +118,7 @@ export default async function OverviewPage() {
     return {
       ...item,
       code: s?.code || item.fallbackCode,
-      price: s?.gmail.priceBrlCentavos ?? 300,
+      price: s?.gmail.priceBrlCentavos ?? 200,
       available: s?.gmail.available ?? false,
     };
   });
@@ -196,13 +196,13 @@ export default async function OverviewPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
-        <section className="mf-panel relative flex min-h-[320px] flex-col justify-between p-5 sm:p-7 xl:col-span-8">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
+        <section className="mf-panel relative flex flex-col justify-between p-4 sm:p-5 xl:col-span-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/zayon-logo.png"
             alt=""
-            className="pointer-events-none absolute -right-8 top-1/2 h-[240px] w-auto -translate-y-1/2 opacity-[0.08] sm:h-[300px]"
+            className="pointer-events-none absolute -right-6 top-1/2 h-[140px] w-auto -translate-y-1/2 opacity-[0.07] sm:h-[170px]"
           />
 
           <div className="relative">
@@ -244,7 +244,7 @@ export default async function OverviewPage() {
             ) : null}
           </div>
 
-          <div className="relative my-8 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+          <div className="relative my-4 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
             <OtpSlots code={latest?.code || null} />
           </div>
 
@@ -423,7 +423,7 @@ function OtpSlots({ code }: { code: string | null }) {
             </span>
           ) : null}
           <span
-            className={`flex h-12 w-10 items-center justify-center rounded-2xl border font-mono text-xl font-semibold sm:h-14 sm:w-12 sm:rounded-[18px] sm:text-2xl ${
+            className={`flex h-10 w-8 items-center justify-center rounded-xl border font-mono text-lg font-semibold sm:h-11 sm:w-9 sm:text-xl ${
               d
                 ? "border-white/20 bg-gradient-to-b from-white/15 to-white/[0.04] text-white shadow-[0_0_24px_rgba(255,255,255,0.08),inset_0_1px_0_rgba(255,255,255,0.2)]"
                 : "border-white/10 bg-white/[0.03] text-zinc-700"
