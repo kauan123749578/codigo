@@ -32,8 +32,8 @@ const DESTINATIONS = [
   },
   {
     href: "/app/sms",
-    title: "SMS / Proxy",
-    desc: "Número ou IP na hora",
+    title: "Números SMS",
+    desc: "Número na hora",
     icon: "⌁",
   },
   {

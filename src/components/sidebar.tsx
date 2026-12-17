@@ -11,7 +11,6 @@ const accountLinks = [
   { href: "/app/comprar", label: "Comprar códigos", icon: BuyIcon },
   { href: "/app/lote", label: "Aluguel em lote", icon: LoteIcon },
   { href: "/app/gmail-temp", label: "Gmail temporário", icon: GmailTempIcon },
-  { href: "/app/proxy", label: "Proxies", icon: ProxyIcon },
   { href: "/app/sms", label: "Números SMS", icon: SmsIcon },
   { href: "/app/inbox", label: "Caixa de entrada", icon: InboxIcon },
   { href: "/app/pedidos", label: "Meus pedidos", icon: OrdersIcon },
@@ -522,15 +521,6 @@ function GmailTempIcon({ active }: { active: boolean }) {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
       <path d="M4 7.5 12 13l8-5.5V18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7.5Z" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
       <path d="M4 8l8 5 8-5" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ProxyIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="12" r="8" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" />
-      <path d="M4 12h16M12 4c2.5 2.8 2.5 13.2 0 16M12 4c-2.5 2.8-2.5 13.2 0 16" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.4" />
     </svg>
   );
 }
