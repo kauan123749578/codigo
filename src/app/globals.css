@@ -95,9 +95,23 @@ textarea {
   border-radius: 999px;
 }
 
+/* Precisa inherits:true — JS seta no card e o ::after lê */
+@property --mf-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: true;
+}
+
+@property --mf-beam-opacity {
+  syntax: "<number>";
+  initial-value: 0;
+  inherits: true;
+}
+
 /* Superfície glass — translúcida, borda branca sutil */
 .mf-glass {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.03);
   backdrop-filter: blur(28px) saturate(140%);
@@ -109,21 +123,10 @@ textarea {
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-.mf-glass::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 16%;
-  right: 16%;
-  height: 1px;
-  pointer-events: none;
+.mf-glass > *,
+.mf-panel > * {
+  position: relative;
   z-index: 2;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.35) 50%,
-    transparent 100%
-  );
 }
 
 .mf-glass-strong {
@@ -142,18 +145,9 @@ textarea {
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-.mf-glass-purple::after,
-.mf-glass-lit::after {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.55) 50%,
-    transparent 100%
-  );
-}
-
 .mf-panel {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   background: rgba(10, 10, 10, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -165,21 +159,103 @@ textarea {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.mf-panel::after {
+/*
+ * Border beam — feixe branco só no contorno, igual ao ZayonFlow.
+ * Ângulo/opacidade controlados por JS (surge → desliza → some → pausa).
+ */
+.mf-panel::after,
+.mf-glass::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: 18%;
-  right: 18%;
-  height: 1px;
-  pointer-events: none;
-  z-index: 2;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.16),
-    transparent
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--mf-beam-angle),
+    transparent 0deg,
+    transparent 240deg,
+    rgba(255, 255, 255, 0) 270deg,
+    rgba(255, 255, 255, 0.2) 300deg,
+    rgba(255, 255, 255, 0.65) 328deg,
+    rgba(255, 255, 255, 1) 342deg,
+    rgba(255, 255, 255, 0.55) 352deg,
+    rgba(255, 255, 255, 0) 360deg
   );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: calc(0.88 * var(--mf-beam-opacity, 0));
+  z-index: 1;
+}
+
+.mf-panel:hover::after,
+.mf-glass:hover::after {
+  opacity: calc(1 * var(--mf-beam-opacity, 0));
+}
+
+.mf-panel:not([data-beam-js])::after,
+.mf-glass:not([data-beam-js])::after {
+  --mf-beam-opacity: 1;
+  opacity: 0.8;
+  animation: mf-beam-pulse 7.5s ease-in-out infinite;
+}
+
+.mf-panel:nth-child(2):not([data-beam-js])::after,
+.mf-glass:nth-child(2):not([data-beam-js])::after {
+  animation-delay: -1.5s;
+}
+.mf-panel:nth-child(3):not([data-beam-js])::after,
+.mf-glass:nth-child(3):not([data-beam-js])::after {
+  animation-delay: -3s;
+}
+.mf-panel:nth-child(4):not([data-beam-js])::after,
+.mf-glass:nth-child(4):not([data-beam-js])::after {
+  animation-delay: -4.5s;
+}
+.mf-panel:nth-child(5):not([data-beam-js])::after,
+.mf-glass:nth-child(5):not([data-beam-js])::after {
+  animation-delay: -6s;
+}
+
+@keyframes mf-beam-pulse {
+  0% {
+    --mf-beam-angle: 40deg;
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  28% {
+    --mf-beam-angle: 120deg;
+    opacity: 0.75;
+  }
+  36% {
+    opacity: 0;
+  }
+  48% {
+    --mf-beam-angle: 220deg;
+    opacity: 0;
+  }
+  56% {
+    opacity: 0.85;
+  }
+  76% {
+    --mf-beam-angle: 300deg;
+    opacity: 0.7;
+  }
+  84% {
+    opacity: 0;
+  }
+  100% {
+    --mf-beam-angle: 40deg;
+    opacity: 0;
+  }
 }
 
 .mf-panel-selected {
@@ -826,8 +902,17 @@ textarea {
   .mf-badge-pop,
   .mf-badge-loading,
   .mf-flash,
-  .mf-dots::after {
+  .mf-dots::after,
+  .mf-panel::after,
+  .mf-glass::after {
     animation: none !important;
+  }
+
+  .mf-panel::after,
+  .mf-glass::after {
+    opacity: 0.35;
+    --mf-beam-angle: 210deg;
+    --mf-beam-opacity: 1;
   }
 }
 

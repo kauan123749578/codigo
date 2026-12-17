@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatBRL } from "@/lib/format";
+import { formatBRL, toCentavos } from "@/lib/format";
+import { MIN_DEPOSIT_BRL } from "@/lib/wallet-limits";
 import { CopyButton } from "./copy-button";
 
 type Deposit = {
@@ -14,7 +15,7 @@ type Deposit = {
   mock?: boolean;
 };
 
-const QUICK = [5, 10, 20, 50, 100];
+const QUICK = [20, 50, 100, 200, 500];
 
 export function AddBalanceModal({
   open,
@@ -27,20 +28,30 @@ export function AddBalanceModal({
   balance: number;
   onPaid: (newBalanceCentavos: number) => void;
 }) {
-  const [amount, setAmount] = useState("10");
+  const [amount, setAmount] = useState("20");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [deposit, setDeposit] = useState<Deposit | null>(null);
-  const [minDeposit, setMinDeposit] = useState(500);
+  const [minDeposit, setMinDeposit] = useState(MIN_DEPOSIT_BRL);
 
   useEffect(() => {
     if (!open) return;
     setError("");
     setDeposit(null);
+    setAmount("20");
     fetch("/api/wallet?summary=1")
       .then((r) => r.json())
       .then((d) => {
-        if (d.minDepositBrl) setMinDeposit(d.minDepositBrl);
+        if (d.minDepositBrl) {
+          setMinDeposit(d.minDepositBrl);
+          setAmount((prev) => {
+            const reais = Number(String(prev).replace(",", "."));
+            if (!Number.isFinite(reais) || toCentavos(reais) < d.minDepositBrl) {
+              return String(d.minDepositBrl / 100);
+            }
+            return prev;
+          });
+        }
       })
       .catch(() => undefined);
   }, [open]);
@@ -78,10 +89,15 @@ export function AddBalanceModal({
     setCreating(true);
     setError("");
     try {
+      const reais = Number(amount.replace(",", "."));
+      if (!Number.isFinite(reais) || toCentavos(reais) < minDeposit) {
+        setError(`Valor mínimo é ${formatBRL(minDeposit)}`);
+        return;
+      }
       const res = await fetch("/api/wallet/deposit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: Number(amount.replace(",", ".")) }),
+        body: JSON.stringify({ amount: reais }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -149,7 +165,7 @@ export function AddBalanceModal({
               inputMode="decimal"
             />
 
-            <div className="mb-6 grid grid-cols-5 gap-2">
+            <div className="mb-6 grid grid-cols-5 gap-1.5 sm:gap-2">
               {QUICK.map((v) => {
                 const active = selectedQuick === v;
                 return (
@@ -157,7 +173,7 @@ export function AddBalanceModal({
                     key={v}
                     type="button"
                     onClick={() => setAmount(String(v))}
-                    className={`rounded-lg border px-1 py-2 text-xs font-medium transition ${
+                    className={`whitespace-nowrap rounded-lg border px-0.5 py-2 text-[11px] font-medium transition sm:px-1 sm:text-xs ${
                       active
                         ? "border-white/40 bg-white/15 text-white shadow-[0_0_12px_rgba(255,255,255,0.12)]"
                         : "border-white/10 bg-[#141414] text-zinc-400 hover:border-white/20 hover:text-zinc-200"

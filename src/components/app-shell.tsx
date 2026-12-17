@@ -61,7 +61,7 @@ function ShellInner({
             <img
               src="/zayon-logo.png"
               alt=""
-              className="absolute left-1/2 top-[46%] h-[min(82vh,760px)] w-auto -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.22]"
+              className="absolute left-1/2 top-[30%] h-[min(82vh,760px)] w-auto -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.22]"
             />
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_28%,rgba(5,5,5,0.55)_78%)]" />
             <div className="absolute -right-20 -top-10 h-[280px] w-[280px] rounded-full bg-white/[0.035] blur-[100px] sm:h-[420px] sm:w-[420px]" />

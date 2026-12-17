@@ -37,7 +37,7 @@ export async function GET() {
 const schema = z.object({
   markupPercent: z.number().min(0).max(500),
   vndToBrlRate: z.number().positive(),
-  minDepositBrl: z.number().int().min(100),
+  minDepositBrl: z.number().int().min(2000),
 });
 
 export async function PUT(req: Request) {

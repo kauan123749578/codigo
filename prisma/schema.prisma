@@ -131,6 +131,6 @@ model AppConfig {
   id             String   @id @default("default")
   markupPercent  Float    @default(40)
   vndToBrlRate   Float    @default(4800) // VND por 1 BRL
-  minDepositBrl  Int      @default(500) // centavos = R$ 5
+  minDepositBrl  Int      @default(2000) // centavos = R$ 20
   updatedAt      DateTime @updatedAt
 }

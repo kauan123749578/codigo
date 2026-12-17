@@ -6,7 +6,7 @@ import { formatBRL } from "@/lib/format";
 export default function AdminPage() {
   const [markupPercent, setMarkupPercent] = useState(40);
   const [vndToBrlRate, setVndToBrlRate] = useState(4800);
-  const [minDepositBrl, setMinDepositBrl] = useState(500);
+  const [minDepositBrl, setMinDepositBrl] = useState(2000);
   const [providerBalance, setProviderBalance] = useState<number | null>(null);
   const [stats, setStats] = useState({ users: 0, orders: 0, deposits: 0 });
   const [email, setEmail] = useState("");

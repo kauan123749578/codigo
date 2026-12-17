@@ -28,13 +28,13 @@ async function main() {
   await prisma.appConfig.upsert({
     where: { id: "default" },
     update: {
-      minDepositBrl: 500,
+      minDepositBrl: 2000,
     },
     create: {
       id: "default",
       markupPercent: Number(process.env.DEFAULT_MARKUP_PERCENT || 40),
       vndToBrlRate: Number(process.env.VND_BRL_RATE || 4800),
-      minDepositBrl: 500,
+      minDepositBrl: 2000,
     },
   });
 
