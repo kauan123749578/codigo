@@ -62,12 +62,7 @@ export default function ComprarPage() {
         if (!q) return true;
         return s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q);
       })
-      .sort((a, b) => {
-        const af = featuredRank(a.name);
-        const bf = featuredRank(b.name);
-        if (af !== bf) return af - bf;
-        return 0;
-      });
+      .sort((a, b) => featuredRank(a.name) - featuredRank(b.name));
   }, [services, query, domain]);
 
   async function buy(code: string) {
@@ -115,7 +110,7 @@ export default function ComprarPage() {
       <div className="relative flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center animate-fade-up-delay">
         <input
           className="mf-input rounded-full sm:max-w-sm"
-          placeholder="Buscar serviços... (Spotify, Netflix, Steam…)"
+          placeholder="Buscar serviços... (Instagram, Discord, Claude…)"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

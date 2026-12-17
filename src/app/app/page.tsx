@@ -11,10 +11,10 @@ import { getCatalogServices } from "@/lib/services-catalog";
 type Otp = { code: string; receivedAt: number };
 
 const QUICK_CODES = [
-  { code: "ig", name: "Instagram" },
-  { code: "tg", name: "Telegram" },
-  { code: "tw", name: "X" },
-  { code: "tt", name: "TikTok" },
+  { match: "instagram", name: "Instagram", fallbackCode: "ig" },
+  { match: "discord", name: "Discord", fallbackCode: "ds" },
+  { match: "tiktok", name: "TikTok", fallbackCode: "lf" },
+  { match: "claude", name: "Claude", fallbackCode: "acz" },
 ] as const;
 
 const DESTINATIONS = [
@@ -108,12 +108,13 @@ export default async function OverviewPage() {
   const latest = codesFeed[0] || null;
   const hasCode = Boolean(latest?.code);
 
-  const byCode = new Map(catalog.map((s) => [s.code.toLowerCase(), s]));
   const quick = QUICK_CODES.map((item) => {
-    const alt = item.code === "tw" ? byCode.get("x") : undefined;
-    const s = byCode.get(item.code) || alt;
+    const s = catalog.find((service) =>
+      service.name.toLowerCase().includes(item.match)
+    );
     return {
       ...item,
+      code: s?.code || item.fallbackCode,
       price: s?.gmail.priceBrlCentavos ?? 300,
       available: s?.gmail.available ?? false,
     };

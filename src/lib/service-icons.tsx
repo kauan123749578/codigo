@@ -309,6 +309,56 @@ const BRANDS: BrandDef[] = [
     codes: ["gmail"],
     names: ["gmail"],
   },
+  {
+    pathKey: "cursor",
+    bg: "#111",
+    fg: "#fff",
+    codes: ["crsr", "cursor"],
+    names: ["cursor"],
+  },
+  {
+    pathKey: "tinder",
+    bg: "#FF4458",
+    fg: "#fff",
+    codes: ["oi", "tinder"],
+    names: ["tinder"],
+  },
+  {
+    pathKey: "wechat",
+    bg: "#07C160",
+    fg: "#fff",
+    codes: ["wb", "wechat"],
+    names: ["wechat"],
+  },
+  {
+    pathKey: "openrouter",
+    bg: "#111827",
+    fg: "#fff",
+    codes: ["opn", "openrouter"],
+    names: ["openrouter"],
+  },
+  {
+    pathKey: "twilio",
+    bg: "#F22F46",
+    fg: "#fff",
+    codes: ["ee", "twilio"],
+    names: ["twilio"],
+  },
+  {
+    pathKey: "primevideo",
+    bg: "#0F171E",
+    fg: "#00A8E1",
+    codes: ["pmv", "primevideo"],
+    names: ["prime video", "primevideo"],
+  },
+];
+
+const IMAGE_LOGOS: Array<{ names: string[]; src: string; bg: string }> = [
+  { names: ["grok"], src: "/brands/grok.png", bg: "#000" },
+  { names: ["lovable"], src: "/brands/lovable.png", bg: "#111" },
+  { names: ["higgsfield"], src: "/brands/higgsfield.png", bg: "#D7FF3C" },
+  { names: ["runninghub"], src: "/brands/runninghub.png", bg: "#111" },
+  { names: ["prime video", "primevideo"], src: "/brands/primevideo-icon.png", bg: "#1399FF" },
 ];
 
 function Tile({
@@ -422,6 +472,24 @@ export function ServiceIcon({
   }
   if (c === "ms" || c === "mm" || n === "microsoft") {
     return <MicrosoftIcon size={size} className={className} />;
+  }
+
+  const imageLogo = IMAGE_LOGOS.find((item) =>
+    item.names.some((part) => n === part || n.includes(part))
+  );
+  if (imageLogo) {
+    return (
+      <Tile bg={imageLogo.bg} className={className}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={imageLogo.src}
+          alt=""
+          width={size}
+          height={size}
+          className="h-[72%] w-[72%] object-contain"
+        />
+      </Tile>
+    );
   }
 
   const byName = n

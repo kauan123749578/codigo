@@ -2,7 +2,7 @@ import { unstable_cache } from "next/cache";
 import { getAppConfig } from "./config";
 import { getProviderServices, type ProviderService } from "./otpgmail";
 import { vndToBrlCentavos } from "./pricing";
-import { featuredRank } from "./featured-services";
+import { featuredRank, isMainService } from "./featured-services";
 
 export type CatalogWarehouse = {
   id: number;
@@ -30,51 +30,6 @@ export type CatalogService = {
   } | null;
   warehouses: CatalogWarehouse[];
 };
-
-const POPULAR = [
-  "ig",
-  "fb",
-  "tt",
-  "lf",
-  "rd",
-  "bnl",
-  "dr",
-  "acz",
-  "tw",
-  "x",
-  "tg",
-  "wa",
-  "dc",
-  "ds",
-  "go",
-  "sp",
-  "nf",
-  "st",
-  "mt",
-  "li",
-  "lkd",
-  "sc",
-  "fu",
-  "twitch",
-  "hb",
-  "pp",
-  "ppl",
-  "rb",
-  "ms",
-  "mm",
-  "am",
-  "ub",
-  "ubr",
-  "air",
-  "kw",
-  "cc",
-  "cpc",
-  "sh",
-  "ka",
-  "ml",
-  "ya",
-  "ou",
-];
 
 async function loadCatalogServices(): Promise<CatalogService[]> {
   const config = await getAppConfig();
@@ -134,24 +89,16 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
     };
   });
 
-  return mapped.sort((a, b) => {
-    const af = featuredRank(a.name);
-    const bf = featuredRank(b.name);
-    if (af !== bf) return af - bf;
-    const ap = POPULAR.indexOf(a.code);
-    const bp = POPULAR.indexOf(b.code);
-    if (ap === -1 && bp === -1) return a.name.localeCompare(b.name);
-    if (ap === -1) return 1;
-    if (bp === -1) return -1;
-    return ap - bp;
-  });
+  return mapped
+    .filter((service) => isMainService(service.name))
+    .sort((a, b) => featuredRank(a.name) - featuredRank(b.name));
 }
 
 
 /** Cache curto — evita bater no provider a cada request/poll. */
 export const getCatalogServices = unstable_cache(
   loadCatalogServices,
-  ["zayon-catalog-services"],
+  ["zayon-catalog-main-services"],
   { revalidate: 30 }
 );
 
@@ -260,46 +207,28 @@ function demo(
 
 function getDemoServices(): ProviderService[] {
   return [
+    demo("ds", "Discord", 850, 11000, { price: 1200, stock: 400 }),
     demo("ig", "Instagram", 1060, 12000, { price: 1500, stock: 800 }),
-    demo("tt", "TikTok", 980, 9000, { price: 1400, stock: 500 }),
-    demo("tw", "X (Twitter)", 1100, 7000, { price: 1600, stock: 300 }),
-    demo("tg", "Telegram", 700, 20000),
     demo("fb", "Facebook", 1200, 5000, { price: 1800, stock: 200 }),
-    demo("wa", "WhatsApp", 1500, 3000),
-    demo("dc", "Discord", 850, 11000, { price: 1200, stock: 400 }),
-    demo("go", "Google", 900, 15000),
-    demo("sp", "Spotify", 880, 8500, { price: 1250, stock: 350 }),
-    demo("nf", "Netflix", 1350, 4200, { price: 1900, stock: 180 }),
-    demo("st", "Steam", 950, 7800, { price: 1300, stock: 260 }),
-    demo("li", "LinkedIn", 1400, 3600, { price: 2000, stock: 120 }),
-    demo("sc", "Snapchat", 1020, 6400, { price: 1450, stock: 220 }),
-    demo("rd", "Reddit", 760, 9800, { price: 1100, stock: 410 }),
-    demo("twitch", "Twitch", 920, 5600, { price: 1350, stock: 190 }),
-    demo("pp", "PayPal", 1600, 2800),
-    demo("bn", "Binance", 1700, 2100),
-    demo("rb", "Roblox", 890, 10200, { price: 1280, stock: 480 }),
-    demo("ms", "Microsoft", 990, 7200),
-    demo("am", "Amazon", 1150, 4500, { price: 1650, stock: 210 }),
-    demo("ub", "Uber", 1080, 3900, { price: 1550, stock: 150 }),
-    demo("air", "Airbnb", 1450, 2400, { price: 2100, stock: 90 }),
-    demo("kw", "Kwai", 720, 11500, { price: 1050, stock: 520 }),
-    demo("cc", "CapCut", 680, 13200, { price: 980, stock: 600 }),
-    demo("sh", "Shopee", 860, 8700, { price: 1220, stock: 300 }),
-    demo("ml", "Mercado Livre", 940, 6100, { price: 1380, stock: 240 }),
-    demo("ya", "Yahoo", 650, 14000),
-    demo("ou", "Outlook", 700, 12500),
-    demo("pi", "Pinterest", 810, 7400, { price: 1180, stock: 280 }),
-    demo("th", "Threads", 1000, 5200, { price: 1480, stock: 170 }),
-    demo("vk", "VK", 780, 4300),
-    demo("ok", "OK.ru", 690, 3600),
-    demo("line", "LINE", 930, 4100),
-    demo("signal", "Signal", 840, 2900),
-    demo("epic", "Epic Games", 970, 5400, { price: 1400, stock: 200 }),
-    demo("riot", "Riot Games", 1010, 4800, { price: 1460, stock: 160 }),
-    demo("ni", "Nike", 1280, 2200, { price: 1850, stock: 80 }),
-    demo("adb", "Adobe", 1500, 1800),
-    demo("gh", "GitHub", 880, 6700),
-    demo("openai", "OpenAI", 1550, 2500),
+    demo("tw", "Twitter - X", 1100, 7000, { price: 1600, stock: 300 }),
+    demo("lf", "Tiktok", 980, 9000, { price: 1400, stock: 500 }),
+    demo("bnl", "Reddit", 760, 9800, { price: 1100, stock: 410 }),
+    demo("acz", "Claude", 1450, 2400, { price: 1900, stock: 140 }),
+    demo("dr", "OpenAI (ChatGPT)", 1550, 2500, { price: 2100, stock: 120 }),
+    demo("mt", "Steam", 950, 7800, { price: 1300, stock: 260 }),
+    demo("fu", "Snapchat", 1020, 6400, { price: 1450, stock: 220 }),
+    demo("ka", "Shopee", 860, 8700, { price: 1220, stock: 300 }),
+    demo("crsr", "Cursor", 1680, 1800, { price: 2200, stock: 90 }),
+    demo("grk", "Grok", 1500, 2100, { price: 1980, stock: 110 }),
+    demo("git", "GitHub", 880, 6700, { price: 1320, stock: 240 }),
+    demo("hgg", "Higgsfield", 1720, 900),
+    demo("lvb", "Lovable", 1600, 1400),
+    demo("opn", "OpenRouter", 1480, 1600),
+    demo("pmv", "Prime video", 1350, 3200, { price: 1850, stock: 150 }),
+    demo("rnb", "Runninghub", 1580, 1100),
+    demo("oi", "Tinder", 1180, 4200, { price: 1680, stock: 180 }),
+    demo("ee", "Twilio", 1420, 1900),
+    demo("wb", "WeChat", 980, 5100, { price: 1400, stock: 210 }),
   ];
 }
 
