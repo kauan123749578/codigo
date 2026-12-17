@@ -323,6 +323,8 @@
       const local = document.querySelector(sel);
       if (remote && local) local.innerHTML = remote.innerHTML;
     });
+    const remoteTitle = doc.querySelector("title")?.textContent?.trim();
+    if (remoteTitle) document.title = remoteTitle;
   }
 
   function stylesheetHref(link) {
@@ -357,7 +359,11 @@
       if (exists) return;
       const el = document.createElement("link");
       el.rel = "stylesheet";
-      pending.push(waitForStylesheet(el));
+      let sameOrigin = true;
+      try {
+        sameOrigin = new URL(href, window.location.origin).origin === window.location.origin;
+      } catch (_) {}
+      if (sameOrigin) pending.push(waitForStylesheet(el));
       el.href = href;
       document.head.appendChild(el);
     });
@@ -408,7 +414,7 @@
   function startIb2CardBeams(scope) {
     const root = scope || document;
     const cards = [...root.querySelectorAll(CARD_BEAM_SEL)].filter(
-      (card) => !card.classList.contains("form-card--connect")
+      (card) => !card.classList.contains("form-card") && !card.classList.contains("form-card--connect")
     );
     if (!cards.length) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -515,6 +521,49 @@
     { passive: true }
   );
 
+  const navHtmlCache = new Map();
+
+  function navFullReload(url) {
+    return (
+      url.startsWith("/automations/story-studio") ||
+      url.startsWith("/reels-editor") ||
+      url.startsWith("/accounts/notes") ||
+      url.startsWith("/camuflagem")
+    );
+  }
+
+  function prefetchNav(url) {
+    if (!url || url.startsWith("http") || navFullReload(url)) return;
+    if (document.body.classList.contains("is-view-as")) return;
+    const hit = navHtmlCache.get(url);
+    if (hit && Date.now() - hit.at < 20000) return;
+    const pending = fetch(url, {
+      headers: { "X-Partial": "1" },
+      credentials: "same-origin",
+    }).then((resp) => (resp.ok ? resp.text() : null)).then((html) => {
+      if (!html) return null;
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      doc.querySelectorAll("head link[rel='stylesheet']").forEach((link) => {
+        const href = stylesheetHref(link);
+        if (!href) return;
+        const exists = [...document.querySelectorAll("head link[rel='stylesheet']")].some(
+          (item) => stylesheetHref(item) === href
+        );
+        if (exists) return;
+        const el = document.createElement("link");
+        el.rel = "stylesheet";
+        el.href = href;
+        document.head.appendChild(el);
+      });
+      return html;
+    }).catch(() => null);
+    navHtmlCache.set(url, { at: Date.now(), pending });
+    if (navHtmlCache.size > 8) {
+      const first = navHtmlCache.keys().next().value;
+      navHtmlCache.delete(first);
+    }
+  }
+
   async function navigateTo(url, push = true) {
     // Em "Ver como", força reload completo para todas as abas usarem o usuário alvo.
     if (document.body.classList.contains("is-view-as")) {
@@ -522,17 +571,11 @@
       return;
     }
     if (
-      url.startsWith("/automations/new") ||
       url.startsWith("/automations/story-studio") ||
       url.startsWith("/reels-editor") ||
       url.startsWith("/accounts/notes") ||
       url.startsWith("/camuflagem")
     ) {
-      window.location.href = url;
-      return;
-    }
-    const _navPathEarly = new URL(url, window.location.origin).pathname || "/";
-    if (_navPathEarly === "/accounts") {
       window.location.href = url;
       return;
     }
@@ -553,13 +596,20 @@
     appContent.classList.add("content-loading");
     const run = (async () => {
       try {
-        const resp = await fetch(url, {
-          headers: { "X-Partial": "1" },
-          signal: abort?.signal,
-          credentials: "same-origin",
-        });
-        if (!resp.ok) throw new Error(String(resp.status));
-        const html = await resp.text();
+        const cached = navHtmlCache.get(url);
+        let html = null;
+        if (cached && Date.now() - cached.at < 20000) {
+          html = await cached.pending;
+        }
+        if (!html) {
+          const resp = await fetch(url, {
+            headers: { "X-Partial": "1" },
+            signal: abort?.signal,
+            credentials: "same-origin",
+          });
+          if (!resp.ok) throw new Error(String(resp.status));
+          html = await resp.text();
+        }
         const doc = new DOMParser().parseFromString(html, "text/html");
         const remoteVer = doc.querySelector('meta[name="ib-app-v"]')?.content;
         const localVer = document.querySelector('meta[name="ib-app-v"]')?.content;
@@ -634,6 +684,14 @@
     e.preventDefault();
     rememberDashboardDays(href);
     navigateTo(href);
+  }, true);
+
+  document.addEventListener("pointerenter", (e) => {
+    const link = e.target.closest && e.target.closest("[data-nav]");
+    if (!link || link.tagName === "BUTTON") return;
+    const href = link.getAttribute("data-nav") || link.getAttribute("href");
+    if (!href || href.startsWith("http") || link.target === "_blank") return;
+    prefetchNav(href);
   }, true);
 
   function rememberDashboardDays(href) {
@@ -3062,6 +3120,7 @@
       try { dashPanelAbort.abort(); } catch (_) {}
       dashPanelAbort = null;
     }
+    stopDashboardViewsRefresh();
     if (typeof dashActivityCleanup === "function") {
       try { dashActivityCleanup(); } catch (_) {}
       dashActivityCleanup = null;
@@ -3079,6 +3138,38 @@
       cancelAnimationFrame(window.__pageInitRaf);
       window.__pageInitRaf = 0;
     }
+  }
+
+  let dashViewsRefreshTimer = 0;
+  let dashViewsRefreshLeft = 0;
+  let dashViewsRefreshArmed = false;
+
+  function stopDashboardViewsRefresh() {
+    dashViewsRefreshLeft = 0;
+    dashViewsRefreshArmed = false;
+    if (dashViewsRefreshTimer) {
+      clearTimeout(dashViewsRefreshTimer);
+      dashViewsRefreshTimer = 0;
+    }
+  }
+
+  function refreshDashboardViewsIfPending(doc) {
+    const pending = doc?.querySelector?.('[data-views-pending="1"]');
+    if (!pending) {
+      stopDashboardViewsRefresh();
+      return;
+    }
+    if (!dashViewsRefreshArmed) {
+      dashViewsRefreshArmed = true;
+      dashViewsRefreshLeft = 4;
+    }
+    if (dashViewsRefreshLeft <= 0 || dashViewsRefreshTimer) return;
+    dashViewsRefreshTimer = window.setTimeout(() => {
+      dashViewsRefreshTimer = 0;
+      dashViewsRefreshLeft -= 1;
+      if (!document.querySelector(".ib2[data-dash-lazy]")) return;
+      hydrateDashboardPanel();
+    }, 3500);
   }
 
   async function hydrateDashboardPanel() {
@@ -3140,6 +3231,7 @@
       initLucide(root);
       initDashChart();
       initDashActivityFeed();
+      refreshDashboardViewsIfPending(doc);
     } catch (err) {
       if (err && err.name === "AbortError") return;
       if (!document.body.contains(root)) return;

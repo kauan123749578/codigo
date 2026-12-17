@@ -886,10 +886,11 @@ body.privacy-blur-handles .og-dash-list-body > strong:not(.ig-handle) {
 .form-card > *, .panel > * { position: relative; z-index: 2; }
 .form-card--premium {
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015));
+  background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(8,8,10,0.96));
   border: 1px solid rgba(255,255,255,0.08);
   box-shadow: 0 16px 48px rgba(0,0,0,0.35);
-  backdrop-filter: blur(12px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   width: 100%;
   overflow: hidden;
 }
@@ -1403,8 +1404,8 @@ input[type="checkbox"]:checked::after {
     0 18px 42px rgba(0, 0, 0, 0.42),
     0 0 0 1px rgba(255, 255, 255, 0.03),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   overflow: hidden;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
@@ -3274,7 +3275,8 @@ tr.is-hidden-folder { display: none; }
 }
 .drawer-logout .lucide { width: 16px; height: 16px; }
 
-.content-loading { opacity: 0.5; pointer-events: none; transition: opacity 0.2s; }
+#app-content { transition: opacity var(--sidebar-motion); }
+.content-loading { opacity: 1; pointer-events: none; }
 
 /* Modal 2FA */
 .modal-overlay {

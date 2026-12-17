@@ -161,7 +161,7 @@ def sync_all_views() -> dict:
     return {"updated": updated, "errors": errors, "followers_updated": followers_updated}
 
 
-def sync_user_missing_views(user_id: int, limit: int = 36) -> dict:
+def sync_user_missing_views(user_id: int, limit: int = 80) -> dict:
     """Atualiza views zeradas dos Reels recentes de um usuário, sem esperar a fila geral."""
     cutoff = dt.datetime.utcnow() - dt.timedelta(days=ZERO_RETRY_DAYS)
     with session_scope() as db:
@@ -183,7 +183,7 @@ def sync_user_missing_views(user_id: int, limit: int = 36) -> dict:
                 or_(PublishLog.play_count.is_(None), PublishLog.play_count == 0),
             )
             .order_by(PublishLog.created_at.desc())
-            .limit(max(1, min(int(limit), 48)))
+            .limit(max(1, min(int(limit), 80)))
         ).all()
         jobs = [(row.id, row.account_id, row.media_id) for row in logs]
     updated = 0

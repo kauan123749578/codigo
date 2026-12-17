@@ -1058,6 +1058,37 @@ def _insight_metric(parsed: dict[str, int], *names: str) -> int | None:
     return None
 
 
+def _views_from_media_insights_field(
+    token: str,
+    media_id: str,
+    *,
+    proxy: str | None,
+    unified: bool,
+) -> int | None:
+    """Última tentativa: o campo insights da mídia, quando /insights volta vazio."""
+    host = _graph_host_for(unified=unified)
+    try:
+        with meta_proxy_scope(proxy):
+            with meta_graph_host_scope(host if unified else None):
+                response = _http(
+                    "GET",
+                    _graph_url(media_id, host=host if unified else None),
+                    params={
+                        "fields": "insights.metric(views)",
+                        "access_token": token,
+                    },
+                    timeout=30,
+                )
+                data = _json_or_error(response, "Falha ao consultar views da mídia")
+    except MetaInstagramError as exc:
+        _log.warning("views da mídia %s unified=%s: %s", media_id, unified, exc)
+        return None
+    insights = data.get("insights") if isinstance(data, dict) else None
+    rows = insights.get("data") if isinstance(insights, dict) else None
+    parsed = _parse_insights_payload({"data": rows} if isinstance(rows, list) else {})
+    return _insight_metric(parsed, "views", "plays", "video_views")
+
+
 def fetch_media_insights(
     access_token: str,
     media_id: str,
@@ -1093,7 +1124,11 @@ def fetch_media_insights(
                     response = _http(
                         "GET",
                         _graph_url(f"{media_id}/insights", host=host_arg),
-                        params={"metric": metrics, "access_token": token},
+                        params={
+                            "metric": metrics,
+                            "period": "lifetime",
+                            "access_token": token,
+                        },
                         timeout=30,
                     )
                     try:
@@ -1114,7 +1149,11 @@ def fetch_media_insights(
                         response = _http(
                             "GET",
                             _graph_url(f"{media_id}/insights", host=host_arg),
-                            params={"metric": "likes", "access_token": token},
+                            params={
+                            "metric": "likes",
+                            "period": "lifetime",
+                            "access_token": token,
+                        },
                             timeout=30,
                         )
                         parsed.update(
@@ -1129,8 +1168,22 @@ def fetch_media_insights(
             if index == 0 and (host_error is None or not _host_mismatch(host_error)):
                 break
     plays = _insight_metric(parsed, "views", "plays", "video_views", "impressions")
+    if plays is None:
+        plays = _views_from_media_insights_field(
+            token, media_id, proxy=proxy, unified=unified
+        )
+        if plays is not None:
+            parsed["views"] = plays
     if plays is None and last_error is not None and not parsed:
         raise last_error
+    if plays is None:
+        _log.warning(
+            "insights sem views media=%s unified=%s parsed=%s err=%s",
+            media_id,
+            unified,
+            sorted(parsed),
+            last_error,
+        )
     return {
         "play_count": plays,
         "like_count": _insight_metric(parsed, "likes"),

@@ -590,6 +590,15 @@ html, body {
 .auth-visual--embed .auth-logo-stage {
   filter: none;
 }
+.auth-visual--embed .auth-visual__grid {
+  transform: none;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+.auth-visual--embed .auth-visual__grain {
+  mix-blend-mode: normal;
+  opacity: 0.12;
+}
 
 @media (max-width: 1100px) {
   .accounts-connect-layout {

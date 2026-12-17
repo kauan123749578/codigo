@@ -1,5 +1,5 @@
 {% set R = reels if reels is defined and reels else {} %}
-<div data-dash-mount="kpi">
+<div data-dash-mount="kpi"{% if (R.reels_published|default(0)|int) > 0 and (R.views_total|default(0)|int) <= 0 %} data-views-pending="1"{% endif %}>
   <article class="og-glass-card ib2-kpi__card" role="listitem">
     <div class="ib2-kpi__head">
       <span class="ib2-kpi__label">Visualizações totais</span>

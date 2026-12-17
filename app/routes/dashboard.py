@@ -308,6 +308,10 @@ def _reels_daily_views_chart(
     return out
 
 
+_views_sync_guard: dict[int, float] = {}
+_views_sync_lock = threading.Lock()
+
+
 def _nudge_views_sync(user_id: int) -> None:
     """Pede a sync de views quando o card está zerado e já há Reels no período."""
     try:
@@ -323,24 +327,27 @@ def _nudge_views_sync(user_id: int) -> None:
 
             sync_all_views.delay()
     except Exception:
-        log.debug("Não foi possível pedir a sync de views", exc_info=True)
+        log.warning("Não foi possível pedir a sync geral de views", exc_info=True)
 
     def _sync_this_user() -> None:
-        try:
-            import redis
-
-            client = redis.from_url(
-                settings.redis_url,
-                socket_connect_timeout=1,
-                socket_timeout=1,
-            )
-            if not client.set(f"insights:user_nudge:{int(user_id)}", "1", nx=True, ex=90):
+        uid = int(user_id)
+        now = time.time()
+        with _views_sync_lock:
+            if now - _views_sync_guard.get(uid, 0) < 90:
                 return
+            _views_sync_guard[uid] = now
+        try:
             from celery_app.tasks.insights import sync_user_missing_views
 
-            sync_user_missing_views(int(user_id))
+            result = sync_user_missing_views(uid, limit=80)
+            log.warning(
+                "dash views sync user=%s checked=%s updated=%s",
+                uid,
+                result.get("checked"),
+                result.get("updated"),
+            )
         except Exception:
-            log.debug("Não foi possível sincronizar as views deste usuário", exc_info=True)
+            log.warning("Não foi possível sincronizar as views deste usuário", exc_info=True)
 
     threading.Thread(target=_sync_this_user, daemon=True, name="dash-views-sync").start()
 
