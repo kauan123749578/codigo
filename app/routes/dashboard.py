@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 import time
 from zoneinfo import ZoneInfo
 
@@ -306,6 +307,20 @@ def _reels_daily_views_chart(
     return out
 
 
+def _nice_chart_max(raw: int) -> int:
+    """Escala do eixo com 4 faixas, para os rótulos baterem com a grade."""
+    peak = max(0, int(raw or 0))
+    if peak <= 4:
+        return 4
+    if peak % 4 == 0:
+        return peak
+    step = max(1, math.ceil(peak / 4))
+    if step >= 10:
+        grain = 5 if step < 50 else 10
+        step = math.ceil(step / grain) * grain
+    return int(step * 4)
+
+
 def _build_reels_overview(
     db: Session,
     user: User,
@@ -331,27 +346,43 @@ def _build_reels_overview(
 
     if period_key in ("today", "yesterday"):
         chart_raw = _reels_hourly_chart(db, account_ids, start)
+        prev_raw = _reels_hourly_chart(db, account_ids, prev_end)
     else:
         chart_raw = _reels_daily_views_chart(db, account_ids, start, end)
+        prev_raw = _reels_daily_views_chart(db, account_ids, prev_start, prev_end)
 
-    # A curva principal acompanha os Reels publicados. Views entram na linha
-    # tracejada: play_count fica 0 até o Instagram devolver as visualizações.
+    # Curva branca: Reels do período. Tracejada cinza: o período anterior, na mesma escala.
+    peak = 0
+    for pt in chart_raw:
+        peak = max(peak, int(pt.get("reels") or 0))
+    for pt in prev_raw:
+        peak = max(peak, int(pt.get("reels") or 0))
+    scale_max = _nice_chart_max(peak)
     chart, line_path, area_path, max_val = attach_chart_paths(
-        chart_raw, value_key="reels", width=700, max_h=150, base_y=195
+        chart_raw,
+        value_key="reels",
+        width=700,
+        max_h=150,
+        base_y=195,
+        scale_max=scale_max,
     )
-    views_chart = [{**pt, "success": pt.get("views") or 0} for pt in chart_raw]
-    _, views_line, _, _ = attach_chart_paths(
-        views_chart, value_key="success", width=700, max_h=150, base_y=195
+    prev_series = [
+        {"label": pt.get("label"), "reels": int(pt.get("reels") or 0)}
+        for pt in prev_raw
+    ]
+    prev_chart, prev_line, _, _ = attach_chart_paths(
+        prev_series,
+        value_key="reels",
+        width=700,
+        max_h=150,
+        base_y=195,
+        scale_max=scale_max,
     )
+    for i, pt in enumerate(chart):
+        prev_pt = prev_chart[i] if i < len(prev_chart) else None
+        pt["prev"] = int(prev_pt.get("reels") or 0) if prev_pt else 0
+        pt["prev_y"] = prev_pt.get("y") if prev_pt else 195
     mark_x = None
-    if period_key == "today" and chart:
-        hour_bucket = (brt_now().hour // 3) * 3
-        for pt in chart:
-            if pt.get("label") == f"{hour_bucket:02d}h":
-                mark_x = pt.get("x")
-                break
-    elif period_key not in ("today", "yesterday") and chart:
-        mark_x = chart[-1].get("x")
 
     return {
         "period_key": period_key,
@@ -369,9 +400,16 @@ def _build_reels_overview(
         "chart_line_path": line_path,
         "chart_area_path": area_path,
         "chart_eng_path": "",
-        "chart_views_path": views_line,
+        "chart_views_path": prev_line,
         "chart_mark_x": mark_x,
-        "chart_max_val": max((int(pt.get("reels") or 0) for pt in chart), default=0),
+        "chart_max_val": int(max_val or scale_max),
+        "chart_y_ticks": [
+            int(scale_max),
+            int(scale_max * 0.75),
+            int(scale_max * 0.5),
+            int(scale_max * 0.25),
+            0,
+        ],
     }
 
 
@@ -1001,7 +1039,9 @@ def _dashboard_shell_context(chart_days: int) -> dict:
             "chart_line_path": "",
             "chart_area_path": "",
             "chart_eng_path": "",
-            "chart_max_val": 1,
+            "chart_views_path": "",
+            "chart_max_val": 4,
+            "chart_y_ticks": [4, 3, 2, 1, 0],
         },
     }
 

@@ -3375,26 +3375,74 @@
     const mount = document.getElementById("dash-chart-mount");
     if (!mount || mount.dataset.chartBound === "1") return;
     mount.dataset.chartBound = "1";
+
+    function clearChartHover(canvas) {
+      if (!canvas) return;
+      canvas.querySelectorAll(".ib2-chart-dot.is-active, .ib2-chart-prev-dot.is-active").forEach((dot) => {
+        dot.classList.remove("is-active");
+      });
+      const guide = canvas.querySelector(".ib2-chart-hover");
+      if (guide) guide.setAttribute("hidden", "");
+    }
+
     mount.addEventListener("mousemove", (event) => {
       const tip = mount.querySelector(".ib2-chart-tooltip");
       const canvas = mount.querySelector(".ib2-chart-canvas");
-      const dot = event.target.closest(".ib2-chart-dot");
-      if (!tip || !canvas) return;
-      if (!dot) {
+      const svg = canvas && canvas.querySelector(".ib2-chart-svg");
+      if (!tip || !canvas || !svg) return;
+      const dots = Array.from(canvas.querySelectorAll(".ib2-chart-dot"));
+      if (!dots.length) {
         tip.hidden = true;
+        clearChartHover(canvas);
         return;
       }
+      const svgRect = svg.getBoundingClientRect();
+      if (event.clientY < svgRect.top - 8 || event.clientY > svgRect.bottom + 28) {
+        tip.hidden = true;
+        clearChartHover(canvas);
+        return;
+      }
+      const x = ((event.clientX - svgRect.left) / Math.max(svgRect.width, 1)) * 700;
+      let dot = dots[0];
+      let best = Math.abs(Number(dot.getAttribute("cx")) - x);
+      dots.forEach((item) => {
+        const dist = Math.abs(Number(item.getAttribute("cx")) - x);
+        if (dist < best) {
+          best = dist;
+          dot = item;
+        }
+      });
+      clearChartHover(canvas);
+      dot.classList.add("is-active");
+      const prevDots = canvas.querySelectorAll(".ib2-chart-prev-dot");
+      const prevDot = prevDots[dots.indexOf(dot)];
+      if (prevDot) prevDot.classList.add("is-active");
+      const guide = canvas.querySelector(".ib2-chart-hover");
+      if (guide) {
+        const cx = dot.getAttribute("cx") || "0";
+        guide.removeAttribute("hidden");
+        guide.setAttribute("x1", cx);
+        guide.setAttribute("x2", cx);
+      }
+      const now = Number(dot.getAttribute("data-now") || 0);
+      const prev = Number(dot.getAttribute("data-prev") || 0);
+      const timeEl = tip.querySelector(".ib2-chart-tooltip__time");
+      const rows = tip.querySelectorAll(".ib2-chart-tooltip__row b");
+      if (timeEl) timeEl.textContent = dot.getAttribute("data-label") || "";
+      if (rows[0]) rows[0].textContent = String(now);
+      if (rows[1]) rows[1].textContent = String(prev);
       tip.hidden = false;
-      tip.textContent = dot.getAttribute("data-tip") || "";
       const rect = canvas.getBoundingClientRect();
-      const left = Math.min(rect.width - 188, Math.max(8, event.clientX - rect.left + 12));
-      const top = Math.max(8, event.clientY - rect.top - 42);
+      const tipW = tip.offsetWidth || 160;
+      const left = Math.min(rect.width - tipW - 8, Math.max(8, event.clientX - rect.left + 14));
+      const top = Math.max(8, event.clientY - rect.top - tip.offsetHeight - 12);
       tip.style.left = left + "px";
       tip.style.top = top + "px";
     });
     mount.addEventListener("mouseleave", () => {
       const tip = mount.querySelector(".ib2-chart-tooltip");
       if (tip) tip.hidden = true;
+      clearChartHover(mount.querySelector(".ib2-chart-canvas"));
     });
   }
 

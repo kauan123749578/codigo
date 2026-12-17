@@ -44,11 +44,15 @@ def attach_chart_paths(
     width: float = 700,
     max_h: float = 150,
     base_y: float = 195,
+    scale_max: float | None = None,
 ) -> tuple[list[dict], str, str, float]:
     """Adiciona x/y em cada ponto e devolve (chart, line_path, area_path, max_val)."""
     n = len(chart)
     step = width / (n - 1) if n > 1 else width
-    max_val = max((float(pt.get(value_key) or 0) for pt in chart), default=0) or 1.0
+    raw_max = max((float(pt.get(value_key) or 0) for pt in chart), default=0)
+    max_val = float(scale_max) if scale_max else (raw_max or 1.0)
+    if max_val <= 0:
+        max_val = 1.0
     points: list[tuple[float, float]] = []
     for i, pt in enumerate(chart):
         x = i * step
