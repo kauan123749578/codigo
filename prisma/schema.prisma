@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("user") // user | admin
+  level        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  wallet       Wallet?
+  orders       Order[]
+  shopOrders   ShopOrder[]
+  deposits     Deposit[]
+  apiKeys      ApiKey[]
+  transactions WalletTransaction[]
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  balance   Int      @default(0) // centavos BRL
+  reserved  Int      @default(0)
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WalletTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String // deposit | purchase | refund | admin_credit | admin_debit
+  amount      Int // centavos; positivo = crédito
+  balanceAfter Int
+  description String
+  referenceId String?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Deposit {
+  id                String   @id @default(cuid())
+  userId            String
+  amount            Int // centavos
+  status            String   @default("pending") // pending | paid | expired | cancelled
+  mpPaymentId       String?  @unique
+  mpStatus          String?
+  pixQrCode         String?
+  pixQrCodeBase64   String?
+  pixCopyPaste      String?
+  idempotencyKey    String   @unique
+  paidAt            DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Order {
+  id              String   @id @default(cuid())
+  userId          String
+  providerOrderId String   @unique
+  serviceCode     String
+  serviceName     String
+  domain          String   @default("gmail.com")
+  email           String?
+  status          String   @default("waiting_code") // waiting_code | completed | cancelled | expired
+  otpJson         String   @default("[]") // JSON array of {code, receivedAt}
+  costVnd         Int      @default(0)
+  priceBrl        Int      @default(0) // centavos cobrados do cliente
+  warehouse       Int?
+  codeDeadlineAt  DateTime?
+  rentExpiresAt   DateTime?
+  idempotencyKey  String   @unique
+  cancelledAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  keyHash    String    @unique
+  keyPrefix  String
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/** Pedidos de Gmail temp, proxy, SMS e lote em volume */
+model ShopOrder {
+  id              String   @id @default(cuid())
+  userId          String
+  kind            String // lote | mailshop | proxy | phone
+  providerOrderId String?
+  title           String
+  status          String   @default("pending")
+  quantity        Int      @default(1)
+  costVnd         Int      @default(0)
+  priceBrl        Int      @default(0) // centavos
+  payloadJson     String   @default("{}")
+  idempotencyKey  String   @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind, createdAt])
+  @@index([status])
+}
+
+model AppConfig {
+  id             String   @id @default("default")
+  markupPercent  Float    @default(40)
+  vndToBrlRate   Float    @default(4800) // VND por 1 BRL
+  minDepositBrl  Int      @default(500) // centavos = R$ 5
+  updatedAt      DateTime @updatedAt
+}

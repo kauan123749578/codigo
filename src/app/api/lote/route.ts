@@ -1,0 +1,195 @@
+import { NextResponse } from "next/server";
+import { randomUUID } from "crypto";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { getCatalogServices } from "@/lib/services-catalog";
+import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
+import { debitWallet, creditWallet } from "@/lib/wallet";
+
+/**
+ * Aluguel em volume via POST /v1/orders com quantity alta.
+ * (Lotes nativos do OTPGmail só são comprados na web deles; a API só lista.)
+ */
+const schema = z.object({
+  service: z.string().min(1),
+  domain: z.enum(["gmail.com", "icloud.com"]).default("gmail.com"),
+  quantity: z.number().int().min(5).max(100),
+});
+
+export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  }
+
+  const [services, orders] = await Promise.all([
+    getCatalogServices(),
+    prisma.shopOrder.findMany({
+      where: { userId: session.user.id, kind: "lote" },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    }),
+  ]);
+
+  return NextResponse.json({
+    services: services.map((s) => ({
+      code: s.code,
+      name: s.name,
+      gmail: s.gmail,
+      icloud: s.icloud,
+    })),
+    orders: orders.map((o) => ({
+      ...o,
+      payload: JSON.parse(o.payloadJson || "{}"),
+    })),
+  });
+}
+
+export async function POST(req: Request) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  }
+
+  try {
+    const body = schema.parse(await req.json());
+    const catalog = await getCatalogServices();
+    const service = catalog.find((s) => s.code === body.service);
+    if (!service) {
+      return NextResponse.json({ error: "Serviço não encontrado" }, { status: 404 });
+    }
+
+    const offer = body.domain === "icloud.com" ? service.icloud : service.gmail;
+    if (!offer?.available) {
+      return NextResponse.json({ error: "Sem estoque" }, { status: 409 });
+    }
+
+    const unitPrice = offer.priceBrlCentavos;
+    const totalPrice = unitPrice * body.quantity;
+    const idempotencyKey = randomUUID();
+
+    try {
+      await debitWallet({
+        userId: session.user.id,
+        amount: totalPrice,
+        type: "purchase",
+        description: `Lote ${body.quantity}x ${service.name} (${body.domain})`,
+        referenceId: idempotencyKey,
+      });
+    } catch {
+      return NextResponse.json({ error: "Saldo insuficiente" }, { status: 402 });
+    }
+
+    let providerResult: {
+      orders: Array<{
+        orderId: string;
+        email?: string;
+        status: string;
+        price: number;
+        warehouse?: number;
+        domain?: string;
+      }>;
+    };
+    try {
+      if (!process.env.OTPGMAIL_API_KEY) {
+        providerResult = {
+          orders: Array.from({ length: body.quantity }, (_, i) => ({
+            orderId: `demo_lote_${idempotencyKey}_${i}`,
+            email: `lote${Date.now()}${i}@${body.domain}`,
+            status: "waiting_code",
+            price: offer.priceVnd,
+            warehouse: 99,
+            domain: body.domain,
+          })),
+        };
+      } else {
+        providerResult = await createProviderOrders({
+          service: body.service,
+          quantity: body.quantity,
+          domain: body.domain,
+          warehouse: 99,
+          idempotencyKey,
+        });
+      }
+    } catch (e) {
+      await creditWallet({
+        userId: session.user.id,
+        amount: totalPrice,
+        type: "refund",
+        description: `Estorno lote ${service.name}`,
+        referenceId: `${idempotencyKey}-refund`,
+      });
+      if (e instanceof OtpGmailError) {
+        return NextResponse.json({ error: e.message }, { status: e.status || 502 });
+      }
+      throw e;
+    }
+
+    const got = providerResult.orders.length;
+    if (got < body.quantity) {
+      const refund = unitPrice * (body.quantity - got);
+      if (refund > 0) {
+        await creditWallet({
+          userId: session.user.id,
+          amount: refund,
+          type: "refund",
+          description: `Estorno parcial lote (${body.quantity - got} não entregues)`,
+          referenceId: `${idempotencyKey}-partial`,
+        });
+      }
+    }
+
+    const createdOrders = [];
+    for (const po of providerResult.orders) {
+      const order = await prisma.order.create({
+        data: {
+          userId: session.user.id,
+          providerOrderId: po.orderId,
+          serviceCode: body.service,
+          serviceName: service.name,
+          domain: body.domain,
+          email: po.email ?? null,
+          status: po.status || "waiting_code",
+          costVnd: po.price || 0,
+          priceBrl: unitPrice,
+          warehouse: po.warehouse ?? 99,
+          idempotencyKey: `${idempotencyKey}-${po.orderId}`,
+        },
+      });
+      createdOrders.push(order);
+    }
+
+    const charged = unitPrice * got;
+    const shop = await prisma.shopOrder.create({
+      data: {
+        userId: session.user.id,
+        kind: "lote",
+        title: `Lote ${got}x ${service.name} (${body.domain})`,
+        quantity: got,
+        priceBrl: charged,
+        costVnd: providerResult.orders.reduce((a, o) => a + (o.price || 0), 0),
+        idempotencyKey,
+        providerOrderId: createdOrders[0]?.id ?? null,
+        status: got > 0 ? "completed" : "failed",
+        payloadJson: JSON.stringify({
+          requested: body.quantity,
+          received: got,
+          orderIds: createdOrders.map((o) => o.id),
+          emails: createdOrders.map((o) => o.email).filter(Boolean),
+        }),
+      },
+    });
+
+    return NextResponse.json({
+      order: { ...shop, payload: JSON.parse(shop.payloadJson) },
+      boxes: createdOrders,
+    });
+  } catch (e) {
+    if (e instanceof z.ZodError) {
+      return NextResponse.json({ error: "Dados inválidos (mín. 5 caixas)" }, { status: 400 });
+    }
+    console.error(e);
+    return NextResponse.json({ error: "Falha no lote" }, { status: 500 });
+  }
+}

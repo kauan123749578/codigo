@@ -1,0 +1,391 @@
+import Link from "next/link";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { formatBRL } from "@/lib/format";
+import { ServiceIcon } from "@/lib/service-icons";
+import { CopyButton } from "@/components/copy-button";
+import { OpenBalanceButton } from "@/components/open-balance-button";
+import { MailFlowStar } from "@/components/mailflow-logo";
+import { getCatalogServices } from "@/lib/services-catalog";
+
+type Otp = { code: string; receivedAt: number };
+
+const QUICK_CODES = [
+  { code: "ig", name: "Instagram" },
+  { code: "tg", name: "Telegram" },
+  { code: "tw", name: "X" },
+  { code: "tt", name: "TikTok" },
+] as const;
+
+const DESTINATIONS = [
+  {
+    href: "/app/comprar",
+    title: "Comprar OTP",
+    desc: "Gmail e iCloud por serviço",
+    icon: "⚡",
+  },
+  {
+    href: "/app/gmail-temp",
+    title: "Gmail aquecido",
+    desc: "Conta + senha + cookies",
+    icon: "✉",
+  },
+  {
+    href: "/app/sms",
+    title: "SMS / Proxy",
+    desc: "Número ou IP na hora",
+    icon: "⌁",
+  },
+  {
+    href: "/app/inbox",
+    title: "Inbox",
+    desc: "Todos os códigos recebidos",
+    icon: "◎",
+  },
+] as const;
+
+export default async function OverviewPage() {
+  const session = await auth();
+  const userId = session!.user.id;
+  const firstName = (session!.user.name || "aí").split(" ")[0];
+
+  const orderSelect = {
+    id: true,
+    serviceCode: true,
+    serviceName: true,
+    email: true,
+    otpJson: true,
+    status: true,
+    createdAt: true,
+  } as const;
+
+  const [wallet, recent, otpOrders, catalog] = await Promise.all([
+    prisma.wallet.findUnique({
+      where: { userId },
+      select: { balance: true, reserved: true },
+    }),
+    prisma.order.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: orderSelect,
+    }),
+    prisma.order.findMany({
+      where: { userId, NOT: { otpJson: "[]" } },
+      orderBy: { createdAt: "desc" },
+      take: 24,
+      select: orderSelect,
+    }),
+    getCatalogServices(),
+  ]);
+
+  const balance = wallet?.balance ?? 0;
+  const reserved = wallet?.reserved ?? 0;
+
+  const codesFeed: Array<{
+    id: string;
+    code: string;
+    serviceName: string;
+    serviceCode: string;
+    email: string | null;
+    at: number;
+  }> = [];
+
+  for (const order of otpOrders) {
+    const otps = safeOtp(order.otpJson);
+    for (let i = otps.length - 1; i >= 0; i--) {
+      codesFeed.push({
+        id: `${order.id}-${i}`,
+        code: otps[i].code,
+        serviceName: order.serviceName,
+        serviceCode: order.serviceCode,
+        email: order.email,
+        at: otps[i].receivedAt || 0,
+      });
+    }
+  }
+  codesFeed.sort((a, b) => b.at - a.at);
+  const latest = codesFeed[0] || null;
+  const hasCode = Boolean(latest?.code);
+
+  const byCode = new Map(catalog.map((s) => [s.code.toLowerCase(), s]));
+  const quick = QUICK_CODES.map((item) => {
+    const alt = item.code === "tw" ? byCode.get("x") : undefined;
+    const s = byCode.get(item.code) || alt;
+    return {
+      ...item,
+      price: s?.gmail.priceBrlCentavos ?? 300,
+      available: s?.gmail.available ?? false,
+    };
+  });
+
+  return (
+    <div className="flex w-full flex-col gap-5 md:gap-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+            <MailFlowStar size={24} />
+          </span>
+          <div>
+            <h1
+              className="text-2xl font-bold tracking-tight text-white sm:text-3xl"
+              style={{ fontFamily: "var(--font-syne), sans-serif" }}
+            >
+              Fluxo
+            </h1>
+            <p className="mt-0.5 text-sm text-zinc-500">
+              Olá, {firstName} — saldo {formatBRL(balance)}
+              {reserved > 0 ? ` · ${formatBRL(reserved)} reservado` : ""}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <OpenBalanceButton className="mf-btn mf-btn-secondary h-11 rounded-2xl px-4 text-sm">
+            + Pix
+          </OpenBalanceButton>
+          <Link
+            href="/app/comprar"
+            className="mf-btn mf-btn-primary h-11 rounded-2xl px-5 text-sm"
+          >
+            Novo pedido
+          </Link>
+        </div>
+      </div>
+
+      {/* Live + destinations */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
+        <section className="mf-panel mf-panel-glow relative flex min-h-[300px] flex-col justify-between p-5 sm:p-7 xl:col-span-7">
+          <div
+            className="pointer-events-none absolute -right-10 top-0 h-48 w-48 rounded-full bg-white/[0.04] blur-3xl"
+            aria-hidden
+          />
+
+          <div className="relative">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                {hasCode ? (
+                  <ServiceIcon
+                    code={latest!.serviceCode}
+                    name={latest!.serviceName}
+                    size={18}
+                    className="h-9 w-9 rounded-xl"
+                  />
+                ) : (
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sm text-zinc-400">
+                    ○
+                  </span>
+                )}
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                    Ao vivo
+                  </p>
+                  <p className="text-sm font-semibold text-white">
+                    {hasCode ? latest!.serviceName : "Aguardando próximo OTP"}
+                  </p>
+                </div>
+              </div>
+              {hasCode ? (
+                <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                  Código no fluxo
+                </span>
+              ) : null}
+            </div>
+
+            {hasCode && latest?.email ? (
+              <p className="mt-3 truncate font-mono text-xs text-zinc-500">
+                {latest.email}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="relative my-8 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+            <OtpSlots code={latest?.code || null} />
+          </div>
+
+          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {hasCode ? (
+              <>
+                <CopyButton
+                  value={latest!.code}
+                  label="Copiar código"
+                  className="mf-btn mf-btn-primary h-11 rounded-2xl px-6 text-sm"
+                />
+                <Link
+                  href="/app/inbox"
+                  className="text-center text-sm font-medium text-zinc-400 transition hover:text-white sm:text-right"
+                >
+                  Ver inbox →
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/app/comprar"
+                  className="mf-btn mf-btn-primary h-11 rounded-2xl px-6 text-sm"
+                >
+                  Fazer primeiro pedido
+                </Link>
+                <p className="text-center text-xs text-zinc-600 sm:text-right">
+                  O OTP aparece aqui no instante em que chega
+                </p>
+              </>
+            )}
+          </div>
+        </section>
+
+        <aside className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:col-span-5 xl:grid-cols-1">
+          {DESTINATIONS.map((d) => (
+            <Link
+              key={d.href}
+              href={d.href}
+              className="mf-panel group flex items-center gap-3 p-4 transition hover:border-white/20 hover:bg-white/[0.05]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-base text-zinc-300 transition group-hover:border-white/20 group-hover:text-white">
+                {d.icon}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-white">{d.title}</p>
+                <p className="truncate text-xs text-zinc-500">{d.desc}</p>
+              </div>
+              <span className="text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-white">
+                →
+              </span>
+            </Link>
+          ))}
+        </aside>
+      </div>
+
+      {/* Ticker de serviços — uma faixa, não grade de cards */}
+      <section className="mf-panel overflow-hidden">
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-white">Em alta agora</h2>
+          <Link href="/app/comprar" className="text-xs text-zinc-500 hover:text-white">
+            Ver catálogo
+          </Link>
+        </div>
+        <div className="flex gap-0 overflow-x-auto">
+          {quick.map((s, i) => (
+            <Link
+              key={s.code}
+              href="/app/comprar"
+              className={`group flex min-w-[180px] flex-1 items-center gap-3 px-5 py-4 transition hover:bg-white/[0.04] ${
+                i > 0 ? "border-l border-white/[0.06]" : ""
+              }`}
+            >
+              <ServiceIcon code={s.code} name={s.name} size={18} className="h-9 w-9 rounded-xl" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">{s.name}</p>
+                <p className="text-xs text-zinc-500">
+                  {formatBRL(s.price)}
+                  <span className="text-zinc-600"> · OTP</span>
+                </p>
+              </div>
+              <span className="ml-auto text-zinc-600 opacity-0 transition group-hover:opacity-100 group-hover:text-white">
+                →
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Atividade */}
+      <section className="mf-panel">
+        <div className="flex items-center justify-between px-5 py-4">
+          <h2 className="text-sm font-semibold text-white">Pedidos recentes</h2>
+          <Link href="/app/pedidos" className="text-xs text-zinc-500 hover:text-white">
+            Ver todos
+          </Link>
+        </div>
+        {recent.length === 0 ? (
+          <div className="border-t border-white/[0.06] px-5 py-12 text-center text-sm text-zinc-500">
+            Nenhum pedido ainda. Comece pelo catálogo.
+          </div>
+        ) : (
+          <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
+            {recent.map((order) => {
+              const otp = safeOtp(order.otpJson);
+              const last = otp[otp.length - 1];
+              return (
+                <div
+                  key={order.id}
+                  className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ServiceIcon
+                      code={order.serviceCode}
+                      name={order.serviceName}
+                      size={16}
+                      className="h-9 w-9 rounded-xl"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-white">
+                        {order.serviceName}
+                      </p>
+                      <p className="truncate text-xs text-zinc-500">
+                        {order.email || "Aguardando e-mail…"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 pl-12 sm:pl-0">
+                    {last ? (
+                      <>
+                        <code className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-sm tracking-widest text-white">
+                          {last.code}
+                        </code>
+                        <CopyButton value={last.code} />
+                      </>
+                    ) : (
+                      <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200">
+                        Aguardando
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** Slots escuros com glow — diferente das caixinhas brancas do concorrente */
+function OtpSlots({ code }: { code: string | null }) {
+  const digits = code
+    ? code.replace(/\s/g, "").slice(0, 8).split("")
+    : Array.from({ length: 6 }, () => "");
+  const mid = Math.ceil(digits.length / 2);
+
+  return (
+    <>
+      {digits.map((d, i) => (
+        <span key={i} className="contents">
+          {i === mid && digits.length > 3 ? (
+            <span className="px-0.5 text-xl font-light text-zinc-600 sm:px-1" aria-hidden>
+              ·
+            </span>
+          ) : null}
+          <span
+            className={`flex h-12 w-10 items-center justify-center rounded-2xl border font-mono text-xl font-semibold sm:h-14 sm:w-12 sm:rounded-[18px] sm:text-2xl ${
+              d
+                ? "border-white/20 bg-gradient-to-b from-white/15 to-white/[0.04] text-white shadow-[0_0_24px_rgba(255,255,255,0.08),inset_0_1px_0_rgba(255,255,255,0.2)]"
+                : "border-white/10 bg-white/[0.03] text-zinc-700"
+            }`}
+          >
+            {d || "·"}
+          </span>
+        </span>
+      ))}
+    </>
+  );
+}
+
+function safeOtp(json: string): Otp[] {
+  try {
+    return JSON.parse(json || "[]");
+  } catch {
+    return [];
+  }
+}
