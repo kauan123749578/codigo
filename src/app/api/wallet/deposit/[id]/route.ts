@@ -1,40 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getPayment } from "@/lib/mercadopago";
-import { creditWallet } from "@/lib/wallet";
+import { getTichuPix, hasTichuPay } from "@/lib/tichupay";
+import { markDepositPaid, serializeDeposit } from "@/lib/deposits";
 
 type Params = { params: Promise<{ id: string }> };
-
-async function markPaid(depositId: string, userId: string, amount: number, mpStatus: string) {
-  return prisma.$transaction(async (tx) => {
-    const current = await tx.deposit.findUnique({ where: { id: depositId } });
-    if (!current || current.status === "paid") return current;
-
-    const updated = await tx.deposit.update({
-      where: { id: depositId },
-      data: { status: "paid", mpStatus, paidAt: new Date() },
-    });
-
-    const wallet = await tx.wallet.update({
-      where: { userId },
-      data: { balance: { increment: amount } },
-    });
-
-    await tx.walletTransaction.create({
-      data: {
-        userId,
-        type: "deposit",
-        amount,
-        balanceAfter: wallet.balance,
-        description: "Depósito PIX confirmado",
-        referenceId: depositId,
-      },
-    });
-
-    return updated;
-  });
-}
 
 export async function GET(_req: Request, { params }: Params) {
   const session = await auth();
@@ -50,36 +20,36 @@ export async function GET(_req: Request, { params }: Params) {
     return NextResponse.json({ error: "Depósito não encontrado" }, { status: 404 });
   }
 
-  if (deposit.status === "pending" && deposit.mpPaymentId) {
-    if (
-      process.env.MERCADOPAGO_ACCESS_TOKEN &&
-      !deposit.mpPaymentId.startsWith("mock_")
-    ) {
-      try {
-        const payment = await getPayment(deposit.mpPaymentId);
-        if (payment.status === "approved") {
-          deposit = (await markPaid(
-            deposit.id,
-            session.user.id,
-            deposit.amount,
-            payment.status
-          ))!;
-        } else if (payment.status) {
-          deposit = await prisma.deposit.update({
-            where: { id: deposit.id },
-            data: { mpStatus: payment.status },
-          });
-        }
-      } catch {
-        // keep pending
+  if (
+    deposit.status === "pending" &&
+    deposit.mpPaymentId &&
+    !deposit.mpPaymentId.startsWith("mock_") &&
+    hasTichuPay()
+  ) {
+    try {
+      const pix = await getTichuPix(deposit.mpPaymentId);
+      if (pix.status === "paid" && Math.round(pix.amountReais * 100) >= deposit.amount) {
+        deposit = (await markDepositPaid(deposit.id, pix.status)) ?? deposit;
+      } else if (pix.status === "expired" || pix.status === "cancelled") {
+        deposit = await prisma.deposit.update({
+          where: { id: deposit.id },
+          data: { status: pix.status, mpStatus: pix.status },
+        });
+      } else if (pix.status !== deposit.mpStatus) {
+        deposit = await prisma.deposit.update({
+          where: { id: deposit.id },
+          data: { mpStatus: pix.status },
+        });
       }
+    } catch {
+      // mantém pendente; o webhook ainda pode confirmar
     }
   }
 
-  return NextResponse.json({ deposit });
+  return NextResponse.json({ deposit: serializeDeposit(deposit) });
 }
 
-/** Confirma depósito mock (dev) ou força sync */
+/** Confirma depósito de teste quando não há TichuPay configurado */
 export async function POST(_req: Request, { params }: Params) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -95,21 +65,12 @@ export async function POST(_req: Request, { params }: Params) {
   }
 
   if (deposit.status === "paid") {
-    return NextResponse.json({ deposit });
+    return NextResponse.json({ deposit: serializeDeposit(deposit) });
   }
 
-  // Só permite confirmar mock sem MP token
-  if (
-    !process.env.MERCADOPAGO_ACCESS_TOKEN ||
-    deposit.mpPaymentId?.startsWith("mock_")
-  ) {
-    const updated = await markPaid(
-      deposit.id,
-      session.user.id,
-      deposit.amount,
-      "approved"
-    );
-    return NextResponse.json({ deposit: updated });
+  if (deposit.mpPaymentId?.startsWith("mock_")) {
+    const updated = await markDepositPaid(deposit.id, "paid");
+    return NextResponse.json({ deposit: serializeDeposit(updated ?? deposit) });
   }
 
   return NextResponse.json(

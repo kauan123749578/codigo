@@ -23,7 +23,8 @@ Abra [http://localhost:3000](http://localhost:3000).
 ## Variáveis
 
 - `OTPGMAIL_API_KEY` — chave do fornecedor (sem ela, modo demo)
-- `MERCADOPAGO_ACCESS_TOKEN` — PIX real (sem ela, PIX mock + botão confirmar)
+- `TICHUPAY_API_KEY` — PIX real via [TichuPay](https://tichupay.com/docs) (sem ela, PIX de teste + botão confirmar)
+- `TICHUPAY_WEBHOOK_SECRET` — valida a assinatura HMAC do webhook
 - `VND_BRL_RATE` — VND por 1 BRL (ex.: 4800)
 - `DEFAULT_MARKUP_PERCENT` — markup inicial (ex.: 40)
 
@@ -40,8 +41,8 @@ NEXTAUTH_SECRET=um-segredo-longo-e-aleatorio
 AUTH_SECRET=o-mesmo-segredo
 OTPGMAIL_API_KEY=og_xxx
 OTPGMAIL_BASE_URL=https://otpgmail.net
-MERCADOPAGO_ACCESS_TOKEN=APP_USR_xxx
-MERCADOPAGO_WEBHOOK_SECRET=
+TICHUPAY_API_KEY=tichu_live_xxx
+TICHUPAY_WEBHOOK_SECRET=
 VND_BRL_RATE=4800
 DEFAULT_MARKUP_PERCENT=40
 ADMIN_EMAIL=admin@mailflow.app
@@ -50,7 +51,7 @@ ADMIN_PASSWORD=troque-essa-senha
 
 A Railway injeta `PORT` sozinha. No primeiro start o app aplica o schema (`prisma db push`) e faz o seed só se o banco estiver vazio.
 
-Webhook do Mercado Pago: `https://SEU-APP.up.railway.app/api/wallet/webhook`
+Webhook da TichuPay: o app envia `webhook_url` em cada PIX automaticamente (`https://SEU-APP.up.railway.app/api/wallet/webhook`). Se quiser, cadastre a mesma URL em Dashboard / Integracoes / Webhooks e copie o secret para `TICHUPAY_WEBHOOK_SECRET`.
 
 ## Fluxo
 

@@ -166,8 +166,9 @@ export function BackgroundPlanet({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const wrap = wrapRef.current;
-    if (!canvas || !wrap) return;
+    const wrapEl = wrapRef.current;
+    if (!canvas || !wrapEl) return;
+    const wrap: HTMLDivElement = wrapEl;
 
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;

@@ -5,7 +5,13 @@ import QRCode from "qrcode";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAppConfig } from "@/lib/config";
-import { createMockPixPayment, createPixPayment } from "@/lib/mercadopago";
+import {
+  createMockPix,
+  createTichuPix,
+  hasTichuPay,
+  publicWebhookUrl,
+} from "@/lib/tichupay";
+import { serializeDeposit } from "@/lib/deposits";
 import { fromCentavos, toCentavos } from "@/lib/format";
 
 const schema = z.object({
@@ -14,7 +20,7 @@ const schema = z.object({
 
 export async function POST(req: Request) {
   const session = await auth();
-  if (!session?.user?.id || !session.user.email) {
+  if (!session?.user?.id) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
   }
 
@@ -32,62 +38,65 @@ export async function POST(req: Request) {
       );
     }
 
-    const idempotencyKey = randomUUID();
     const deposit = await prisma.deposit.create({
       data: {
         userId: session.user.id,
         amount: centavos,
         status: "pending",
-        idempotencyKey,
+        idempotencyKey: randomUUID(),
       },
     });
 
-    let pix;
-    if (process.env.MERCADOPAGO_ACCESS_TOKEN) {
-      pix = await createPixPayment({
-        amountReais: fromCentavos(centavos),
-        description: `MailFlow — crédito R$ ${fromCentavos(centavos).toFixed(2)}`,
-        email: session.user.email,
-        externalReference: deposit.id,
-      });
+    const reais = fromCentavos(centavos);
+    let pix: {
+      id: string;
+      status: string;
+      pixCopyPaste: string | null;
+      qrCodeBase64: string | null;
+    };
+
+    if (hasTichuPay()) {
+      try {
+        pix = await createTichuPix({
+          amountReais: reais,
+          description: `MailFlow - saldo R$ ${reais.toFixed(2).replace(".", ",")}`,
+          externalId: deposit.id,
+          webhookUrl: publicWebhookUrl(),
+          customer: { id: session.user.id, name: session.user.name || undefined },
+        });
+      } catch (error) {
+        await prisma.deposit.update({
+          where: { id: deposit.id },
+          data: { status: "cancelled", mpStatus: "gateway_error" },
+        });
+        console.error("TichuPay create error", error);
+        return NextResponse.json(
+          { error: "Não foi possível gerar o PIX agora. Tente de novo em instantes." },
+          { status: 502 }
+        );
+      }
     } else {
-      pix = createMockPixPayment({
-        amountReais: fromCentavos(centavos),
-        externalReference: deposit.id,
-      });
+      pix = createMockPix({ amountReais: reais, externalId: deposit.id });
     }
 
     let qrBase64 = pix.qrCodeBase64;
-    if (!qrBase64 && pix.qrCode) {
-      qrBase64 = await QRCode.toDataURL(pix.qrCode, { margin: 1, width: 280 });
-      // strip data URL prefix for consistency with MP
-      if (qrBase64.startsWith("data:")) {
-        qrBase64 = qrBase64.split(",")[1] || qrBase64;
-      }
+    if (!qrBase64 && pix.pixCopyPaste) {
+      const dataUrl = await QRCode.toDataURL(pix.pixCopyPaste, { margin: 1, width: 280 });
+      qrBase64 = dataUrl.split(",")[1] || dataUrl;
     }
 
     const updated = await prisma.deposit.update({
       where: { id: deposit.id },
       data: {
-        mpPaymentId: pix.paymentId,
+        mpPaymentId: pix.id,
         mpStatus: pix.status,
-        pixQrCode: pix.qrCode,
+        pixQrCode: pix.pixCopyPaste,
         pixQrCodeBase64: qrBase64,
-        pixCopyPaste: pix.qrCode,
+        pixCopyPaste: pix.pixCopyPaste,
       },
     });
 
-    return NextResponse.json({
-      deposit: {
-        id: updated.id,
-        amount: updated.amount,
-        status: updated.status,
-        pixQrCode: updated.pixQrCode,
-        pixQrCodeBase64: updated.pixQrCodeBase64,
-        pixCopyPaste: updated.pixCopyPaste,
-        mock: !process.env.MERCADOPAGO_ACCESS_TOKEN,
-      },
-    });
+    return NextResponse.json({ deposit: serializeDeposit(updated) });
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json({ error: "Valor inválido" }, { status: 400 });
