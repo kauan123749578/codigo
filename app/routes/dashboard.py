@@ -1646,6 +1646,114 @@ def api_dashboard_panel(
     )
 
 
+@router.get("/api/dashboard/views-diag")
+def api_dashboard_views_diag(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Compara a resposta crua da Meta com o que o painel soma. Sem token."""
+    from app.security import decrypt_secret
+    from celery_app.tasks.insights import _account_uses_unified_login
+    from core.meta_instagram import fetch_media_insights, probe_graph_get
+
+    row = db.execute(
+        select(PublishLog, InstagramAccount)
+        .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
+        .options(selectinload(InstagramAccount.meta_app))
+        .where(
+            InstagramAccount.user_id == user.id,
+            InstagramAccount.provider == "meta",
+            PublishLog.status == "success",
+            PublishLog.content_type == "reel",
+            PublishLog.media_id.is_not(None),
+            PublishLog.media_id != "",
+        )
+        .order_by(desc(PublishLog.created_at))
+        .limit(1)
+    ).first()
+    if not row:
+        return JSONResponse(
+            {"ok": False, "reason": "Nenhum Reel com media_id para este usuário."},
+            headers={"Cache-Control": "no-store"},
+        )
+    log_row, account = row
+    token = decrypt_secret(account.encrypted_meta_access_token) or ""
+    unified = _account_uses_unified_login(account)
+    proxy = (account.proxy or "").strip() or None
+    media_id = str(log_row.media_id or "")
+    ig_user_id = str(account.meta_ig_user_id or "").strip()
+    processed = None
+    processed_error = None
+    if token:
+        try:
+            processed = fetch_media_insights(token, media_id, proxy=proxy, unified=unified)
+        except Exception as exc:
+            processed_error = str(exc)[:400]
+            if token:
+                processed_error = processed_error.replace(token, "[token]")
+    raw_views = probe_graph_get(
+        token,
+        f"{media_id}/insights",
+        {"metric": "views", "period": "lifetime"},
+        proxy=proxy,
+        unified=unified,
+    ) if token else {"ok": False, "error_message": "token ausente"}
+    raw_views_reach = probe_graph_get(
+        token,
+        f"{media_id}/insights",
+        {"metric": "views,reach", "period": "lifetime"},
+        proxy=proxy,
+        unified=unified,
+    ) if token else {"ok": False, "error_message": "token ausente"}
+    raw_likes = probe_graph_get(
+        token,
+        media_id,
+        {"fields": "id,like_count,comments_count,media_type,media_product_type"},
+        proxy=proxy,
+        unified=unified,
+    ) if token else {"ok": False, "error_message": "token ausente"}
+    permissions = probe_graph_get(
+        token,
+        "me/permissions",
+        {},
+        proxy=proxy,
+        unified=unified,
+    ) if token else {"ok": False, "error_message": "token ausente"}
+    account_views = None
+    if token and ig_user_id:
+        account_views = probe_graph_get(
+            token,
+            f"{ig_user_id}/insights",
+            {"metric": "views", "period": "day", "metric_type": "total_value"},
+            proxy=proxy,
+            unified=unified,
+        )
+    return JSONResponse(
+        {
+            "ok": True,
+            "user_id": user.id,
+            "account_id": account.id,
+            "account_status": account.status,
+            "unified": unified,
+            "has_token": bool(token),
+            "has_ig_user_id": bool(ig_user_id),
+            "media_id_len": len(media_id),
+            "media_id_digits": media_id.isdigit(),
+            "stored_play_count": log_row.play_count,
+            "stored_like_count": log_row.like_count,
+            "insights_fetched": bool(log_row.insights_fetched_at),
+            "raw_media_views": raw_views,
+            "raw_media_views_reach": raw_views_reach,
+            "raw_media_fields": raw_likes,
+            "permissions": permissions,
+            "raw_account_views": account_views,
+            "processed": processed,
+            "processed_error": processed_error,
+        },
+        headers={"Cache-Control": "no-store, max-age=0, must-revalidate"},
+    )
+
+
 @router.get("/analytics")
 def analytics_page():
     """Aba Analytics removida da navegação."""

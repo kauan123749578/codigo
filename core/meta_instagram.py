@@ -1192,6 +1192,78 @@ def fetch_media_insights(
     }
 
 
+def _scrub_graph_text(text: str, token: str) -> str:
+    cleaned = str(text or "")
+    if token:
+        cleaned = cleaned.replace(token, "[token]")
+    return cleaned[:500]
+
+
+def probe_graph_get(
+    access_token: str,
+    path: str,
+    params: dict,
+    *,
+    proxy: str | None = None,
+    unified: bool = False,
+) -> dict:
+    """Consulta Graph e devolve status/erro/dados, sem o token."""
+    token = (access_token or "").strip()
+    host = _graph_host_for(unified=unified)
+    safe_params = {key: value for key, value in params.items() if key != "access_token"}
+    request_meta = {
+        "host": host,
+        "version": _graph_version(),
+        "path": path,
+        "params": safe_params,
+    }
+    try:
+        with meta_proxy_scope(proxy):
+            host_arg = host if unified else None
+            with meta_graph_host_scope(host_arg):
+                response = _http(
+                    "GET",
+                    _graph_url(path, host=host_arg),
+                    params={**params, "access_token": token},
+                    timeout=30,
+                )
+    except Exception as exc:
+        return {
+            "ok": False,
+            "request": request_meta,
+            "error_message": _scrub_graph_text(str(exc), token),
+        }
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    error = payload.get("error") if isinstance(payload, dict) else None
+    data = payload.get("data") if isinstance(payload, dict) else None
+    fields = {}
+    if isinstance(payload, dict):
+        for key in ("id", "like_count", "comments_count", "media_type", "media_product_type", "username"):
+            if key in payload:
+                fields[key] = payload.get(key)
+    parsed = _parse_insights_payload(payload if isinstance(payload, dict) else {})
+    return {
+        "ok": bool(response.ok) and not error,
+        "http": response.status_code,
+        "request": request_meta,
+        "error_code": error.get("code") if isinstance(error, dict) else None,
+        "error_subcode": error.get("error_subcode") if isinstance(error, dict) else None,
+        "error_type": error.get("type") if isinstance(error, dict) else None,
+        "error_message": _scrub_graph_text(
+            str(error.get("message") or "") if isinstance(error, dict) else "",
+            token,
+        )
+        or None,
+        "parsed": parsed,
+        "data": data if isinstance(data, list) else None,
+        "fields": fields,
+        "permissions": payload.get("data") if path.endswith("permissions") else None,
+    }
+
+
 def fetch_media_permalink(
     access_token: str,
     media_id: str,
