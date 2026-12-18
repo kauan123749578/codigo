@@ -355,9 +355,69 @@ export async function getPhoneCountries(code: string): Promise<{
   }
 }
 
+export type PhoneProvider = {
+  key: string;
+  priceVnd: number;
+  stock: number;
+  rank?: string;
+  lowStock?: boolean;
+};
+
+export async function getPhoneProviders(code: string, iso: string): Promise<PhoneProvider[]> {
+  if (!hasProviderApiKey()) {
+    const { countries } = demoPhoneCountries(code);
+    const c = countries.find((x) => x.iso === iso);
+    if (!c) return [];
+    return [
+      { key: "demo-1", priceVnd: c.priceVnd, stock: Math.floor(c.stock * 0.5), rank: "good" },
+      { key: "demo-2", priceVnd: c.priceVnd, stock: Math.floor(c.stock * 0.3), rank: "good" },
+      { key: "demo-3", priceVnd: Math.round(c.priceVnd * 0.8), stock: 0, rank: "fair", lowStock: true },
+    ];
+  }
+  try {
+    const json = await providerRequest<{ data: { providers: PhoneProvider[] } }>(
+      `/v1/phone/services/${encodeURIComponent(code)}/countries/${encodeURIComponent(iso)}/providers`
+    );
+    return json.data.providers || [];
+  } catch {
+    return [];
+  }
+}
+
+export type ProviderPhoneOrder = {
+  id: string;
+  status: string;
+  phone: string | null;
+  code: string | null;
+  codes?: string[];
+  canCancel?: boolean;
+  priceVnd?: number;
+  refundVnd?: number;
+  expiresAt?: number | null;
+  [key: string]: unknown;
+};
+
+export async function getPhoneOrder(id: string): Promise<ProviderPhoneOrder | null> {
+  if (!hasProviderApiKey() || id.startsWith("ph-demo-")) return null;
+  const json = await providerRequest<{ data: ProviderPhoneOrder }>(
+    `/v1/phone/orders/${encodeURIComponent(id)}`
+  );
+  return json.data;
+}
+
+export async function cancelPhoneOrder(id: string): Promise<ProviderPhoneOrder | null> {
+  if (!hasProviderApiKey() || id.startsWith("ph-demo-")) return null;
+  const json = await providerRequest<{ data: ProviderPhoneOrder }>(
+    `/v1/phone/orders/${encodeURIComponent(id)}/cancel`,
+    { method: "POST" }
+  );
+  return json.data;
+}
+
 export async function createPhoneOrder(input: {
   service: string;
   country: string;
+  provider?: string;
   maxPriceVnd?: number;
   quantity?: number;
   idempotencyKey: string;
@@ -370,6 +430,7 @@ export async function createPhoneOrder(input: {
       body: JSON.stringify({
         service: input.service,
         country: input.country,
+        provider: input.provider || undefined,
         maxPriceVnd: input.maxPriceVnd,
         quantity: input.quantity ?? 1,
         wait: true,

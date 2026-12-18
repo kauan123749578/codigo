@@ -7,10 +7,12 @@ import { vndToBrlCentavos } from "@/lib/pricing";
 import {
   createPhoneOrder,
   getPhoneCountries,
+  getPhoneProviders,
   getPhoneServices,
   OtpGmailError,
 } from "@/lib/otpgmail-shop";
 import { chargeAndRecordShopOrder } from "@/lib/shop-purchase";
+import { syncOpenPhoneOrders } from "@/lib/phone-orders";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: Request) {
@@ -21,8 +23,19 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const service = searchParams.get("service");
+  const country = searchParams.get("country");
   const q = searchParams.get("q") || undefined;
   const config = await getAppConfig();
+
+  if (service && country) {
+    const providers = await getPhoneProviders(service, country);
+    return NextResponse.json({
+      providers: providers.map((p) => ({
+        ...p,
+        priceBrlCentavos: vndToBrlCentavos(p.priceVnd, config),
+      })),
+    });
+  }
 
   if (service) {
     const data = await getPhoneCountries(service);
@@ -40,12 +53,15 @@ export async function GET(req: Request) {
     });
   }
 
-  const services = await getPhoneServices(q);
-  const orders = await prisma.shopOrder.findMany({
-    where: { userId: session.user.id, kind: "phone" },
-    orderBy: { createdAt: "desc" },
-    take: 40,
-  });
+  if (searchParams.get("orders") === "1") {
+    await syncOpenPhoneOrders(session.user.id);
+    return NextResponse.json({ orders: await listOrders(session.user.id) });
+  }
+
+  const [services] = await Promise.all([
+    getPhoneServices(q),
+    syncOpenPhoneOrders(session.user.id),
+  ]);
 
   return NextResponse.json({
     services: services.map((s) => ({
@@ -54,18 +70,31 @@ export async function GET(req: Request) {
         ? vndToBrlCentavos(s.fromPriceVnd, config)
         : null,
     })),
-    orders: orders.map((o) => ({
-      ...o,
-      payload: JSON.parse(o.payloadJson || "{}"),
-    })),
+    orders: await listOrders(session.user.id),
   });
+}
+
+async function listOrders(userId: string) {
+  const orders = await prisma.shopOrder.findMany({
+    where: { userId, kind: "phone" },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+  return orders.map((o) => ({
+    id: o.id,
+    title: o.title,
+    status: o.status,
+    priceBrl: o.priceBrl,
+    createdAt: o.createdAt.toISOString(),
+    payload: JSON.parse(o.payloadJson || "{}"),
+  }));
 }
 
 const buySchema = z.object({
   service: z.string().min(1),
   country: z.string().min(2),
+  provider: z.string().optional(),
   maxPriceVnd: z.number().int().positive().optional(),
-  quantity: z.number().int().min(1).max(20).default(1),
 });
 
 export async function POST(req: Request) {
@@ -83,18 +112,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "País indisponível" }, { status: 404 });
     }
 
-    const qty = body.quantity;
-    const unit = vndToBrlCentavos(country.priceVnd, config);
-    const total = unit * qty;
-    const idempotencyKey = randomUUID();
+    let costVnd = country.priceVnd;
+    if (body.provider) {
+      const providers = await getPhoneProviders(body.service, body.country);
+      const provider = providers.find((p) => p.key === body.provider);
+      if (!provider) {
+        return NextResponse.json({ error: "Opção indisponível, escolha outra" }, { status: 409 });
+      }
+      costVnd = provider.priceVnd;
+    }
 
+    const price = vndToBrlCentavos(costVnd, config);
+    const wallet = await prisma.wallet.findUnique({ where: { userId: session.user.id } });
+    if (!wallet || wallet.balance < price) {
+      return NextResponse.json({ error: "Saldo insuficiente" }, { status: 402 });
+    }
+
+    const idempotencyKey = randomUUID();
     let providerData: Record<string, unknown> | Record<string, unknown>[];
     try {
       providerData = await createPhoneOrder({
         service: body.service,
         country: body.country,
-        maxPriceVnd: body.maxPriceVnd ?? country.priceVnd,
-        quantity: qty,
+        provider: body.provider,
+        maxPriceVnd: costVnd,
+        quantity: 1,
         idempotencyKey,
       });
     } catch (e) {
@@ -104,21 +146,24 @@ export async function POST(req: Request) {
       throw e;
     }
 
-    const first = Array.isArray(providerData) ? providerData[0] : providerData;
+    const first = (Array.isArray(providerData) ? providerData[0] : providerData) as {
+      id?: string;
+      status?: string;
+    };
     try {
       const order = await chargeAndRecordShopOrder({
         userId: session.user.id,
         kind: "phone",
-        title: `SMS · ${countries.service.name} · ${country.name} ×${qty}`,
-        quantity: qty,
-        priceBrl: total,
-        costVnd: country.priceVnd * qty,
+        title: `SMS · ${countries.service.name} · ${country.name}`,
+        quantity: 1,
+        priceBrl: price,
+        costVnd,
         idempotencyKey,
-        providerOrderId: String((first as { id?: string })?.id || ""),
-        status: String((first as { status?: string })?.status || "waiting"),
-        payload: providerData,
+        providerOrderId: String(first?.id || ""),
+        status: String(first?.status || "waiting"),
+        payload: first,
       });
-      return NextResponse.json({ order: { ...order, payload: providerData } });
+      return NextResponse.json({ order: { ...order, payload: first } });
     } catch {
       return NextResponse.json({ error: "Saldo insuficiente" }, { status: 402 });
     }
