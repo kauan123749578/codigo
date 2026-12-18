@@ -40,6 +40,9 @@
 {% if ok == 'demo_set' %}
 <div class="alert alert-ok">Posts de hoje do demo atualizados.</div>
 {% endif %}
+{% if ok == 'demo_profile' %}
+<div class="alert alert-ok">Perfil do demo atualizado.</div>
+{% endif %}
 {% if ok == 'demo_deleted' %}
 <div class="alert alert-ok">Usuário demo removido.</div>
 {% endif %}
@@ -84,6 +87,9 @@
 {% endif %}
 {% if error == 'demo_missing' %}
 <div class="alert alert-error">Usuário demo não encontrado.</div>
+{% endif %}
+{% if error == 'demo_username' %}
+<div class="alert alert-error">Não deu para trocar o @ — use 3 a 30 letras, números, ponto ou _, e um @ que ainda não exista.</div>
 {% endif %}
 {% if error == 'demo_avatar' %}
 <div class="alert alert-error">Não deu para salvar a foto — use .jpg, .png ou .webp.</div>
@@ -235,7 +241,6 @@
   {% endif %}
 </div>
 
-{% if is_owner %}
 <div class="og-glass-card" style="margin-bottom:16px;padding:18px" id="admin-demo-marketing">
   <h3 style="margin:0 0 4px;font-size:15px">
     <i data-lucide="sparkles" class="inline-icon"></i> Marketing — usuários demo no Top do Dia
@@ -305,11 +310,25 @@
             </span>
             {% endif %}
           </td>
-          <td><strong>@{{ d.username }}</strong> <span class="og-badge badge-yellow">Demo</span></td>
-          <td class="og-muted">{{ d.display_name or '—' }}</td>
+          <td>
+            <div style="display:flex;gap:6px;align-items:center">
+              <span class="og-muted">@</span>
+              <input type="text" name="username" form="demo-profile-{{ d.id }}" value="{{ d.username }}"
+                     maxlength="30" required pattern="[A-Za-z0-9._@]{3,31}" style="width:150px">
+              <span class="og-badge badge-yellow">Demo</span>
+            </div>
+          </td>
+          <td>
+            <input type="text" name="display_name" form="demo-profile-{{ d.id }}" value="{{ d.display_name or '' }}"
+                   maxlength="80" placeholder="Nome" style="width:140px">
+          </td>
           <td>{{ row.posts_today }}</td>
           <td>
             <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center">
+              <form method="post" action="/admin/demo/{{ d.id }}/profile" id="demo-profile-{{ d.id }}">
+                <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+                <button type="submit" class="btn btn-sm">Salvar perfil</button>
+              </form>
               <form method="post" action="/admin/demo/{{ d.id }}/avatar" enctype="multipart/form-data"
                     style="display:flex;gap:4px;align-items:center">
                 <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
@@ -347,7 +366,6 @@
   <p class="muted" style="margin:0;font-size:12px">Nenhum demo ainda — gere alguns acima e abra o Dashboard → Top do Dia.</p>
   {% endif %}
 </div>
-{% endif %}
 
 <div class="og-glass-card" style="margin-bottom:16px;padding:18px">
   <h3 style="margin:0 0 4px;font-size:15px">

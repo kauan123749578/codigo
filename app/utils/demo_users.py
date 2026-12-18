@@ -1,6 +1,6 @@
 """Usuários demo para marketing (Top do Dia / prints).
 
-Só o owner cria: User(is_demo) + InstagramAccount fictícia + PublishLog success
+Admins criam: User(is_demo) + InstagramAccount fictícia + PublishLog success
 no dia BRT atual — o rank conta esses posts.
 """
 from __future__ import annotations
@@ -329,6 +329,42 @@ def grow_demo_posts_tick(db: Session) -> dict:
     if added_total or seeded:
         clear_rank_cache()
     return {"demos": len(demos), "added": added_total, "seeded": seeded}
+
+
+_DEMO_USERNAME_RE = re.compile(r"^[a-z0-9._]{3,30}$")
+
+
+def update_demo_profile(
+    db: Session,
+    user_id: int,
+    *,
+    username: str | None = None,
+    display_name: str | None = None,
+) -> User:
+    """Troca @ e nome do demo. LookupError se não for demo; ValueError se o @ não servir."""
+    user = db.get(User, user_id)
+    if not user or not getattr(user, "is_demo", False):
+        raise LookupError("Usuário demo não encontrado")
+
+    uname = (username or "").strip().lstrip("@").lower()
+    if uname and uname != user.username:
+        if not _DEMO_USERNAME_RE.match(uname):
+            raise ValueError("Use 3 a 30 letras, números, ponto ou _.")
+        taken = db.scalar(
+            select(User.id).where(User.username == uname, User.id != user.id)
+        )
+        if taken:
+            raise ValueError("Esse @ já está em uso.")
+        user.username = uname
+        for acc in db.scalars(
+            select(InstagramAccount).where(InstagramAccount.user_id == user.id)
+        ):
+            acc.username = f"{uname}_ig"[:40]
+
+    if display_name is not None:
+        name = display_name.strip()[:80]
+        user.display_name = name or None
+    return user
 
 
 def set_demo_avatar(db: Session, user_id: int, file_obj, *, filename: str) -> str:

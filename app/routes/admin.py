@@ -46,6 +46,7 @@ from app.utils.demo_users import (
     make_demo_user,
     set_demo_avatar,
     set_demo_posts_today,
+    update_demo_profile,
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -108,8 +109,8 @@ def admin_dashboard(
     for u in users:
         if not _admin_can_see(admin, u):
             continue
-        # Demos ficam na seção Marketing (owner), não poluem a lista principal
-        if is_owner and getattr(u, "is_demo", False):
+        # Demos ficam na seção Marketing, não poluem a lista principal
+        if getattr(u, "is_demo", False):
             continue
         ig_count = db.scalar(
             select(func.count(InstagramAccount.id)).where(
@@ -160,7 +161,7 @@ def admin_dashboard(
             "email_fail_count": int(email_fail),
         })
 
-    demo_rows = list_demo_users_with_posts(db) if is_owner else []
+    demo_rows = list_demo_users_with_posts(db)
     awaiting_activation = sum(
         1 for r in rows if bool(getattr(r["user"], "must_set_password", False))
     )
@@ -755,7 +756,7 @@ def toggle_user_voice_room(
 @router.post("/demo/create")
 async def admin_demo_create(
     db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
+    admin: User = Depends(get_admin_user),
     display_name: str = Form(""),
     username: str = Form(""),
     posts_today: int = Form(18),
@@ -800,7 +801,7 @@ async def admin_demo_create(
 async def admin_demo_avatar(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
+    admin: User = Depends(get_admin_user),
     avatar: UploadFile | None = File(None),
 ):
     if not avatar or not avatar.filename:
@@ -823,11 +824,40 @@ async def admin_demo_avatar(
     )
 
 
+@router.post("/demo/{user_id}/profile")
+def admin_demo_profile(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_admin_user),
+    username: str = Form(""),
+    display_name: str = Form(""),
+):
+    try:
+        update_demo_profile(db, user_id, username=username, display_name=display_name)
+        db.commit()
+        clear_rank_cache()
+    except LookupError:
+        return RedirectResponse(
+            "/admin?error=demo_missing",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    except ValueError:
+        db.rollback()
+        return RedirectResponse(
+            "/admin?error=demo_username",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    return RedirectResponse(
+        "/admin?ok=demo_profile",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
 @router.post("/demo/{user_id}/boost")
 def admin_demo_boost(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
+    admin: User = Depends(get_admin_user),
     add_posts: int = Form(10),
 ):
     try:
@@ -849,7 +879,7 @@ def admin_demo_boost(
 def admin_demo_set_posts(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
+    admin: User = Depends(get_admin_user),
     posts_today: int = Form(25),
 ):
     try:
@@ -871,7 +901,7 @@ def admin_demo_set_posts(
 def admin_demo_delete(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
+    admin: User = Depends(get_admin_user),
 ):
     if not delete_demo_user(db, user_id):
         return RedirectResponse(
@@ -889,7 +919,7 @@ def admin_demo_delete(
 @router.post("/demo/wipe")
 def admin_demo_wipe(
     db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
+    admin: User = Depends(get_admin_user),
 ):
     n = delete_all_demo_users(db)
     db.commit()
