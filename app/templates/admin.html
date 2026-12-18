@@ -252,7 +252,7 @@
     Teto: {{ demo_posts_max|default(5000) }} posts/dia por demo. Use só para prints/vendas. Não conseguem logar de verdade.
   </p>
   <form method="post" action="/admin/demo/create" enctype="multipart/form-data" class="form-grid"
-        style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:16px">
+        style="display:flex;flex-direction:row;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:16px">
     <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
     <label>Quantidade
       <input type="number" name="count" min="1" max="30" value="5" style="width:90px">
