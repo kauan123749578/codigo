@@ -7,6 +7,7 @@ import { ServiceIcon } from "@/lib/service-icons";
 import { featuredRank } from "@/lib/featured-services";
 import { IconCopyButton } from "@/components/icon-copy-button";
 import { Picker } from "@/components/picker";
+import { OrderMonitor, type MonitorOrder } from "@/components/order-monitor";
 
 type Domain = "gmail.com" | "icloud.com";
 
@@ -19,17 +20,7 @@ type CatalogService = {
   icloud: Offer | null;
 };
 
-type Order = {
-  id: string;
-  serviceCode: string;
-  serviceName: string;
-  domain: string;
-  email: string | null;
-  status: string;
-  priceBrl: number;
-  createdAt: string;
-  otp: Array<{ code: string; receivedAt: number }>;
-};
+type Order = MonitorOrder;
 
 const MAX_QTY = 20;
 
@@ -42,6 +33,12 @@ export default function AlugarCaixaPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const active = orders.find((o) => o.id === activeId) || orders[0] || null;
+
+  function updateOrder(next: Order) {
+    setOrders((list) => list.map((o) => (o.id === next.id ? { ...o, ...next } : o)));
+  }
 
   const loadOrders = useCallback(
     () =>
@@ -93,6 +90,7 @@ export default function AlugarCaixaPage() {
         return;
       }
       const n = data.orders?.length || 0;
+      if (data.orders?.[0]?.id) setActiveId(data.orders[0].id);
       setMsg(n === 1 ? "Caixa alugada! O código aparece aqui quando chegar." : `${n} caixas alugadas!`);
       loadOrders();
     } catch {
@@ -214,6 +212,9 @@ export default function AlugarCaixaPage() {
           </p>
         </aside>
 
+        <div className="min-w-0 space-y-4">
+        <OrderMonitor order={active} onUpdate={updateOrder} />
+
         <section className="mf-panel overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3.5">
             <h2 className="text-sm font-semibold text-white">Pedidos recentes</h2>
@@ -231,7 +232,13 @@ export default function AlugarCaixaPage() {
               {orders.map((o) => {
                 const last = o.otp[o.otp.length - 1];
                 return (
-                  <li key={o.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <li
+                    key={o.id}
+                    onClick={() => setActiveId(o.id)}
+                    className={`flex cursor-pointer flex-wrap items-center gap-3 px-4 py-3 transition hover:bg-white/[0.03] ${
+                      active?.id === o.id ? "bg-white/[0.04]" : ""
+                    }`}
+                  >
                     <ServiceIcon code={o.serviceCode} name={o.serviceName} size={14} className="h-8 w-8 rounded-lg" />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 text-sm text-white">
@@ -271,6 +278,7 @@ export default function AlugarCaixaPage() {
             </ul>
           )}
         </section>
+        </div>
       </div>
     </div>
   );
