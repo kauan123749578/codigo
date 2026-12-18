@@ -28,7 +28,29 @@ export type CatalogService = {
     available: boolean;
   } | null;
   warehouses: CatalogWarehouse[];
+  /** Quantos códigos uma caixa recebe, ex.: "Vários · 24h · Ilimitado" */
+  otpPolicy: string;
 };
+
+type ProviderOffer = NonNullable<ProviderService["offers"]>[number];
+
+function offerPolicy(o: ProviderOffer) {
+  if (o.rules?.maxCodes && o.rules.windowMinutes) {
+    return `${o.rules.maxCodes} e-mails · ${o.rules.windowMinutes} min`;
+  }
+  if (o.fee) return o.fee.maxHours ? `Vários · ${o.fee.maxHours}h` : "Vários";
+  if (!o.maxCodes) return "Ilimitado";
+  return `${o.maxCodes} ${o.maxCodes === 1 ? "código" : "códigos"}`;
+}
+
+/** Pedidos usam warehouse 99, que começa pelo armazém padrão (mais barato com estoque). */
+function otpPolicy(offers: ProviderService["offers"]) {
+  const gmail = (offers || []).filter((o) => o.domain === "gmail.com" && o.stock > 0);
+  const offer =
+    gmail.find((o) => o.isDefault) ??
+    [...gmail].sort((a, b) => a.price - b.price)[0];
+  return offer ? offerPolicy(offer) : "Ilimitado";
+}
 
 async function loadCatalogServices(): Promise<CatalogService[]> {
   let raw: ProviderService[] = [];
@@ -84,6 +106,7 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
           }
         : null,
       warehouses,
+      otpPolicy: otpPolicy(s.offers),
     };
   });
 
@@ -96,7 +119,7 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
 /** Cache curto — evita bater no provider a cada request/poll. */
 export const getCatalogServices = unstable_cache(
   loadCatalogServices,
-  ["zayon-catalog-flat-service-price"],
+  ["zayon-catalog-otp-policy-v3"],
   { revalidate: 30 }
 );
 

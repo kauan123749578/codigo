@@ -14,15 +14,30 @@ model User {
   passwordHash String
   role         String   @default("user") // user | admin
   level        Int      @default(0)
+  notificationsReadAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  wallet       Wallet?
-  orders       Order[]
-  shopOrders   ShopOrder[]
-  deposits     Deposit[]
-  apiKeys      ApiKey[]
-  transactions WalletTransaction[]
+  wallet        Wallet?
+  orders        Order[]
+  shopOrders    ShopOrder[]
+  deposits      Deposit[]
+  apiKeys       ApiKey[]
+  transactions  WalletTransaction[]
+  notifications Notification[]
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String? // null = enviada para todos
+  kind      String   @default("admin") // admin | system
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 model Wallet {

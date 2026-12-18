@@ -28,6 +28,7 @@ type CatalogService = {
   gmail: Offer;
   icloud: Offer | null;
   warehouses?: CatalogWarehouse[];
+  otpPolicy?: string;
 };
 
 type SortKey = "featured" | "name" | "gmailStock" | "icloudStock";
@@ -201,6 +202,7 @@ export default function ComprarPage() {
                   <th className="px-3 py-3 text-right">Preço iCloud</th>
                   <SortTh label="Estoque Gmail" active={sort.key === "gmailStock"} dir={sort.dir} onClick={() => toggleSort("gmailStock")} className="text-right" />
                   <SortTh label="Estoque iCloud" active={sort.key === "icloudStock"} dir={sort.dir} onClick={() => toggleSort("icloudStock")} className="text-right" />
+                  <th className="px-3 py-3 text-right">Códigos OTP</th>
                   <th className="px-3 py-3 text-right">Comprar</th>
                   <th className="px-4 py-3 text-left">Atualizado</th>
                 </tr>
@@ -235,6 +237,9 @@ export default function ComprarPage() {
                       <td className="px-3 py-3 text-right">
                         {s.icloud ? <StockChip value={s.icloud.stock} tone="violet" /> : <Dash />}
                       </td>
+                      <td className="px-3 py-3 text-right">
+                        <OtpPolicy value={s.otpPolicy || "Ilimitado"} />
+                      </td>
                       <td className="px-3 py-3">
                         <div className="flex justify-end gap-1.5">
                           <BuyButton
@@ -261,7 +266,7 @@ export default function ComprarPage() {
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-sm text-zinc-500">
+                    <td colSpan={9} className="px-4 py-10 text-center text-sm text-zinc-500">
                       Nenhum serviço encontrado.
                     </td>
                   </tr>
@@ -309,6 +314,20 @@ function StockChip({ value, tone }: { value: number; tone: "green" | "violet" })
   return (
     <span className={`inline-flex rounded-md border px-2 py-0.5 font-mono text-xs ${cls}`}>
       {value.toLocaleString("pt-BR")}
+    </span>
+  );
+}
+
+function OtpPolicy({ value }: { value: string }) {
+  const parts = value.split(" · ");
+  return (
+    <span className="whitespace-nowrap text-xs">
+      {parts.map((part, i) => (
+        <span key={i}>
+          {i > 0 && <span className="text-zinc-600"> · </span>}
+          <span className={part === "Ilimitado" ? "text-violet-300" : "text-emerald-300"}>{part}</span>
+        </span>
+      ))}
     </span>
   );
 }

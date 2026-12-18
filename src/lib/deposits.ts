@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { formatBRL } from "./format";
 
 /** Credita o depósito uma única vez, mesmo com webhook e polling chegando juntos */
 export async function markDepositPaid(depositId: string, gatewayStatus: string) {
@@ -25,6 +26,15 @@ export async function markDepositPaid(depositId: string, gatewayStatus: string) 
         balanceAfter: wallet.balance,
         description: "Depósito PIX confirmado",
         referenceId: depositId,
+      },
+    });
+
+    await tx.notification.create({
+      data: {
+        userId: current.userId,
+        kind: "system",
+        title: "Recarga confirmada",
+        body: `Recarga confirmada: +${formatBRL(current.amount)} adicionados ao seu saldo.`,
       },
     });
 

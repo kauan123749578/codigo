@@ -32,6 +32,10 @@ export type ProviderService = {
     domain: string;
     price: number;
     stock: number;
+    maxCodes?: number | null;
+    rules?: { windowMinutes?: number; maxCodes?: number | null } | null;
+    fee?: { freeHours?: number; paidPct?: number; maxHours?: number | null } | null;
+    isDefault?: boolean;
   }>;
 };
 

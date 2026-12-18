@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatBRL } from "@/lib/format";
+import { AdminNotifications } from "@/components/admin-notifications";
 
 type AdminUser = {
   id: string;
@@ -28,7 +29,7 @@ type AdminSale = {
 };
 
 export default function AdminPage() {
-  const [tab, setTab] = useState<"vendas" | "usuarios" | "config">("vendas");
+  const [tab, setTab] = useState<"vendas" | "usuarios" | "notificacoes" | "config">("vendas");
   const [markupPercent, setMarkupPercent] = useState(40);
   const [vndToBrlRate, setVndToBrlRate] = useState(4800);
   const [minDepositBrl, setMinDepositBrl] = useState(2000);
@@ -145,6 +146,7 @@ export default function AdminPage() {
           [
             ["vendas", "Vendas"],
             ["usuarios", "Usuários"],
+            ["notificacoes", "Notificações"],
             ["config", "Configuração"],
           ] as const
         ).map(([id, label]) => (
@@ -225,6 +227,8 @@ export default function AdminPage() {
           </div>
         </div>
       ) : null}
+
+      {!loading && tab === "notificacoes" ? <AdminNotifications /> : null}
 
       {!loading && tab === "config" ? (
         <div className="space-y-4">
