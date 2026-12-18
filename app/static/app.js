@@ -4532,7 +4532,7 @@
     const filter = connectedAccountFolderFilter();
     const query = (search && search.value ? search.value : "").trim().toLowerCase().replace(/^@+/, "");
     const rows = document.querySelectorAll("tr[data-account-id]");
-    let visible = 0;
+    const matched = [];
     document.querySelectorAll(".acc-folder-chip").forEach((chip) => {
       chip.classList.toggle("is-on", String(chip.getAttribute("data-filter")) === String(filter));
     });
@@ -4545,10 +4545,61 @@
         const hay = (row.getAttribute("data-search") || row.textContent || "").toLowerCase();
         show = hay.includes(query);
       }
-      row.classList.toggle("is-hidden-folder", !show);
-      if (show) visible += 1;
+      if (show) matched.push(row);
+      else row.classList.add("is-hidden-folder");
     });
-    if (emptySearch) emptySearch.hidden = !(query && visible === 0 && rows.length);
+    if (emptySearch) emptySearch.hidden = !(query && matched.length === 0 && rows.length);
+
+    const key = `${filter}|${query}`;
+    if (accPagerState.key !== key) {
+      accPagerState.key = key;
+      accPagerState.page = 1;
+    }
+    const pages = Math.max(1, Math.ceil(matched.length / ACC_PAGE_SIZE));
+    accPagerState.page = Math.min(Math.max(1, accPagerState.page), pages);
+    const from = (accPagerState.page - 1) * ACC_PAGE_SIZE;
+    const to = from + ACC_PAGE_SIZE;
+    matched.forEach((row, i) => {
+      row.classList.toggle("is-hidden-folder", i < from || i >= to);
+    });
+    renderAccountsPager(matched.length, pages, from, Math.min(to, matched.length));
+  }
+
+  const ACC_PAGE_SIZE = 20;
+  const accPagerState = { key: null, page: 1 };
+
+  function renderAccountsPager(total, pages, from, to) {
+    const nav = document.getElementById("acc-pager");
+    if (!nav) return;
+    if (pages <= 1) {
+      nav.hidden = true;
+      nav.innerHTML = "";
+      return;
+    }
+    const cur = accPagerState.page;
+    const nums = new Set([1, pages, cur - 1, cur, cur + 1]);
+    const list = Array.from(nums).filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+    let html = `<span class="acc-pager__info">${from + 1}–${to} de ${total}</span>`;
+    html += `<button type="button" class="acc-pager__btn" data-acc-page="${cur - 1}"${cur <= 1 ? " disabled" : ""} aria-label="Página anterior">‹</button>`;
+    let last = 0;
+    list.forEach((n) => {
+      if (n - last > 1) html += `<span class="acc-pager__gap">…</span>`;
+      html += `<button type="button" class="acc-pager__btn${n === cur ? " is-on" : ""}" data-acc-page="${n}">${n}</button>`;
+      last = n;
+    });
+    html += `<button type="button" class="acc-pager__btn" data-acc-page="${cur + 1}"${cur >= pages ? " disabled" : ""} aria-label="Próxima página">›</button>`;
+    nav.innerHTML = html;
+    nav.hidden = false;
+    if (nav.dataset.bound !== "1") {
+      nav.dataset.bound = "1";
+      nav.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-acc-page]");
+        if (!btn || btn.disabled) return;
+        accPagerState.page = parseInt(btn.dataset.accPage, 10) || 1;
+        filterConnectedAccounts();
+        document.querySelector(".acc-accounts-panel")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      });
+    }
   }
 
   function bindConnectedAccountSearch() {

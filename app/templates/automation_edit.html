@@ -72,12 +72,12 @@
       </label>
     </fieldset>
     <fieldset>
-      <legend>Repetir playlist <span class="muted">(loop)</span></legend>
+      <legend>Repetir playlist automaticamente <span class="muted">(loop)</span></legend>
       <label class="checkbox-row">
         <input type="checkbox" name="loop_enabled" value="1" {% if automation.loop_enabled %}checked{% endif %}>
-        Quando acabar o último vídeo, voltar a postar do primeiro
+        Quando acabar o último vídeo, reiniciar sozinha e voltar a postar do primeiro
       </label>
-      <label>Quantas vezes repetir
+      <label>Quantas vezes reiniciar
         <input type="number" name="loop_max" min="0" max="1000" value="{{ automation.loop_max or 0 }}">
         <span class="muted" style="display:block;margin-top:4px;font-size:12px">
           0 = repete sem parar.{% if automation.loop_enabled %} Repetições feitas: {{ automation.loop_count or 0 }}{% if automation.loop_max %} de {{ automation.loop_max }}{% endif %}.{% endif %}

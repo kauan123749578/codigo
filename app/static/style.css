@@ -2335,6 +2335,32 @@ tr.is-acc-selected td { background: rgba(255, 255, 255, 0.04); }
 }
 .acc-drag-handle:active { cursor: grabbing; }
 tr.is-hidden-folder { display: none; }
+.acc-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 14px 4px 2px;
+}
+.acc-pager[hidden] { display: none; }
+.acc-pager__info { margin-right: auto; font-size: 12px; color: var(--muted); }
+.acc-pager__btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.acc-pager__btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
+.acc-pager__btn.is-on { background: #fff; border-color: #fff; color: #000; font-weight: 600; }
+.acc-pager__btn:disabled { opacity: 0.35; cursor: default; }
+.acc-pager__gap { color: var(--muted); font-size: 12px; padding: 0 2px; }
 .admin-kpi-row { margin-bottom: 16px; }
 
 /* Profile preview */

@@ -237,18 +237,6 @@
         </label>
       </fieldset>
 
-      <fieldset class="humanize-fieldset" style="margin-top:14px">
-        <legend>Repetir playlist <span class="muted">(loop)</span></legend>
-        <label class="checkbox-row" style="margin-bottom:8px">
-          <input type="checkbox" name="loop_enabled" value="1">
-          Quando acabar o último vídeo, voltar a postar do primeiro
-        </label>
-        <label>Quantas vezes repetir
-          <input type="number" name="loop_max" min="0" max="1000" value="0">
-          <span class="muted" style="display:block;margin-top:4px;font-size:12px">0 = repete sem parar. Ex.: 2 → passa a playlist inteira mais 2 vezes e depois conclui.</span>
-        </label>
-      </fieldset>
-
       <fieldset class="calendar-fieldset" id="interval-start-wrap" style="margin-top:14px">
         <legend>Começar a partir de</legend>
         <p class="muted" style="margin:0 0 8px;font-size:12px">
@@ -301,6 +289,18 @@
         </span>
       </label>
     </div>
+
+      <fieldset class="humanize-fieldset" id="loop-fieldset" style="margin-top:14px">
+        <legend>Repetir playlist automaticamente <span class="muted">(loop)</span></legend>
+        <label class="checkbox-row" style="margin-bottom:8px">
+          <input type="checkbox" name="loop_enabled" value="1">
+          Quando acabar o último vídeo, reiniciar sozinha e voltar a postar do primeiro
+        </label>
+        <label>Quantas vezes reiniciar
+          <input type="number" name="loop_max" min="0" max="1000" value="0">
+          <span class="muted" style="display:block;margin-top:4px;font-size:12px">0 = repete sem parar. Ex.: 2 → passa a playlist inteira mais 2 vezes e depois conclui.</span>
+        </label>
+      </fieldset>
   </section>
 
   <section class="form-section">
