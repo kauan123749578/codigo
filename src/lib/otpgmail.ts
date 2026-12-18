@@ -49,12 +49,36 @@ class OtpGmailError extends Error {
   retryAfterSec: number | null;
 
   constructor(status: number, error: ApiError) {
-    super(error.message || error.code || "OTPGmail error");
+    super(customerMessage(error));
+    if (error.message && error.message !== this.message) {
+      console.warn(`[otpgmail] ${error.code || status}: ${error.message}`);
+    }
     this.status = status;
     this.code = error.code || "PROVIDER_ERROR";
     this.retryable = Boolean(error.retryable);
     this.retryAfterSec = error.retryAfterSec ?? null;
   }
+}
+
+const UNAVAILABLE = "Serviço temporariamente indisponível. Tente novamente em alguns minutos.";
+
+/** O fornecedor responde em vietnamita; o cliente só vê português. */
+function customerMessage(error: ApiError) {
+  const code = (error.code || "").toUpperCase();
+  const raw = error.message || "";
+  if (code.includes("BALANCE") || /số dư|so du|insufficient/i.test(raw)) {
+    return UNAVAILABLE;
+  }
+  if (code.includes("STOCK") || /hết hàng|het hang|out of stock/i.test(raw)) {
+    return "Sem estoque no momento. Tente outro país ou serviço.";
+  }
+  if (code.includes("RATE") || code === "TOO_MANY_REQUESTS") {
+    return "Muitas tentativas. Aguarde alguns segundos e tente de novo.";
+  }
+  if (!raw || /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(raw)) {
+    return UNAVAILABLE;
+  }
+  return raw;
 }
 
 function getApiKey() {

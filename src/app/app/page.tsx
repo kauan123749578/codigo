@@ -17,33 +17,6 @@ const QUICK_CODES = [
   { match: "claude", name: "Claude", fallbackCode: "acz" },
 ] as const;
 
-const DESTINATIONS = [
-  {
-    href: "/app/comprar",
-    title: "Comprar OTP",
-    desc: "Gmail e iCloud por serviço",
-    icon: "⚡",
-  },
-  {
-    href: "/app/gmail-temp",
-    title: "Gmail aquecido",
-    desc: "Conta + senha + cookies",
-    icon: "✉",
-  },
-  {
-    href: "/app/sms",
-    title: "Números SMS",
-    desc: "Número na hora",
-    icon: "⌁",
-  },
-  {
-    href: "/app/inbox",
-    title: "Inbox",
-    desc: "Todos os códigos recebidos",
-    icon: "◎",
-  },
-] as const;
-
 export default async function OverviewPage() {
   const session = await auth();
   const userId = session!.user.id;
@@ -59,8 +32,17 @@ export default async function OverviewPage() {
     createdAt: true,
   } as const;
 
-  const [wallet, recent, otpOrders, catalog, orderCount, waitingCount] =
-    await Promise.all([
+  const [
+    wallet,
+    recent,
+    otpOrders,
+    catalog,
+    orderCount,
+    waitingCount,
+    user,
+    otpSpent,
+    shopSpent,
+  ] = await Promise.all([
       prisma.wallet.findUnique({
         where: { userId },
         select: { balance: true, reserved: true },
@@ -80,7 +62,21 @@ export default async function OverviewPage() {
       getCatalogServices(),
       prisma.order.count({ where: { userId } }),
       prisma.order.count({ where: { userId, status: "waiting_code" } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } }),
+      prisma.order.aggregate({
+        where: { userId, NOT: { status: "cancelled" } },
+        _sum: { priceBrl: true },
+      }),
+      prisma.shopOrder.aggregate({
+        where: { userId, NOT: { status: "cancelled" } },
+        _sum: { priceBrl: true },
+      }),
     ]);
+  const totalSpent = (otpSpent._sum.priceBrl ?? 0) + (shopSpent._sum.priceBrl ?? 0);
+  const memberSince = user?.createdAt
+    ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(user.createdAt)
+    : "—";
+  const lastOrder = recent[0] ?? null;
 
   const balance = wallet?.balance ?? 0;
   const reserved = wallet?.reserved ?? 0;
@@ -279,34 +275,59 @@ export default async function OverviewPage() {
           </div>
         </section>
 
-        <aside className="mf-panel flex flex-col xl:col-span-4">
-          <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
-            <h2 className="text-sm font-semibold text-white">Atalhos</h2>
-            <Link href="/app/comprar" className="text-xs text-zinc-500 hover:text-white">
-              Catálogo
-            </Link>
+        <aside className="mf-panel flex flex-col p-5 xl:col-span-4">
+          <div className="flex items-center justify-between">
+            <h2
+              className="text-lg font-semibold text-white"
+              style={{ fontFamily: "var(--font-syne), sans-serif" }}
+            >
+              Resumo
+            </h2>
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500">
+              Sua conta
+            </span>
           </div>
-          <div className="flex flex-1 flex-col">
-            {DESTINATIONS.map((d, i) => (
-              <Link
-                key={d.href}
-                href={d.href}
-                className={`group flex items-center gap-3 px-5 py-4 transition hover:bg-white/[0.04] ${
-                  i > 0 ? "border-t border-white/[0.06]" : ""
-                }`}
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-base text-zinc-300 transition group-hover:border-white/20 group-hover:text-white">
-                  {d.icon}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-white">{d.title}</p>
-                  <p className="truncate text-xs text-zinc-500">{d.desc}</p>
-                </div>
-                <span className="text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-white">
-                  →
-                </span>
-              </Link>
-            ))}
+
+          <dl className="mt-4 divide-y divide-white/[0.06] text-sm">
+            <SummaryRow label="Preço por OTP" value="R$ 2,00" />
+            <SummaryRow label="Gasto total" value={formatBRL(totalSpent)} />
+            <SummaryRow
+              label="Último pedido"
+              value={lastOrder ? lastOrder.serviceName : "Nenhum ainda"}
+            />
+            <SummaryRow label="Cliente desde" value={memberSince} mono />
+          </dl>
+
+          <div className="mt-4 flex items-end justify-between">
+            <span className="text-sm text-zinc-400">Saldo</span>
+            <span
+              className="text-3xl font-bold tracking-tight text-white"
+              style={{ fontFamily: "var(--font-syne), sans-serif" }}
+            >
+              {formatBRL(balance)}
+            </span>
+          </div>
+          <p className="mt-1 text-right text-xs text-zinc-500">
+            Dá para {Math.floor(balance / 200)} código{Math.floor(balance / 200) === 1 ? "" : "s"}
+          </p>
+
+          <div className="mt-4 flex flex-col gap-2">
+            <Link
+              href="/app/comprar"
+              className="mf-btn mf-btn-primary h-11 w-full rounded-xl text-sm"
+            >
+              Comprar código →
+            </Link>
+            <OpenBalanceButton className="mf-btn mf-btn-secondary h-10 w-full rounded-xl text-sm">
+              Adicionar saldo via PIX
+            </OpenBalanceButton>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-600">
+            <Link href="/app/historico" className="transition hover:text-white">
+              Ver histórico
+            </Link>
+            <span>PIX instantâneo</span>
           </div>
         </aside>
       </div>
@@ -434,6 +455,25 @@ function OtpSlots({ code }: { code: string | null }) {
         </span>
       ))}
     </>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <dt className="text-zinc-400">{label}</dt>
+      <dd className={`truncate font-semibold text-white ${mono ? "font-mono text-[13px]" : ""}`}>
+        {value}
+      </dd>
+    </div>
   );
 }
 
