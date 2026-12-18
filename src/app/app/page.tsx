@@ -6,16 +6,7 @@ import { ServiceIcon } from "@/lib/service-icons";
 import { CopyButton } from "@/components/copy-button";
 import { OpenBalanceButton } from "@/components/open-balance-button";
 import { MailFlowStar } from "@/components/mailflow-logo";
-import { getCatalogServices } from "@/lib/services-catalog";
-
 type Otp = { code: string; receivedAt: number };
-
-const QUICK_CODES = [
-  { match: "instagram", name: "Instagram", fallbackCode: "ig" },
-  { match: "discord", name: "Discord", fallbackCode: "ds" },
-  { match: "tiktok", name: "TikTok", fallbackCode: "lf" },
-  { match: "claude", name: "Claude", fallbackCode: "acz" },
-] as const;
 
 export default async function OverviewPage() {
   const session = await auth();
@@ -36,7 +27,6 @@ export default async function OverviewPage() {
     wallet,
     recent,
     otpOrders,
-    catalog,
     orderCount,
     waitingCount,
     user,
@@ -59,7 +49,6 @@ export default async function OverviewPage() {
         take: 24,
         select: orderSelect,
       }),
-      getCatalogServices(),
       prisma.order.count({ where: { userId } }),
       prisma.order.count({ where: { userId, status: "waiting_code" } }),
       prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } }),
@@ -106,18 +95,6 @@ export default async function OverviewPage() {
   codesFeed.sort((a, b) => b.at - a.at);
   const latest = codesFeed[0] || null;
   const hasCode = Boolean(latest?.code);
-
-  const quick = QUICK_CODES.map((item) => {
-    const s = catalog.find((service) =>
-      service.name.toLowerCase().includes(item.match)
-    );
-    return {
-      ...item,
-      code: s?.code || item.fallbackCode,
-      price: s?.gmail.priceBrlCentavos ?? 200,
-      available: s?.gmail.available ?? false,
-    };
-  });
 
   const now = new Date();
   const hour = Number(
@@ -331,39 +308,6 @@ export default async function OverviewPage() {
           </div>
         </aside>
       </div>
-
-      {/* Ticker de serviços — uma faixa, não grade de cards */}
-      <section className="mf-panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-white">Em alta agora</h2>
-          <Link href="/app/comprar" className="text-xs text-zinc-500 hover:text-white">
-            Ver catálogo
-          </Link>
-        </div>
-        <div className="flex gap-0 overflow-x-auto">
-          {quick.map((s, i) => (
-            <Link
-              key={s.code}
-              href="/app/comprar"
-              className={`group flex min-w-[180px] flex-1 items-center gap-3 px-5 py-4 transition hover:bg-white/[0.04] ${
-                i > 0 ? "border-l border-white/[0.06]" : ""
-              }`}
-            >
-              <ServiceIcon code={s.code} name={s.name} size={18} className="h-9 w-9 rounded-xl" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">{s.name}</p>
-                <p className="text-xs text-zinc-500">
-                  {formatBRL(s.price)}
-                  <span className="text-zinc-600"> · OTP</span>
-                </p>
-              </div>
-              <span className="ml-auto text-zinc-600 opacity-0 transition group-hover:opacity-100 group-hover:text-white">
-                →
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
 
       {/* Atividade */}
       <section className="mf-panel">
