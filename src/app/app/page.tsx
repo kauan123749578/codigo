@@ -12,59 +12,20 @@ export default async function OverviewPage() {
   const userId = session!.user.id;
   const firstName = (session!.user.name || "aí").split(" ")[0];
 
-  const orderSelect = {
-    id: true,
-    serviceCode: true,
-    serviceName: true,
-    email: true,
-    otpJson: true,
-    status: true,
-    createdAt: true,
-  } as const;
-
-  const [
-    wallet,
-    recent,
-    otpOrders,
-    orderCount,
-    waitingCount,
-    user,
-    otpSpent,
-    shopSpent,
-  ] = await Promise.all([
-      prisma.wallet.findUnique({
-        where: { userId },
-        select: { balance: true, reserved: true },
-      }),
-      prisma.order.findMany({
-        where: { userId },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: orderSelect,
-      }),
-      prisma.order.findMany({
-        where: { userId, NOT: { otpJson: "[]" } },
-        orderBy: { createdAt: "desc" },
-        take: 24,
-        select: orderSelect,
-      }),
-      prisma.order.count({ where: { userId } }),
-      prisma.order.count({ where: { userId, status: "waiting_code" } }),
-      prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } }),
-      prisma.order.aggregate({
-        where: { userId, NOT: { status: "cancelled" } },
-        _sum: { priceBrl: true },
-      }),
-      prisma.shopOrder.aggregate({
-        where: { userId, NOT: { status: "cancelled" } },
-        _sum: { priceBrl: true },
-      }),
-    ]);
-  const totalSpent = (otpSpent._sum.priceBrl ?? 0) + (shopSpent._sum.priceBrl ?? 0);
-  const memberSince = user?.createdAt
-    ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(user.createdAt)
-    : "—";
-  const lastOrder = recent[0] ?? null;
+  const [wallet, otpOrders, orderCount, waitingCount] = await Promise.all([
+    prisma.wallet.findUnique({
+      where: { userId },
+      select: { balance: true, reserved: true },
+    }),
+    prisma.order.findMany({
+      where: { userId, NOT: { otpJson: "[]" } },
+      orderBy: { createdAt: "desc" },
+      take: 24,
+      select: { otpJson: true },
+    }),
+    prisma.order.count({ where: { userId } }),
+    prisma.order.count({ where: { userId, status: "waiting_code" } }),
+  ]);
 
   const balance = wallet?.balance ?? 0;
   const reserved = wallet?.reserved ?? 0;
@@ -143,84 +104,7 @@ export default async function OverviewPage() {
         ))}
       </div>
 
-      <DashboardMonitor />
-
-      <section className="mf-panel grid gap-x-8 p-5 lg:grid-cols-2">
-          <div className="flex items-center justify-between lg:col-span-2">
-            <h2
-              className="text-lg font-semibold text-white"
-              style={{ fontFamily: "var(--font-syne), sans-serif" }}
-            >
-              Resumo
-            </h2>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500">
-              Sua conta
-            </span>
-          </div>
-
-          <dl className="mt-4 divide-y divide-white/[0.06] text-sm">
-            <SummaryRow label="Preço por OTP" value="R$ 2,00" />
-            <SummaryRow label="Gasto total" value={formatBRL(totalSpent)} />
-            <SummaryRow
-              label="Último pedido"
-              value={lastOrder ? lastOrder.serviceName : "Nenhum ainda"}
-            />
-            <SummaryRow label="Cliente desde" value={memberSince} mono />
-          </dl>
-
-          <div className="flex flex-col">
-          <div className="mt-4 flex items-end justify-between">
-            <span className="text-sm text-zinc-400">Saldo</span>
-            <span
-              className="text-3xl font-bold tracking-tight text-white"
-              style={{ fontFamily: "var(--font-syne), sans-serif" }}
-            >
-              {formatBRL(balance)}
-            </span>
-          </div>
-          <p className="mt-1 text-right text-xs text-zinc-500">
-            Dá para {Math.floor(balance / 200)} código{Math.floor(balance / 200) === 1 ? "" : "s"}
-          </p>
-
-          <div className="mt-4 flex flex-col gap-2">
-            <Link
-              href="/app/comprar"
-              className="mf-btn mf-btn-primary h-11 w-full rounded-xl text-sm"
-            >
-              Comprar código →
-            </Link>
-            <OpenBalanceButton className="mf-btn mf-btn-secondary h-10 w-full rounded-xl text-sm">
-              Adicionar saldo via PIX
-            </OpenBalanceButton>
-          </div>
-          </div>
-
-          <div className="mt-4 flex items-center justify-between border-t lg:col-span-2 border-white/[0.06] pt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-600">
-            <Link href="/app/historico" className="transition hover:text-white">
-              Ver histórico
-            </Link>
-            <span>PIX instantâneo</span>
-          </div>
-      </section>
-    </div>
-  );
-}
-
-function SummaryRow({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-2.5">
-      <dt className="text-zinc-400">{label}</dt>
-      <dd className={`truncate font-semibold text-white ${mono ? "font-mono text-[13px]" : ""}`}>
-        {value}
-      </dd>
+      <DashboardMonitor balance={balance} />
     </div>
   );
 }
