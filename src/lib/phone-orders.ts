@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import { creditWallet } from "./wallet";
-import { cancelPhoneOrder, getPhoneOrder, type ProviderPhoneOrder } from "./otpgmail-shop";
+import { cancelPhoneOrder, getPhoneOrder, nextPhoneCode, type ProviderPhoneOrder } from "./otpgmail-shop";
 
 const OPEN = ["pending", "waiting", "received"];
 const REFUNDED = ["cancelled", "expired", "failed"];
@@ -64,6 +64,23 @@ export async function syncOpenPhoneOrders(userId: string) {
       }
     })
   );
+}
+
+/** Pede outro SMS no mesmo número (grátis no fornecedor, sem cobrança aqui). */
+export async function requestNextPhoneCode(userId: string, orderId: string) {
+  const order = await prisma.shopOrder.findFirst({
+    where: { id: orderId, userId, kind: "phone" },
+  });
+  if (!order) return { error: "Pedido não encontrado", status: 404 };
+  const payload = JSON.parse(order.payloadJson || "{}") as ProviderPhoneOrder;
+  if (order.status !== "received" || !payload.canRequestNextCode) {
+    return { error: "Este número não aceita outro código agora", status: 409 };
+  }
+  if (!order.providerOrderId) return { error: "Pedido sem número", status: 409 };
+
+  const remote = await nextPhoneCode(order.providerOrderId);
+  if (remote) await applyPhoneState(order, remote);
+  return { ok: true };
 }
 
 export async function cancelUserPhoneOrder(userId: string, orderId: string) {

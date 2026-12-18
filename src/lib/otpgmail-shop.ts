@@ -414,6 +414,15 @@ export async function cancelPhoneOrder(id: string): Promise<ProviderPhoneOrder |
   return json.data;
 }
 
+export async function nextPhoneCode(id: string): Promise<ProviderPhoneOrder | null> {
+  if (!hasProviderApiKey() || id.startsWith("ph-demo-")) return null;
+  const json = await providerRequest<{ data: ProviderPhoneOrder }>(
+    `/v1/phone/orders/${encodeURIComponent(id)}/next`,
+    { method: "POST" }
+  );
+  return json.data;
+}
+
 export async function createPhoneOrder(input: {
   service: string;
   country: string;

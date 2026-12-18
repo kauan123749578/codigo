@@ -8,10 +8,18 @@ import { featuredRank } from "@/lib/featured-services";
 import { Picker } from "@/components/picker";
 import { OpenBalanceButton } from "@/components/open-balance-button";
 import { OrderMonitor, type MonitorOrder } from "@/components/order-monitor";
+import { WarehousePicker, type PickerWarehouse } from "@/components/warehouse-picker";
+import { warehouseLabel, warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
 
 type Domain = "gmail.com" | "icloud.com";
 type Offer = { priceBrlCentavos: number; stock: number; available: boolean };
-type CatalogService = { code: string; name: string; gmail: Offer; icloud: Offer | null };
+type CatalogService = {
+  code: string;
+  name: string;
+  gmail: Offer;
+  icloud: Offer | null;
+  warehouses: PickerWarehouse[];
+};
 
 export function DashboardMonitor({ balance }: { balance: number }) {
   const router = useRouter();
@@ -21,6 +29,7 @@ export function DashboardMonitor({ balance }: { balance: number }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [pickedWh, setPickedWh] = useState<SelectableWarehouse>(99);
 
   useEffect(() => {
     fetch("/api/orders")
@@ -45,6 +54,8 @@ export function DashboardMonitor({ balance }: { balance: number }) {
   const price = offer?.priceBrlCentavos ?? 0;
   const missing = Math.max(0, price - balance);
   const label = domain === "icloud.com" ? "iCloud" : "Gmail";
+  const whStock = service ? warehouseStock(service.warehouses, domain, pickedWh) : null;
+  const warehouse: SelectableWarehouse = whStock && whStock > 0 ? pickedWh : 99;
 
   async function buy() {
     if (!service || !offer) return;
@@ -54,7 +65,7 @@ export function DashboardMonitor({ balance }: { balance: number }) {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service: service.code, domain, quantity: 1 }),
+        body: JSON.stringify({ service: service.code, domain, quantity: 1, warehouse }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -139,6 +150,13 @@ export function DashboardMonitor({ balance }: { balance: number }) {
             />
           </div>
 
+          <WarehousePicker
+            warehouses={service ? service.warehouses : null}
+            domain={domain}
+            value={warehouse}
+            onChange={setPickedWh}
+          />
+
           <p className="mt-auto rounded-lg border border-violet-400/20 bg-violet-500/[0.07] px-3 py-2.5 text-xs leading-relaxed text-violet-200/90">
             Você recebe um e-mail na hora. Use no app e o código aparece no monitor abaixo. Sem
             código em 25 minutos, o valor volta para o seu saldo.
@@ -160,7 +178,7 @@ export function DashboardMonitor({ balance }: { balance: number }) {
 
           <dl className="mt-3 divide-y divide-white/[0.06] text-sm">
             <Row label="Produto" value={service ? `${label} OTP — ${service.name}` : "Escolha um serviço"} />
-            <Row label="Prioridade" value="Padrão" />
+            <Row label="Armazém" value={warehouseLabel(warehouse)} />
             <Row label="Seu saldo" value={formatBRL(balance)} muted />
           </dl>
 

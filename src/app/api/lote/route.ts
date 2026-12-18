@@ -7,6 +7,7 @@ import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { debitWallet, creditWallet } from "@/lib/wallet";
 import { refreshOrders } from "@/lib/api-v1";
+import { warehouseLabel, warehouseStock } from "@/lib/warehouses";
 
 /**
  * Aluguel em volume via POST /v1/orders com quantity alta.
@@ -16,6 +17,7 @@ const schema = z.object({
   service: z.string().min(1),
   domain: z.enum(["gmail.com", "icloud.com"]).default("gmail.com"),
   quantity: z.number().int().min(2).max(200),
+  warehouse: z.union([z.literal(99), z.literal(1), z.literal(4)]).default(99),
 });
 
 export async function GET(req: Request) {
@@ -63,6 +65,7 @@ export async function GET(req: Request) {
       name: s.name,
       gmail: s.gmail,
       icloud: s.icloud,
+      warehouses: s.warehouses,
     })),
     orders: orders.map((o) => ({
       ...o,
@@ -86,7 +89,14 @@ export async function POST(req: Request) {
     }
 
     const offer = body.domain === "icloud.com" ? service.icloud : service.gmail;
-    if (!offer?.available) {
+    const whStock = warehouseStock(service.warehouses, body.domain, body.warehouse);
+    if (whStock === null) {
+      return NextResponse.json(
+        { error: `${warehouseLabel(body.warehouse)} não vende este serviço` },
+        { status: 400 }
+      );
+    }
+    if (!offer?.available || whStock <= 0) {
       return NextResponse.json({ error: "Sem estoque" }, { status: 409 });
     }
 
@@ -133,7 +143,7 @@ export async function POST(req: Request) {
           service: body.service,
           quantity: body.quantity,
           domain: body.domain,
-          warehouse: 99,
+          warehouse: body.warehouse,
           idempotencyKey,
         });
       }

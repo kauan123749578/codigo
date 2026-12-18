@@ -8,6 +8,8 @@ import { featuredRank } from "@/lib/featured-services";
 import { IconCopyButton } from "@/components/icon-copy-button";
 import { Picker } from "@/components/picker";
 import type { MonitorOrder } from "@/components/order-monitor";
+import { WarehousePicker, type PickerWarehouse } from "@/components/warehouse-picker";
+import { warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
 
 type Domain = "gmail.com" | "icloud.com";
 
@@ -18,6 +20,7 @@ type CatalogService = {
   name: string;
   gmail: Offer;
   icloud: Offer | null;
+  warehouses: PickerWarehouse[];
 };
 
 type Order = MonitorOrder;
@@ -65,6 +68,9 @@ export default function AlugarCaixaPage() {
   const service = available.find((s) => s.code === code) || null;
   const offer = service ? (domain === "icloud.com" ? service.icloud : service.gmail) : null;
   const total = offer ? offer.priceBrlCentavos * quantity : 0;
+  const [pickedWh, setPickedWh] = useState<SelectableWarehouse>(99);
+  const whStock = service ? warehouseStock(service.warehouses, domain, pickedWh) : null;
+  const warehouse: SelectableWarehouse = whStock && whStock > 0 ? pickedWh : 99;
 
   async function rent() {
     if (!service || !offer) return;
@@ -75,7 +81,7 @@ export default function AlugarCaixaPage() {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service: service.code, domain, quantity }),
+        body: JSON.stringify({ service: service.code, domain, quantity, warehouse }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -162,6 +168,13 @@ export default function AlugarCaixaPage() {
               onChange={setCode}
             />
           </div>
+
+          <WarehousePicker
+            warehouses={service ? service.warehouses : null}
+            domain={domain}
+            value={warehouse}
+            onChange={setPickedWh}
+          />
 
           <div>
             <p className="mb-1.5 text-xs font-medium text-zinc-400">Quantidade</p>

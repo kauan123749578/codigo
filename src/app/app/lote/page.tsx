@@ -6,10 +6,12 @@ import { ServiceIcon } from "@/lib/service-icons";
 import { featuredRank } from "@/lib/featured-services";
 import { Picker } from "@/components/picker";
 import { IconCopyButton } from "@/components/icon-copy-button";
+import { WarehousePicker, type PickerWarehouse } from "@/components/warehouse-picker";
+import { warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
 
 type Domain = "gmail.com" | "icloud.com";
 type Offer = { priceBrlCentavos: number; stock: number; available: boolean };
-type Svc = { code: string; name: string; gmail: Offer; icloud: Offer | null };
+type Svc = { code: string; name: string; gmail: Offer; icloud: Offer | null; warehouses: PickerWarehouse[] };
 type Lote = {
   id: string;
   title: string;
@@ -34,6 +36,7 @@ export default function LotePage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [result, setResult] = useState<{ lote: Lote; boxes: Box[] } | null>(null);
+  const [pickedWh, setPickedWh] = useState<SelectableWarehouse>(99);
 
   const loadList = useCallback(
     () =>
@@ -74,6 +77,8 @@ export default function LotePage() {
   const service = available.find((s) => s.code === code) || null;
   const offer = service ? (domain === "icloud.com" ? service.icloud : service.gmail) : null;
   const total = offer ? offer.priceBrlCentavos * quantity : 0;
+  const whStock = service ? warehouseStock(service.warehouses, domain, pickedWh) : null;
+  const warehouse: SelectableWarehouse = whStock && whStock > 0 ? pickedWh : 99;
 
   async function buy() {
     if (!service || !offer) return;
@@ -83,7 +88,7 @@ export default function LotePage() {
       const res = await fetch("/api/lote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service: service.code, domain, quantity }),
+        body: JSON.stringify({ service: service.code, domain, quantity, warehouse }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -170,7 +175,6 @@ export default function LotePage() {
                     }`}
                   >
                     @{d}
-                    <span className="block text-[10px] font-normal opacity-70">Armazém automático</span>
                   </button>
                 ))}
               </div>
@@ -204,6 +208,13 @@ export default function LotePage() {
                 onChange={setCode}
               />
             </div>
+
+            <WarehousePicker
+              warehouses={service ? service.warehouses : null}
+              domain={domain}
+              value={warehouse}
+              onChange={setPickedWh}
+            />
 
             <div>
               <p className="mb-1.5 text-xs font-medium text-zinc-400">Quantidade</p>

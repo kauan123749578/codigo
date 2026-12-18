@@ -54,34 +54,44 @@ function otpPolicy(offers: ProviderService["offers"]) {
 
 async function loadCatalogServices(): Promise<CatalogService[]> {
   let raw: ProviderService[] = [];
+  let demoMode = false;
 
   try {
     raw = await getProviderServices();
   } catch {
     // Sem API key ou fornecedor offline — catálogo demo para UI
     raw = getDemoServices();
+    demoMode = true;
   }
 
-  const mapped = raw.map((s) => {
-    const gmailStock = liveStock(s.stock, s.code, "gmail");
-    const icloudStock = s.icloud
-      ? liveStock(s.icloud.stock, s.code, "icloud")
-      : null;
+  // Estoque real do fornecedor nunca é alterado; a oscilação é só para a demo.
+  const stockOf = (base: number, code: string, key: string) =>
+    demoMode ? liveStock(base, code, key) : base;
 
-    const fromOffers: CatalogWarehouse[] = (s.offers || []).map((o) => {
-      const domain = (o.domain === "icloud.com" ? "icloud.com" : "gmail.com") as
-        | "gmail.com"
-        | "icloud.com";
-      const stock = liveStock(o.stock, s.code, `wh-${o.warehouse}-${domain}`);
-      return {
-        id: o.warehouse,
-        domain,
-        stock,
-        priceVnd: o.price,
-        priceBrlCentavos: SERVICE_PRICE_BRL,
-        isDefault: o.warehouse === 99,
-      };
-    });
+  const mapped = raw.map((s) => {
+    const fromOffers: CatalogWarehouse[] = (s.offers || [])
+      .filter((o) => o.domain === "gmail.com" || o.domain === "icloud.com")
+      .map((o) => {
+        const domain = o.domain as "gmail.com" | "icloud.com";
+        return {
+          id: o.warehouse,
+          domain,
+          stock: stockOf(o.stock, s.code, `wh-${o.warehouse}-${domain}`),
+          priceVnd: o.price,
+          priceBrlCentavos: SERVICE_PRICE_BRL,
+          isDefault: Boolean(o.isDefault),
+        };
+      });
+
+    const sumStock = (domain: string) =>
+      fromOffers.filter((w) => w.domain === domain).reduce((n, w) => n + w.stock, 0);
+    const gmailStock =
+      fromOffers.length > 0 ? sumStock("gmail.com") : stockOf(s.stock, s.code, "gmail");
+    const icloudStock = s.icloud
+      ? fromOffers.length > 0
+        ? sumStock("icloud.com")
+        : stockOf(s.icloud.stock, s.code, "icloud")
+      : null;
 
     const warehouses =
       fromOffers.length > 0
@@ -119,7 +129,7 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
 /** Cache curto — evita bater no provider a cada request/poll. */
 export const getCatalogServices = unstable_cache(
   loadCatalogServices,
-  ["zayon-catalog-otp-policy-v3"],
+  ["zayon-catalog-warehouses-v4"],
   { revalidate: 30 }
 );
 
@@ -180,7 +190,7 @@ function demoOffers(
   icloud: { price: number; stock: number } | null
 ): ProviderService["offers"] {
   const offers: NonNullable<ProviderService["offers"]> = [
-    { warehouse: 99, domain: "gmail.com", price, stock: Math.floor(stock * 0.68) },
+    { warehouse: 4, domain: "gmail.com", price, stock: Math.floor(stock * 0.68), isDefault: true },
     { warehouse: 1, domain: "gmail.com", price, stock: Math.floor(stock * 0.2) },
     {
       warehouse: 2,
@@ -192,10 +202,11 @@ function demoOffers(
   if (icloud) {
     offers.push(
       {
-        warehouse: 99,
+        warehouse: 4,
         domain: "icloud.com",
         price: icloud.price,
         stock: Math.floor(icloud.stock * 0.65),
+        isDefault: true,
       },
       {
         warehouse: 1,

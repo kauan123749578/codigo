@@ -41,6 +41,8 @@ type PhonePayload = {
   codes?: string[];
   status?: string;
   canCancel?: boolean;
+  canRequestNextCode?: boolean;
+  waitingNextCode?: boolean;
   service?: { code?: string; name?: string };
   country?: { iso?: string; name?: string; callingCode?: string };
   expiresAt?: number | null;
@@ -221,6 +223,16 @@ export default function SmsPage() {
     const data = await res.json();
     if (!res.ok) setErr(data.error || "Falha ao cancelar");
     else setMsg(data.message || "Número cancelado — valor devolvido ao saldo.");
+    loadOrders();
+  }
+
+  async function nextCode(id: string) {
+    setErr("");
+    setMsg("");
+    const res = await fetch(`/api/phone/${id}/next`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) setErr(data.error || "Falha ao pedir outro código");
+    else setMsg("Pronto! Peça o novo SMS no app — o código aparece aqui em instantes.");
     loadOrders();
   }
 
@@ -484,6 +496,11 @@ export default function SmsPage() {
                               {p.code}
                             </span>
                             <IconCopyButton value={p.code} title="Copiar código" />
+                            {p.waitingNextCode && (
+                              <span className="ml-1 inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" /> novo código…
+                              </span>
+                            )}
                           </div>
                         ) : OPEN.includes(o.status) ? (
                           <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
@@ -505,6 +522,14 @@ export default function SmsPage() {
                             className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-zinc-300 transition hover:border-red-400/40 hover:text-red-300"
                           >
                             Cancelar
+                          </button>
+                        ) : o.status === "received" && p.canRequestNextCode ? (
+                          <button
+                            type="button"
+                            onClick={() => nextCode(o.id)}
+                            className="whitespace-nowrap rounded-lg border border-white/10 px-2.5 py-1 text-xs text-zinc-300 transition hover:border-violet-400/40 hover:text-violet-200"
+                          >
+                            Outro código
                           </button>
                         ) : (
                           <span className="text-zinc-600">—</span>
