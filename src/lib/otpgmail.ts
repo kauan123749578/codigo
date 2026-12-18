@@ -165,7 +165,7 @@ export async function getProviderOrdersStatus(
 ): Promise<ProviderOrder[]> {
   const json = await providerRequest<{ data: ProviderOrder[] }>("/v1/orders/status", {
     method: "POST",
-    body: JSON.stringify({ orderIds }),
+    body: JSON.stringify({ ids: orderIds }),
   });
   return json.data;
 }

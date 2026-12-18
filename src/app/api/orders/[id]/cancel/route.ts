@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { cancelProviderOrder, OtpGmailError } from "@/lib/otpgmail";
-import { creditWallet } from "@/lib/wallet";
+import { cancelAndRefundMailOrder } from "@/lib/mail-orders";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,18 +36,11 @@ export async function POST(_req: Request, { params }: Params) {
       await cancelProviderOrder(order.providerOrderId);
     }
 
-    const updated = await prisma.order.update({
-      where: { id: order.id },
-      data: { status: "cancelled", cancelledAt: new Date() },
-    });
-
-    await creditWallet({
-      userId: session.user.id,
-      amount: order.priceBrl,
-      type: "refund",
-      description: `Cancelamento — ${order.serviceName} (${order.email || "sem email"})`,
-      referenceId: order.id,
-    });
+    const refunded = await cancelAndRefundMailOrder(order);
+    const updated = (await prisma.order.findUnique({ where: { id: order.id } })) ?? order;
+    if (!refunded && updated.status !== "cancelled") {
+      return NextResponse.json({ error: "Pedido não pode ser cancelado" }, { status: 400 });
+    }
 
     return NextResponse.json({
       order: { ...updated, otp: [] },

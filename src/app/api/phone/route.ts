@@ -10,9 +10,10 @@ import {
   getPhoneProviders,
   getPhoneServices,
   OtpGmailError,
+  type ProviderPhoneOrder,
 } from "@/lib/otpgmail-shop";
-import { chargeAndRecordShopOrder } from "@/lib/shop-purchase";
-import { syncOpenPhoneOrders } from "@/lib/phone-orders";
+import { creditWallet, debitWallet } from "@/lib/wallet";
+import { applyPhoneState, syncOpenPhoneOrders } from "@/lib/phone-orders";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: Request) {
@@ -123,12 +124,21 @@ export async function POST(req: Request) {
     }
 
     const price = vndToBrlCentavos(costVnd, config);
-    const wallet = await prisma.wallet.findUnique({ where: { userId: session.user.id } });
-    if (!wallet || wallet.balance < price) {
+    const title = `SMS · ${countries.service.name} · ${country.name}`;
+    const idempotencyKey = randomUUID();
+
+    try {
+      await debitWallet({
+        userId: session.user.id,
+        amount: price,
+        type: "purchase",
+        description: title,
+        referenceId: idempotencyKey,
+      });
+    } catch {
       return NextResponse.json({ error: "Saldo insuficiente" }, { status: 402 });
     }
 
-    const idempotencyKey = randomUUID();
     let providerData: Record<string, unknown> | Record<string, unknown>[];
     try {
       providerData = await createPhoneOrder({
@@ -140,6 +150,13 @@ export async function POST(req: Request) {
         idempotencyKey,
       });
     } catch (e) {
+      await creditWallet({
+        userId: session.user.id,
+        amount: price,
+        type: "refund",
+        description: `Reembolso — falha ao alugar número (${title})`,
+        referenceId: idempotencyKey,
+      });
       if (e instanceof OtpGmailError) {
         return NextResponse.json({ error: e.message }, { status: e.status || 502 });
       }
@@ -150,23 +167,25 @@ export async function POST(req: Request) {
       id?: string;
       status?: string;
     };
-    try {
-      const order = await chargeAndRecordShopOrder({
+    const order = await prisma.shopOrder.create({
+      data: {
         userId: session.user.id,
         kind: "phone",
-        title: `SMS · ${countries.service.name} · ${country.name}`,
+        title,
         quantity: 1,
         priceBrl: price,
         costVnd,
         idempotencyKey,
         providerOrderId: String(first?.id || ""),
-        status: String(first?.status || "waiting"),
-        payload: first,
-      });
-      return NextResponse.json({ order: { ...order, payload: first } });
-    } catch {
-      return NextResponse.json({ error: "Saldo insuficiente" }, { status: 402 });
-    }
+        status: "pending",
+        payloadJson: "{}",
+      },
+    });
+    await applyPhoneState(order, {
+      ...(first as ProviderPhoneOrder),
+      status: String(first?.status || "pending"),
+    });
+    return NextResponse.json({ order: { ...order, status: first?.status, payload: first } });
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });

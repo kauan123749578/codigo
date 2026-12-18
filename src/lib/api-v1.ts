@@ -3,6 +3,7 @@ import type { Order, User } from "@prisma/client";
 import { authenticateApiKey } from "@/lib/api-auth";
 import { getProviderOrder, getProviderOrdersStatus } from "@/lib/otpgmail";
 import { prisma } from "@/lib/prisma";
+import { applyMailOrderState } from "@/lib/mail-orders";
 
 export type ApiErrorBody = {
   code: string;
@@ -110,20 +111,7 @@ async function syncOneFromProvider(order: Order): Promise<Order> {
 
   try {
     const remote = await getProviderOrder(order.providerOrderId);
-    return prisma.order.update({
-      where: { id: order.id },
-      data: {
-        status: remote.status,
-        email: remote.email || order.email,
-        otpJson: JSON.stringify(remote.otp || []),
-        codeDeadlineAt: remote.codeDeadlineAt
-          ? new Date(remote.codeDeadlineAt * 1000)
-          : order.codeDeadlineAt,
-        rentExpiresAt: remote.rentExpiresAt
-          ? new Date(remote.rentExpiresAt * 1000)
-          : order.rentExpiresAt,
-      },
-    });
+    return applyMailOrderState(order, remote);
   } catch {
     return order;
   }
@@ -143,28 +131,17 @@ export async function refreshOrders(orders: Order[]): Promise<Order[]> {
 
   if (waiting.length > 0) {
     try {
-      const remotes = await getProviderOrdersStatus(
-        waiting.map((o) => o.providerOrderId)
-      );
+      const ids = waiting.map((o) => o.providerOrderId);
+      const remotes = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        remotes.push(...(await getProviderOrdersStatus(ids.slice(i, i + 100))));
+      }
       const byProvider = new Map(remotes.map((r) => [r.orderId, r]));
       await Promise.all(
         waiting.map(async (order) => {
           const remote = byProvider.get(order.providerOrderId);
           if (!remote) return;
-          await prisma.order.update({
-            where: { id: order.id },
-            data: {
-              status: remote.status,
-              email: remote.email || order.email,
-              otpJson: JSON.stringify(remote.otp || []),
-              codeDeadlineAt: remote.codeDeadlineAt
-                ? new Date(remote.codeDeadlineAt * 1000)
-                : order.codeDeadlineAt,
-              rentExpiresAt: remote.rentExpiresAt
-                ? new Date(remote.rentExpiresAt * 1000)
-                : order.rentExpiresAt,
-            },
-          });
+          await applyMailOrderState(order, remote);
         })
       );
     } catch {

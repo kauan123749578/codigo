@@ -6,7 +6,7 @@ import {
   serializeOrder,
 } from "@/lib/api-v1";
 import { cancelProviderOrder, OtpGmailError } from "@/lib/otpgmail";
-import { creditWallet } from "@/lib/wallet";
+import { cancelAndRefundMailOrder } from "@/lib/mail-orders";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ id: string }> };
@@ -39,18 +39,13 @@ export async function POST(req: Request, { params }: Params) {
       await cancelProviderOrder(order.providerOrderId);
     }
 
-    const updated = await prisma.order.update({
-      where: { id: order.id },
-      data: { status: "cancelled", cancelledAt: new Date() },
-    });
-
-    await creditWallet({
-      userId: user.id,
-      amount: order.priceBrl,
-      type: "refund",
-      description: `API cancelamento — ${order.serviceName}`,
-      referenceId: order.id,
-    });
+    const refunded = await cancelAndRefundMailOrder(order);
+    const updated = (await prisma.order.findUnique({ where: { id: order.id } })) ?? order;
+    if (!refunded && updated.status !== "cancelled") {
+      return apiErr("ORDER_NOT_CANCELLABLE", 400, {
+        message: "Só é possível cancelar pedidos aguardando o primeiro código",
+      });
+    }
 
     return apiOk({
       ...serializeOrder(updated),

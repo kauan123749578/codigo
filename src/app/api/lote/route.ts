@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { debitWallet, creditWallet } from "@/lib/wallet";
+import { refreshOrders } from "@/lib/api-v1";
 
 /**
  * Aluguel em volume via POST /v1/orders com quantity alta.
@@ -14,13 +15,37 @@ import { debitWallet, creditWallet } from "@/lib/wallet";
 const schema = z.object({
   service: z.string().min(1),
   domain: z.enum(["gmail.com", "icloud.com"]).default("gmail.com"),
-  quantity: z.number().int().min(5).max(100),
+  quantity: z.number().int().min(2).max(200),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  }
+
+  const loteId = new URL(req.url).searchParams.get("id");
+  if (loteId) {
+    const lote = await prisma.shopOrder.findFirst({
+      where: { id: loteId, userId: session.user.id, kind: "lote" },
+    });
+    if (!lote) {
+      return NextResponse.json({ error: "Lote não encontrado" }, { status: 404 });
+    }
+    const payload = JSON.parse(lote.payloadJson || "{}") as { orderIds?: string[] };
+    const boxes = await prisma.order.findMany({
+      where: { id: { in: payload.orderIds || [] }, userId: session.user.id },
+      orderBy: { createdAt: "asc" },
+    });
+    const fresh = await refreshOrders(boxes);
+    return NextResponse.json({
+      boxes: fresh.map((o) => ({
+        id: o.id,
+        email: o.email,
+        status: o.status,
+        otp: JSON.parse(o.otpJson || "[]"),
+      })),
+    });
   }
 
   const [services, orders] = await Promise.all([
@@ -187,7 +212,7 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: "Dados inválidos (mín. 5 caixas)" }, { status: 400 });
+      return NextResponse.json({ error: "Dados inválidos (de 2 a 200 caixas)" }, { status: 400 });
     }
     console.error(e);
     return NextResponse.json({ error: "Falha no lote" }, { status: 500 });

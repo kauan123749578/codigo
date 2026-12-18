@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getProviderOrder } from "@/lib/otpgmail";
+import { applyMailOrderState } from "@/lib/mail-orders";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -27,17 +28,7 @@ export async function GET(_req: Request, { params }: Params) {
   ) {
     try {
       const remote = await getProviderOrder(order.providerOrderId);
-      const updated = await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          status: remote.status,
-          email: remote.email || order.email,
-          otpJson: JSON.stringify(remote.otp || []),
-          codeDeadlineAt: remote.codeDeadlineAt
-            ? new Date(remote.codeDeadlineAt * 1000)
-            : order.codeDeadlineAt,
-        },
-      });
+      const updated = await applyMailOrderState(order, remote);
       return NextResponse.json({
         order: { ...updated, otp: JSON.parse(updated.otpJson || "[]") },
       });
