@@ -71,6 +71,19 @@
         <input type="number" name="rest_minutes" min="0" max="10080" value="{{ automation.rest_minutes or 0 }}">
       </label>
     </fieldset>
+    <fieldset>
+      <legend>Repetir playlist <span class="muted">(loop)</span></legend>
+      <label class="checkbox-row">
+        <input type="checkbox" name="loop_enabled" value="1" {% if automation.loop_enabled %}checked{% endif %}>
+        Quando acabar o último vídeo, voltar a postar do primeiro
+      </label>
+      <label>Quantas vezes repetir
+        <input type="number" name="loop_max" min="0" max="1000" value="{{ automation.loop_max or 0 }}">
+        <span class="muted" style="display:block;margin-top:4px;font-size:12px">
+          0 = repete sem parar.{% if automation.loop_enabled %} Repetições feitas: {{ automation.loop_count or 0 }}{% if automation.loop_max %} de {{ automation.loop_max }}{% endif %}.{% endif %}
+        </span>
+      </label>
+    </fieldset>
     <div class="edit-caption-wrap"{% if automation.content_type == 'story' %} style="display:none"{% endif %}>
       <label>Legenda (opcional · fixa para todos)
         <textarea name="caption" rows="8" class="edit-caption-field">{{ automation.caption }}</textarea>
@@ -111,18 +124,9 @@
       <p class="muted" style="margin:0 0 8px;font-size:12px">
         Pode marcar mais contas à vontade — os vídeos já salvos na playlist continuam valendo para todas.
       </p>
-      {% set selected_ids = automation.accounts|map(attribute='id')|list %}
-      {% include "partials/account_folder_picks.html" %}
-      <div class="checkbox-row">
-        {% for ac in all_accounts %}
-        <label>
-          <input type="checkbox" name="account_ids" value="{{ ac.id }}"
-                 data-provider="{{ ac.provider or 'instagrapi' }}"
-                 {% if ac.id in selected_ids %}checked{% endif %}>
-          @{{ ac.username }}
-        </label>
-        {% endfor %}
-      </div>
+      {% set picker_accounts = all_accounts %}
+      {% set picker_selected = automation.accounts|map(attribute='id')|list %}
+      {% include "partials/account_picker.html" %}
     </fieldset>
     <div class="form-actions-row">
       <button type="submit" class="btn btn-primary">Salvar alterações</button>

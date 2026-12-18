@@ -28,13 +28,19 @@ from app.utils.anti_farm import (
     normalize_caption_text,
     resolve_caption,
     resolve_stagger_config,
+    stagger_spread_cap_seconds,
 )
 from app.utils.auth_failures import (
     auth_status_reason,
     latest_auth_failure_reason,
     looks_auth_required,
 )
-from app.utils.automation_videos import playlist_items, playlist_is_exhausted, resolve_video_key
+from app.utils.automation_videos import (
+    playlist_can_loop,
+    playlist_is_exhausted,
+    playlist_items,
+    resolve_video_key,
+)
 from app.utils.intervals import meta_min_interval_for_account
 from celery_app.config import celery_app
 from core.anti_farm_prefs import get_anti_farm_prefs_by_id
@@ -795,7 +801,15 @@ def _claim_next_slot(
         if idx < 0:
             idx = 0
         if idx >= len(items):
-            return None
+            if not playlist_can_loop(automation):
+                return None
+            loops_done = int(getattr(automation, "loop_count", 0) or 0) + 1
+            db.execute(
+                text("UPDATE automations SET loop_count = :lc WHERE id = :id"),
+                {"lc": loops_done, "id": automation.id},
+            )
+            automation.loop_count = loops_done
+            idx = 0
 
     entry = items[idx]
     video_key = entry["video_key"]
@@ -814,6 +828,27 @@ def _claim_next_slot(
             automation.id,
             idx + 1,
             len(items),
+            video_key,
+            video_name,
+        )
+    elif new_idx >= len(items) and playlist_can_loop(automation):
+        loops_done = int(getattr(automation, "loop_count", 0) or 0) + 1
+        db.execute(
+            text(
+                "UPDATE automations SET current_index = 0, loop_count = :lc WHERE id = :id"
+            ),
+            {"lc": loops_done, "id": automation.id},
+        )
+        automation.current_index = 0
+        automation.loop_count = loops_done
+        log.info(
+            "PLAYLIST %s LOOP automation=%s postar %s/%s e voltar ao primeiro (repetição %s/%s) key=%s name=%r",
+            PLAYLIST_CODE,
+            automation.id,
+            idx + 1,
+            len(items),
+            loops_done,
+            int(getattr(automation, "loop_max", 0) or 0) or "∞",
             video_key,
             video_name,
         )
@@ -872,6 +907,7 @@ def execute_automation(self, automation_id: int, scheduled_at: str | None = None
     stagger_enabled = True
     stagger_min = 2
     stagger_max = 8
+    spread_cap = None
 
     # Fase 1: leitura SEM lock — prefs/contas fora do FOR UPDATE.
     with session_scope() as db:
@@ -886,6 +922,7 @@ def execute_automation(self, automation_id: int, scheduled_at: str | None = None
         stagger_enabled, stagger_min, stagger_max = resolve_stagger_config(
             automation, anti_prefs
         )
+        spread_cap = stagger_spread_cap_seconds(automation)
         account_rows = db.execute(
             select(InstagramAccount.id, InstagramAccount.status)
             .join(
@@ -1042,6 +1079,7 @@ def execute_automation(self, automation_id: int, scheduled_at: str | None = None
                 n_accounts,
                 min_minutes=stagger_min,
                 max_minutes=stagger_max,
+                spread_cap_seconds=spread_cap,
             )
             if use_stagger
             else 0

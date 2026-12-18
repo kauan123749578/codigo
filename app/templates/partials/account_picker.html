@@ -1,0 +1,42 @@
+{# Seletor de contas: busca + filtros + lista compacta com rolagem própria.
+   Espera `picker_accounts` e, opcionalmente, `picker_selected` (ids marcados). #}
+{% set picker_selected = picker_selected|default([]) %}
+<div class="acc-picker" data-account-picker>
+  <div class="acc-picker-bar">
+    <input type="search" class="acc-picker-search" data-picker-search
+           placeholder="Buscar @conta" autocomplete="off" spellcheck="false">
+    <div class="acc-picker-filters" role="group" aria-label="Filtrar contas">
+      <button type="button" class="acc-picker-filter is-on" data-picker-filter="all">Todas</button>
+      <button type="button" class="acc-picker-filter" data-picker-filter="active">Ativas</button>
+      <button type="button" class="acc-picker-filter" data-picker-filter="checked">Marcadas</button>
+      <button type="button" class="acc-picker-filter" data-picker-filter="problem">Com problema</button>
+    </div>
+  </div>
+  <div class="acc-picker-actions">
+    <button type="button" class="btn btn-sm" data-picker-action="all">Marcar visíveis</button>
+    <button type="button" class="btn btn-sm" data-picker-action="active">Só ativas</button>
+    <button type="button" class="btn btn-sm" data-picker-action="none">Limpar</button>
+    <span class="acc-picker-count" data-picker-count id="accounts-pick-count"></span>
+  </div>
+  {% include "partials/account_folder_picks.html" %}
+  <div class="acc-picker-list" data-picker-list>
+    {% for ac in picker_accounts %}
+    {% set st = ac.status or 'active' %}
+    {% set on = ac.id in picker_selected %}
+    <label class="acc-picker-item acc-picker-item--{{ st }}{% if on %} is-on{% endif %}"
+           data-user="{{ (ac.username or '')|lower }}" data-status="{{ st }}"
+           title="@{{ ac.username }} · {{ status_label(st) }}">
+      <input type="checkbox" name="account_ids" value="{{ ac.id }}"
+             data-provider="{{ ac.provider or 'instagrapi' }}"
+             data-status="{{ st }}"
+             data-warmup-active="{{ '1' if ac.provider == 'meta' and ac.warmup_enabled else '0' }}"
+             data-created-at="{{ ac.created_at.isoformat() if ac.created_at else '' }}"
+             {% if on %}checked{% endif %}>
+      <span class="acc-picker-dot" aria-hidden="true"></span>
+      <span class="acc-picker-user">@{{ ac.username }}</span>
+      {% if st != 'active' %}<span class="acc-picker-state">{{ status_label(st) }}</span>{% endif %}
+    </label>
+    {% endfor %}
+  </div>
+  <p class="acc-picker-empty muted" data-picker-empty hidden>Nenhuma conta encontrada.</p>
+</div>

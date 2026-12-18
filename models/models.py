@@ -321,6 +321,10 @@ class Automation(Base):
     camouflage_opacity: Mapped[float] = mapped_column(Float, default=0.10)
     videos_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # playlist: [{video_key, video_original_name}]
     current_index: Mapped[int] = mapped_column(Integer, default=0)
+    # Ao terminar a playlist, volta ao 1º vídeo. loop_max = repetições (0 = sem parar).
+    loop_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    loop_max: Mapped[int] = mapped_column(Integer, default=0)
+    loop_count: Mapped[int] = mapped_column(Integer, default=0)
 
     interval_minutes: Mapped[int] = mapped_column(Integer, default=60)
     schedule_type: Mapped[str] = mapped_column(String(16), default="interval")  # interval | calendar

@@ -3575,8 +3575,24 @@
 
   const directUploadConcurrency = 6;
 
+  async function fetchStep(label, url, options) {
+    try {
+      return await fetch(url, options);
+    } catch (err) {
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      const e = new Error(
+        offline
+          ? `Sem internet durante: ${label}. Reconecte e tente de novo.`
+          : `Conexão caiu durante: ${label}. Tente de novo em instantes.`
+      );
+      e.network = true;
+      e.cause = err;
+      throw e;
+    }
+  }
+
   async function uploadDirectToR2(automationId, files, onProgress, serverFallback) {
-    const presignResponse = await fetch(`/automations/${automationId}/direct-upload-urls`, {
+    const presignResponse = await fetchStep("preparar envio dos vídeos", `/automations/${automationId}/direct-upload-urls`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -3613,6 +3629,7 @@
           lastError = new Error(`R2 respondeu HTTP ${response.status}`);
         } catch (err) {
           lastError = err;
+          lastError.network = true;
         }
         if (attempt < 3) {
           await new Promise((resolve) => setTimeout(resolve, attempt * 700));
@@ -3621,21 +3638,38 @@
       throw lastError || new Error(`Falha ao enviar ${file.name} ao R2.`);
     }
 
+    let aborted = false;
     const workers = Array.from(
       { length: Math.min(directUploadConcurrency, files.length) },
       async () => {
-        while (nextIndex < files.length) {
+        while (nextIndex < files.length && !aborted) {
           const index = nextIndex;
           nextIndex += 1;
-          await putWithRetry(presign.uploads[index], files[index]);
+          try {
+            await putWithRetry(presign.uploads[index], files[index]);
+          } catch (err) {
+            aborted = true;
+            throw err;
+          }
           done += 1;
           if (onProgress) onProgress(done, files.length);
         }
       }
     );
-    await Promise.all(workers);
+    try {
+      await Promise.all(workers);
+    } catch (err) {
+      if (err && err.network && serverFallback) {
+        return serverFallback();
+      }
+      throw new Error(
+        err && err.network
+          ? "Conexão caiu enviando os vídeos ao armazenamento. Tente de novo."
+          : (err && err.message) || "Falha ao enviar vídeos."
+      );
+    }
 
-    const registerResponse = await fetch(`/automations/${automationId}/register-direct-uploads`, {
+    const registerResponse = await fetchStep("registrar vídeos na playlist", `/automations/${automationId}/register-direct-uploads`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -3665,36 +3699,6 @@
     const videoList = document.getElementById("video-file-list");
     const submitBtn = document.getElementById("submit-btn");
 
-    function refreshAccountPickCount() {
-      const boxes = form.querySelectorAll('input[name="account_ids"]');
-      const checked = form.querySelectorAll('input[name="account_ids"]:checked');
-      const el = document.getElementById("accounts-pick-count");
-      if (!el || !boxes.length) return;
-      el.textContent = `${checked.length} de ${boxes.length} selecionada(s)`;
-    }
-
-    function setAccountChecks(predicate) {
-      form.querySelectorAll('input[name="account_ids"]').forEach((box) => {
-        box.checked = !!predicate(box);
-      });
-      refreshAccountPickCount();
-      form.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-
-    document.getElementById("accounts-select-all")?.addEventListener("click", () => {
-      setAccountChecks(() => true);
-    });
-    document.getElementById("accounts-select-active")?.addEventListener("click", () => {
-      setAccountChecks((box) => (box.getAttribute("data-status") || "active") === "active");
-    });
-    document.getElementById("accounts-clear")?.addEventListener("click", () => {
-      setAccountChecks(() => false);
-    });
-    form.addEventListener("change", (e) => {
-      if (e.target && e.target.name === "account_ids") refreshAccountPickCount();
-    });
-    refreshAccountPickCount();
-
     const videoExt = /\.(mp4|mov|webm|m4v|mkv)$/i;
     const imageExt = /\.(jpe?g|png|webp)$/i;
     const reelVideosRemaining = Math.max(
@@ -3719,8 +3723,8 @@
       submitBtn.textContent = text;
     }
 
-    async function postForm(url, data) {
-      const res = await fetch(url, {
+    async function postForm(url, data, label) {
+      const res = await fetchStep(label || "enviar formulário", url, {
         method: "POST",
         body: data,
         headers: { "X-Requested-With": "fetch" },
@@ -3744,7 +3748,7 @@
             nextIndex += 1;
             const data = new FormData();
             data.append("videos", files[i]);
-            const result = await postForm(`/automations/${automationId}/upload-batch`, data);
+            const result = await postForm(`/automations/${automationId}/upload-batch`, data, "enviar vídeo pelo servidor");
             done += 1;
             total = result.total || total + 1;
             if (onProgress) onProgress(done, files.length, total);
@@ -3759,7 +3763,7 @@
       const data = new FormData();
       const nameField = form.querySelector('[name="name"]');
       data.append("name", (nameField?.value || "").trim() || "Reels");
-      ["content_type", "caption", "story_link", "story_sticker_text", "interval_minutes", "jitter_minutes", "posts_per_batch", "rest_minutes", "stagger_min_minutes", "stagger_max_minutes"].forEach((name) => {
+      ["content_type", "caption", "story_link", "story_sticker_text", "interval_minutes", "jitter_minutes", "posts_per_batch", "rest_minutes", "stagger_min_minutes", "stagger_max_minutes", "loop_max"].forEach((name) => {
         const field = form.querySelector(`[name="${name}"]`);
         if (field) data.append(name, field.value || "");
       });
@@ -3782,6 +3786,8 @@
       if (jitter && jitter.checked) data.append("jitter_enabled", "1");
       const stagger = form.querySelector('[name="stagger_enabled"]');
       if (stagger && stagger.checked) data.append("stagger_enabled", "1");
+      const loop = form.querySelector('[name="loop_enabled"]');
+      if (loop && loop.checked) data.append("loop_enabled", "1");
       form.querySelectorAll('[name="account_ids"]:checked').forEach((field) => {
         data.append("account_ids", field.value);
       });
@@ -3800,7 +3806,7 @@
 
     async function submitReelsInBatches(files) {
       setSubmitState(true, "Criando rascunho…");
-      const draft = await postForm("/automations/new/reel-draft", draftFormData());
+      const draft = await postForm("/automations/new/reel-draft", draftFormData(), "criar rascunho da automação");
       const automationId = draft.automation_id;
       await uploadDirectToR2(automationId, files, (done, totalFiles) => {
         setSubmitState(true, `Enviando vídeos: ${done}/${totalFiles}…`);
@@ -3812,7 +3818,16 @@
         setSubmitState(true, `Enviando ${done}/${totalFiles} pelo servidor…`);
       }));
       setSubmitState(true, "Finalizando rascunho…");
-      const finished = await postForm(`/automations/${automationId}/upload-finish`, new FormData());
+      let finished;
+      try {
+        finished = await postForm(`/automations/${automationId}/upload-finish`, new FormData(), "finalizar automação");
+      } catch (err) {
+        if (err && err.network) {
+          window.location.href = "/automations";
+          return;
+        }
+        throw err;
+      }
       window.location.href = finished.redirect || "/automations?ok=draft";
     }
 
@@ -4021,8 +4036,8 @@
 
     const videoExt = /\.(mp4|mov|webm|m4v|mkv)$/i;
 
-    async function postForm(url, data) {
-      const res = await fetch(url, {
+    async function postForm(url, data, label) {
+      const res = await fetchStep(label || "enviar formulário", url, {
         method: "POST",
         body: data,
         headers: { "X-Requested-With": "fetch" },
@@ -4091,7 +4106,7 @@
                   nextIndex += 1;
                   const data = new FormData();
                   data.append("videos", files[i]);
-                  const result = await postForm(`/automations/${automationId}/upload-batch`, data);
+                  const result = await postForm(`/automations/${automationId}/upload-batch`, data, "enviar vídeo pelo servidor");
                   done += 1;
                   fallbackTotal = result.total || fallbackTotal + 1;
                   if (statusEl) statusEl.textContent = `Enviando ${done}/${files.length} pelo servidor…`;
@@ -4405,6 +4420,102 @@
         });
         form.dispatchEvent(new Event("change", { bubbles: true }));
       });
+    });
+  }
+
+  const PICKER_PROBLEM_STATUSES = new Set(["needs_login", "proxy_down", "banned", "paused"]);
+
+  function initAccountPickers(root) {
+    (root || document).querySelectorAll("[data-account-picker]").forEach((picker) => {
+      if (picker.dataset.bound === "1") return;
+      picker.dataset.bound = "1";
+      const list = picker.querySelector("[data-picker-list]");
+      if (!list) return;
+      const items = Array.from(list.querySelectorAll(".acc-picker-item")).map((el) => ({
+        el,
+        box: el.querySelector('input[name="account_ids"]'),
+        user: el.dataset.user || "",
+        status: el.dataset.status || "active",
+      }));
+      const search = picker.querySelector("[data-picker-search]");
+      const countEl = picker.querySelector("[data-picker-count]");
+      const emptyEl = picker.querySelector("[data-picker-empty]");
+      let filter = "all";
+      let query = "";
+
+      function matches(item) {
+        if (query && item.user.indexOf(query) === -1) return false;
+        if (filter === "active") return item.status === "active";
+        if (filter === "checked") return item.box.checked;
+        if (filter === "problem") return PICKER_PROBLEM_STATUSES.has(item.status);
+        return true;
+      }
+
+      function refresh() {
+        let checked = 0;
+        let shown = 0;
+        items.forEach((item) => {
+          const on = item.box.checked;
+          if (on) checked += 1;
+          item.el.classList.toggle("is-on", on);
+          const show = matches(item);
+          if (show) shown += 1;
+          if (item.el.hidden === show) item.el.hidden = !show;
+        });
+        if (countEl) countEl.textContent = `${checked} de ${items.length} marcada(s)`;
+        if (emptyEl) emptyEl.hidden = shown > 0;
+      }
+
+      function setChecks(predicate) {
+        items.forEach((item) => {
+          item.box.checked = !!predicate(item);
+        });
+        refresh();
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+
+      let searchTimer = null;
+      search?.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          query = (search.value || "").trim().toLowerCase().replace(/^@+/, "");
+          refresh();
+        }, 80);
+      });
+      search?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") e.preventDefault();
+      });
+
+      picker.querySelectorAll("[data-picker-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          filter = btn.dataset.pickerFilter || "all";
+          picker.querySelectorAll("[data-picker-filter]").forEach((b) => {
+            b.classList.toggle("is-on", b === btn);
+          });
+          refresh();
+        });
+      });
+
+      picker.querySelectorAll("[data-picker-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = btn.dataset.pickerAction;
+          if (action === "all") {
+            setChecks((item) => (item.el.hidden ? item.box.checked : true));
+          } else if (action === "active") {
+            setChecks((item) => item.status === "active");
+          } else {
+            setChecks(() => false);
+          }
+        });
+      });
+
+      const form = picker.closest("form") || picker;
+      form.addEventListener("change", (e) => {
+        if (!e.target || e.target === picker || e.target.name === "account_ids" || e.target === form) {
+          refresh();
+        }
+      });
+      refresh();
     });
   }
 
@@ -5028,6 +5139,7 @@
         filterConnectedAccounts();
       }
       if (document.querySelector("[data-account-folder-pick]")) initAccountFolderPicks();
+      if (document.querySelector("[data-account-picker]")) initAccountPickers(document);
       if (document.body.dataset.pageCommentsReply === "1") initCommentsReply();
       initVaultPage();
       if (document.getElementById("profile-edit-form")) initProfileEditForm();

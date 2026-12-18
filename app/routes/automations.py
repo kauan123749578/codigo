@@ -32,6 +32,7 @@ from app.utils.anti_farm import (
     DEFAULT_STAGGER_MAX,
     DEFAULT_STAGGER_MIN,
     account_publish_countdown,
+    stagger_spread_cap_seconds,
     captions_from_form,
     captions_textarea_value,
     captions_to_json,
@@ -311,6 +312,22 @@ def _schedule_humanize_fields(
         "stagger_max_minutes": hi,
         "caption_rotate_by_account": False,
         "caption_rotate_by_reel": False,
+    }
+
+
+MAX_PLAYLIST_LOOPS = 1000
+
+
+def _loop_fields(form) -> dict[str, object]:
+    """Lê loop_enabled / loop_max do multipart (0 repetições = sem parar)."""
+    raw_on = str(form.get("loop_enabled") or "").strip().lower()
+    try:
+        loop_max = int(str(form.get("loop_max") or 0).strip() or 0)
+    except (TypeError, ValueError):
+        loop_max = 0
+    return {
+        "loop_enabled": raw_on in ("1", "on", "true", "yes"),
+        "loop_max": max(0, min(loop_max, MAX_PLAYLIST_LOOPS)),
     }
 
 
@@ -1525,6 +1542,7 @@ async def create_automation(
             next_run_at=nxt if has_accounts else None,
             **humanize,
             **comment_auto_reply,
+            **_loop_fields(form),
         )
         automation.accounts = accounts
         db.add(automation)
@@ -1558,6 +1576,7 @@ async def create_automation(
         next_run_at=(interval_start_at or now) if has_accounts else None,
         **humanize,
         **comment_auto_reply,
+        **_loop_fields(form),
     )
     automation.accounts = accounts
     db.add(automation)
@@ -1727,6 +1746,7 @@ async def create_reel_upload_draft(
         status="paused",
         next_run_at=None,
         **humanize,
+        **_loop_fields(form),
     )
     automation.accounts = accounts
     db.add(automation)
@@ -1982,6 +2002,7 @@ def finish_reel_batch_upload(
         n_accounts = len(accounts)
         prefs = get_anti_farm_prefs(user)
         use_stagger, stagger_lo, stagger_hi = resolve_stagger_config(a, prefs)
+        spread_cap = stagger_spread_cap_seconds(a)
         for index, entry in enumerate(entries):
             for account_index, account in enumerate(accounts):
                 stagger = (
@@ -1990,6 +2011,7 @@ def finish_reel_batch_upload(
                         n_accounts,
                         min_minutes=stagger_lo,
                         max_minutes=stagger_hi,
+                        spread_cap_seconds=spread_cap,
                     )
                     if use_stagger
                     else 0
@@ -2005,6 +2027,7 @@ def finish_reel_batch_upload(
                     n_accounts,
                     min_minutes=stagger_lo,
                     max_minutes=stagger_hi,
+                    spread_cap_seconds=spread_cap,
                 )
                 if use_stagger
                 else 0
@@ -2061,10 +2084,14 @@ def resume_automation(
     # Se terminou a playlist, recomeça do zero (como postagemIG ciclo novo)
     if a.status == "completed" or (len(items) > 1 and int(a.current_index or 0) >= len(items)):
         db.execute(
-            text("UPDATE automations SET current_index = 0, status = 'active' WHERE id = :id"),
+            text(
+                "UPDATE automations SET current_index = 0, loop_count = 0, status = 'active' "
+                "WHERE id = :id"
+            ),
             {"id": a.id},
         )
         a.current_index = 0
+        a.loop_count = 0
 
     a.status = "active"
     a.next_run_at = _activation_next_run(a)
@@ -2081,7 +2108,7 @@ def skip_playlist_video(
     """Força pular o vídeo atual da playlist."""
     from sqlalchemy import text
 
-    from app.utils.automation_videos import playlist_items
+    from app.utils.automation_videos import playlist_can_loop, playlist_items
 
     a = _get_owned(db, automation_id, user)
     items = playlist_items(a)
@@ -2090,7 +2117,19 @@ def skip_playlist_video(
 
     cur = int(a.current_index or 0)
     new_idx = cur + 1
-    if new_idx >= len(items):
+    if new_idx >= len(items) and playlist_can_loop(a):
+        db.execute(
+            text(
+                "UPDATE automations SET current_index = 0, loop_count = :lc, "
+                "status = 'active', next_run_at = :nxt WHERE id = :id"
+            ),
+            {
+                "lc": int(a.loop_count or 0) + 1,
+                "id": a.id,
+                "nxt": dt.datetime.utcnow(),
+            },
+        )
+    elif new_idx >= len(items):
         db.execute(
             text(
                 "UPDATE automations SET current_index = :idx, status = 'completed', "
@@ -2128,7 +2167,7 @@ def reset_playlist(
 
     db.execute(
         text(
-            "UPDATE automations SET current_index = 0, status = 'active', "
+            "UPDATE automations SET current_index = 0, loop_count = 0, status = 'active', "
             "next_run_at = :nxt WHERE id = :id"
         ),
         {"id": a.id, "nxt": dt.datetime.utcnow()},
@@ -2200,6 +2239,9 @@ def duplicate_automation(
         comment_auto_reply_delay_seconds=int(
             getattr(src, "comment_auto_reply_delay_seconds", 5) or 5
         ),
+        loop_enabled=bool(getattr(src, "loop_enabled", False)),
+        loop_max=int(getattr(src, "loop_max", 0) or 0),
+        loop_count=0,
     )
     clone.accounts = list(src.accounts)
     db.add(clone)
@@ -2449,6 +2491,11 @@ async def edit_automation(
     a.comment_auto_reply_message = comment_auto_reply.get("comment_auto_reply_message")
     a.comment_auto_reply_messages = comment_auto_reply.get("comment_auto_reply_messages")
     a.comment_auto_reply_delay_seconds = int(comment_auto_reply["comment_auto_reply_delay_seconds"])  # type: ignore[arg-type]
+    loop = _loop_fields(form)
+    if not a.loop_enabled and loop["loop_enabled"]:
+        a.loop_count = 0
+    a.loop_enabled = bool(loop["loop_enabled"])
+    a.loop_max = int(loop["loop_max"])  # type: ignore[arg-type]
     # Contas novas/removidas — playlist de vídeos NÃO é tocada
     a.accounts = list(accounts)
     if not accounts:

@@ -316,6 +316,12 @@ def _sqlite_migrate(bind=None) -> None:
             conn.execute(text("ALTER TABLE automations ADD COLUMN comment_auto_reply_delay_seconds INTEGER DEFAULT 5"))
         if "comment_auto_reply_messages" not in cols:
             conn.execute(text("ALTER TABLE automations ADD COLUMN comment_auto_reply_messages TEXT"))
+        if "loop_enabled" not in cols:
+            conn.execute(text("ALTER TABLE automations ADD COLUMN loop_enabled BOOLEAN DEFAULT 0"))
+        if "loop_max" not in cols:
+            conn.execute(text("ALTER TABLE automations ADD COLUMN loop_max INTEGER DEFAULT 0"))
+        if "loop_count" not in cols:
+            conn.execute(text("ALTER TABLE automations ADD COLUMN loop_count INTEGER DEFAULT 0"))
         conn.execute(
             text(
                 "CREATE INDEX IF NOT EXISTS ix_automations_user_status "
@@ -696,6 +702,9 @@ def _postgres_migrate(bind=None) -> None:
                 ("comment_auto_reply_message", "VARCHAR(500)"),
                 ("comment_auto_reply_delay_seconds", "INTEGER DEFAULT 5"),
                 ("comment_auto_reply_messages", "TEXT"),
+                ("loop_enabled", "BOOLEAN DEFAULT FALSE"),
+                ("loop_max", "INTEGER DEFAULT 0"),
+                ("loop_count", "INTEGER DEFAULT 0"),
             ],
         )
         if _table_exists(conn, "automations"):

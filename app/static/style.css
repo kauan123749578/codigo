@@ -1110,6 +1110,94 @@ body.privacy-blur-handles .og-dash-list-body > strong:not(.ig-handle) {
   border-color: rgba(232, 212, 139, 0.65);
 }
 
+/* Seletor de contas das automações (criar/editar) */
+.acc-picker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.acc-picker-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.form-grid .acc-picker-search,
+.acc-picker-search {
+  flex: 1 1 220px;
+  min-width: 0;
+  width: auto;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #050505;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.acc-picker-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.acc-picker-filter {
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.acc-picker-filter.is-on { background: #fff; border-color: #fff; color: #000; font-weight: 600; }
+.acc-picker-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.acc-picker-count { margin-left: auto; font-size: 12px; color: var(--muted); }
+.acc-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.015);
+  contain: content;
+}
+.form-grid .acc-picker-item,
+.acc-picker-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+  user-select: none;
+}
+.acc-picker-item[hidden] { display: none !important; }
+.acc-picker-item:hover { background: rgba(255, 255, 255, 0.06); }
+.acc-picker-item.is-on { border-color: rgba(255, 255, 255, 0.38); background: rgba(255, 255, 255, 0.08); }
+.acc-picker-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3dba7a;
+}
+.acc-picker-item--needs_login .acc-picker-dot,
+.acc-picker-item--proxy_down .acc-picker-dot,
+.acc-picker-item--banned .acc-picker-dot { background: #e05a5a; }
+.acc-picker-item--paused .acc-picker-dot { background: #9a9a9a; }
+.acc-picker-user {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.acc-picker-state { flex: 0 0 auto; font-size: 10.5px; color: #f5a8a8; }
+.acc-picker-empty { margin: 0; font-size: 12px; }
+@media (max-width: 640px) {
+  .acc-picker-list { grid-template-columns: 1fr 1fr; max-height: 300px; }
+  .acc-picker-count { margin-left: 0; width: 100%; }
+}
+
 /* Checkbox custom — azul com degradê */
 input[type="checkbox"] {
   -webkit-appearance: none;

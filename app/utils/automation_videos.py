@@ -120,6 +120,16 @@ def is_video_filename(name: str | None) -> bool:
     return Path(name).suffix.lower() in VIDEO_EXTENSIONS
 
 
+def playlist_can_loop(automation: Automation) -> bool:
+    """Loop ligado e ainda há repetição disponível (loop_max 0 = sem limite)."""
+    if not bool(getattr(automation, "loop_enabled", False)):
+        return False
+    loop_max = int(getattr(automation, "loop_max", 0) or 0)
+    if loop_max <= 0:
+        return True
+    return int(getattr(automation, "loop_count", 0) or 0) < loop_max
+
+
 def playlist_is_exhausted(automation: Automation) -> bool:
     items = playlist_items(automation)
     if len(items) <= 1:
@@ -129,7 +139,9 @@ def playlist_is_exhausted(automation: Automation) -> bool:
     content_type = (getattr(automation, "content_type", "") or "").lower()
     if content_type in ("story", "carousel"):
         return False
-    return int(getattr(automation, "current_index", 0) or 0) >= len(items)
+    if int(getattr(automation, "current_index", 0) or 0) < len(items):
+        return False
+    return not playlist_can_loop(automation)
 
 
 def media_keys_for_automation(automation: Automation) -> list[str]:

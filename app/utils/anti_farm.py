@@ -37,16 +37,37 @@ def account_publish_countdown(
     min_minutes: int = DEFAULT_STAGGER_MIN,
     max_minutes: int = DEFAULT_STAGGER_MAX,
     extra_seconds_max: int = 90,
+    spread_cap_seconds: int | None = None,
 ) -> int:
     """Countdown em segundos para a conta `index` no fan-out.
 
     Conta 0 publica já; demais esperam i * (min–max min) + 0–extra_seconds_max s.
+    Com `spread_cap_seconds`, a última conta não passa desse teto (rodada cabe no intervalo).
     """
     if account_count <= 1 or index <= 0:
         return 0
     lo, hi = clamp_stagger_minutes(min_minutes, max_minutes)
     extra = max(0, int(extra_seconds_max))
-    return index * random.randint(lo, hi) * 60 + (random.randint(0, extra) if extra else 0)
+    raw = index * random.randint(lo, hi) * 60 + (random.randint(0, extra) if extra else 0)
+    if spread_cap_seconds and spread_cap_seconds > 0:
+        cap = int(spread_cap_seconds * index / (account_count - 1)) + random.randint(0, 60)
+        return min(raw, cap)
+    return raw
+
+
+def stagger_spread_cap_seconds(automation: Any | None) -> int | None:
+    """Teto do fan-out: 90% do intervalo em automações por intervalo."""
+    if automation is None:
+        return None
+    if (getattr(automation, "schedule_type", "interval") or "interval") != "interval":
+        return None
+    try:
+        minutes = int(getattr(automation, "interval_minutes", 0) or 0)
+    except (TypeError, ValueError):
+        return None
+    if minutes <= 0:
+        return None
+    return int(minutes * 60 * 0.9)
 
 
 def resolve_stagger_config(

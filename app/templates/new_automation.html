@@ -237,6 +237,18 @@
         </label>
       </fieldset>
 
+      <fieldset class="humanize-fieldset" style="margin-top:14px">
+        <legend>Repetir playlist <span class="muted">(loop)</span></legend>
+        <label class="checkbox-row" style="margin-bottom:8px">
+          <input type="checkbox" name="loop_enabled" value="1">
+          Quando acabar o último vídeo, voltar a postar do primeiro
+        </label>
+        <label>Quantas vezes repetir
+          <input type="number" name="loop_max" min="0" max="1000" value="0">
+          <span class="muted" style="display:block;margin-top:4px;font-size:12px">0 = repete sem parar. Ex.: 2 → passa a playlist inteira mais 2 vezes e depois conclui.</span>
+        </label>
+      </fieldset>
+
       <fieldset class="calendar-fieldset" id="interval-start-wrap" style="margin-top:14px">
         <legend>Começar a partir de</legend>
         <p class="muted" style="margin:0 0 8px;font-size:12px">
@@ -305,29 +317,8 @@
       <p class="muted" style="margin:0 0 8px;font-size:12px">
         Se não selecionar nenhuma conta, a automação será criada pausada. Depois você edita, escolhe as contas e clica em Ativar.
       </p>
-      <div class="account-pick-toolbar">
-        <button type="button" class="btn btn-sm" id="accounts-select-all">Selecionar todas</button>
-        <button type="button" class="btn btn-sm" id="accounts-select-active">Só ativas</button>
-        <button type="button" class="btn btn-sm" id="accounts-clear">Limpar</button>
-        <span class="muted account-pick-hint" id="accounts-pick-count"></span>
-      </div>
-      {% include "partials/account_folder_picks.html" %}
-      <div class="checkbox-row account-pick-grid" id="accounts-pick-grid">
-        {% for ac in accounts %}
-        {% set st = ac.status or 'active' %}
-        <label class="account-pick account-pick--{{ st }}"
-               title="{% if st == 'needs_login' %}Sessão expirada — reconecte antes de publicar{% elif st == 'proxy_down' %}Proxy offline{% elif st == 'banned' %}Conta banida{% elif st == 'paused' %}Conta pausada{% else %}Conta ativa{% endif %}">
-          <input type="checkbox" name="account_ids" value="{{ ac.id }}"
-                 data-provider="{{ ac.provider or 'instagrapi' }}"
-                 data-status="{{ st }}"
-                 data-warmup-active="{{ '1' if ac.provider == 'meta' and ac.warmup_enabled else '0' }}"
-                 data-created-at="{{ ac.created_at.isoformat() if ac.created_at else '' }}">
-          <span class="account-pick-user">@{{ ac.username }}</span>
-          {% if ac.provider == 'meta' %}<span class="og-badge badge-green" style="font-size:10px">API</span>{% endif %}
-          <span class="og-badge {{ status_badge_class(st) }} account-pick-status">{{ status_label(st) }}</span>
-        </label>
-        {% endfor %}
-      </div>
+      {% set picker_accounts = accounts %}
+      {% include "partials/account_picker.html" %}
       {% else %}
       <p class="muted">Nenhuma conta conectada. <a href="/accounts" data-nav="/accounts">Conectar agora</a>.</p>
       {% endif %}
