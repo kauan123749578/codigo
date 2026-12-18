@@ -8,7 +8,7 @@ import { MailFlowLogo } from "./mailflow-logo";
 
 const accountLinks = [
   { href: "/app", label: "Visão geral", icon: OverviewIcon },
-  { href: "/app/comprar", label: "Comprar códigos", icon: BuyIcon },
+  { href: "/app/comprar", label: "Serviços", icon: BuyIcon },
   { href: "/app/lote", label: "Aluguel em lote", icon: LoteIcon },
   { href: "/app/gmail-temp", label: "Gmail temporário", icon: GmailTempIcon },
   { href: "/app/sms", label: "Números SMS", icon: SmsIcon },
