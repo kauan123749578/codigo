@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { formatBRL } from "@/lib/format";
 import { OpenBalanceButton } from "@/components/open-balance-button";
 import { MailFlowStar } from "@/components/mailflow-logo";
+import { DashboardMonitor } from "@/components/dashboard-monitor";
 type Otp = { code: string; receivedAt: number };
 
 export default async function OverviewPage() {
@@ -141,6 +142,8 @@ export default async function OverviewPage() {
           </div>
         ))}
       </div>
+
+      <DashboardMonitor />
 
       <section className="mf-panel grid gap-x-8 p-5 lg:grid-cols-2">
           <div className="flex items-center justify-between lg:col-span-2">
