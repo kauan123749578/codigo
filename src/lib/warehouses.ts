@@ -1,6 +1,10 @@
-/** Armazéns que o cliente pode escolher: automático (99), 1 e 4. */
-export const SELECTABLE_WAREHOUSES = [99, 1, 4] as const;
+/** Armazéns que o cliente pode escolher: automático (99) e 1–4. */
+export const SELECTABLE_WAREHOUSES = [99, 1, 2, 3, 4] as const;
 export type SelectableWarehouse = (typeof SELECTABLE_WAREHOUSES)[number];
+
+export function isSelectableWarehouse(n: number): n is SelectableWarehouse {
+  return (SELECTABLE_WAREHOUSES as readonly number[]).includes(n);
+}
 
 type WarehouseOffer = {
   id: number;

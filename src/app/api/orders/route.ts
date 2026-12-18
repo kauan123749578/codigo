@@ -7,13 +7,18 @@ import { getAppConfig } from "@/lib/config";
 import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { creditWallet, debitWallet } from "@/lib/wallet";
-import { warehouseLabel, warehousePrice, warehouseStock } from "@/lib/warehouses";
+import {
+  isSelectableWarehouse,
+  warehouseLabel,
+  warehousePrice,
+  warehouseStock,
+} from "@/lib/warehouses";
 
 const schema = z.object({
   service: z.string().min(1),
   domain: z.enum(["gmail.com", "icloud.com"]).default("gmail.com"),
   quantity: z.number().int().min(1).max(20).default(1),
-  warehouse: z.union([z.literal(99), z.literal(1), z.literal(4)]).default(99),
+  warehouse: z.number().int().refine(isSelectableWarehouse).default(99),
 });
 
 export async function GET() {

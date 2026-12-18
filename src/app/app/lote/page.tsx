@@ -74,7 +74,10 @@ export default function LotePage() {
   }, [resultId, hasWaiting]);
 
   const available = services.filter((s) => (domain === "icloud.com" ? s.icloud : s.gmail));
-  const service = available.find((s) => s.code === code) || null;
+  const service = available.find((s) => s.code === code) ||
+    available.find((s) => s.code === "ig") ||
+    available[0] ||
+    null;
   const offer = service ? (domain === "icloud.com" ? service.icloud : service.gmail) : null;
   const whStock = service ? warehouseStock(service.warehouses, domain, pickedWh) : null;
   const warehouse: SelectableWarehouse = whStock && whStock > 0 ? pickedWh : 99;
@@ -185,7 +188,7 @@ export default function LotePage() {
             <div style={{ zIndex: 30 }}>
               <p className="mb-1.5 text-xs font-medium text-zinc-400">Serviço</p>
               <Picker
-                value={code}
+                value={service?.code ?? ""}
                 placeholder="Buscar serviços..."
                 searchPlaceholder="Instagram, Discord, Claude…"
                 items={available.map((s) => {

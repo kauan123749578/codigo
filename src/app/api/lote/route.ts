@@ -7,7 +7,12 @@ import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { debitWallet, creditWallet } from "@/lib/wallet";
 import { refreshOrders } from "@/lib/api-v1";
-import { warehouseLabel, warehousePrice, warehouseStock } from "@/lib/warehouses";
+import {
+  isSelectableWarehouse,
+  warehouseLabel,
+  warehousePrice,
+  warehouseStock,
+} from "@/lib/warehouses";
 
 /**
  * Aluguel em volume via POST /v1/orders com quantity alta.
@@ -17,7 +22,7 @@ const schema = z.object({
   service: z.string().min(1),
   domain: z.enum(["gmail.com", "icloud.com"]).default("gmail.com"),
   quantity: z.number().int().min(2).max(200),
-  warehouse: z.union([z.literal(99), z.literal(1), z.literal(4)]).default(99),
+  warehouse: z.number().int().refine(isSelectableWarehouse).default(99),
 });
 
 export async function GET(req: Request) {
