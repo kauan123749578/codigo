@@ -7,7 +7,7 @@ import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { debitWallet, creditWallet } from "@/lib/wallet";
 import { refreshOrders } from "@/lib/api-v1";
-import { warehouseLabel, warehouseStock } from "@/lib/warehouses";
+import { warehouseLabel, warehousePrice, warehouseStock } from "@/lib/warehouses";
 
 /**
  * Aluguel em volume via POST /v1/orders com quantity alta.
@@ -100,7 +100,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Sem estoque" }, { status: 409 });
     }
 
-    const unitPrice = offer.priceBrlCentavos;
+    const unitPrice = warehousePrice(service.warehouses, body.domain, body.warehouse);
+    if (unitPrice === null) {
+      return NextResponse.json({ error: "Preço indisponível, tente outro armazém" }, { status: 409 });
+    }
     const totalPrice = unitPrice * body.quantity;
     const idempotencyKey = randomUUID();
 

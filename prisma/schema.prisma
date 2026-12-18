@@ -147,5 +147,9 @@ model AppConfig {
   markupPercent  Float    @default(40)
   vndToBrlRate   Float    @default(4800) // VND por 1 BRL
   minDepositBrl  Int      @default(2000) // centavos = R$ 20
+  emailMarkupPercent Float @default(300)
+  emailMinBrl        Int   @default(150) // centavos
+  smsMarkupPercent   Float @default(200)
+  smsMinBrl          Int   @default(100) // centavos
   updatedAt      DateTime @updatedAt
 }

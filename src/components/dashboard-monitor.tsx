@@ -9,7 +9,12 @@ import { Picker } from "@/components/picker";
 import { OpenBalanceButton } from "@/components/open-balance-button";
 import { OrderMonitor, type MonitorOrder } from "@/components/order-monitor";
 import { WarehousePicker, type PickerWarehouse } from "@/components/warehouse-picker";
-import { warehouseLabel, warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
+import {
+  warehouseLabel,
+  warehousePrice,
+  warehouseStock,
+  type SelectableWarehouse,
+} from "@/lib/warehouses";
 
 type Domain = "gmail.com" | "icloud.com";
 type Offer = { priceBrlCentavos: number; stock: number; available: boolean };
@@ -51,11 +56,12 @@ export function DashboardMonitor({ balance }: { balance: number }) {
   const available = services.filter((s) => (domain === "icloud.com" ? s.icloud : s.gmail));
   const service = available.find((s) => s.code === code) || null;
   const offer = service ? (domain === "icloud.com" ? service.icloud : service.gmail) : null;
-  const price = offer?.priceBrlCentavos ?? 0;
-  const missing = Math.max(0, price - balance);
   const label = domain === "icloud.com" ? "iCloud" : "Gmail";
   const whStock = service ? warehouseStock(service.warehouses, domain, pickedWh) : null;
   const warehouse: SelectableWarehouse = whStock && whStock > 0 ? pickedWh : 99;
+  const price =
+    (service && warehousePrice(service.warehouses, domain, warehouse)) ?? offer?.priceBrlCentavos ?? 0;
+  const missing = Math.max(0, price - balance);
 
   async function buy() {
     if (!service || !offer) return;

@@ -3,6 +3,14 @@
 import { useEffect, useState } from "react";
 import { formatBRL } from "@/lib/format";
 import { AdminNotifications } from "@/components/admin-notifications";
+import { emailPriceCentavos, smsPriceCentavos } from "@/lib/pricing";
+
+const PRICE_EXAMPLES = [
+  { label: "Instagram Gmail · armazém 1", vnd: 2500, kind: "email" },
+  { label: "Instagram Gmail · armazém 4", vnd: 1860, kind: "email" },
+  { label: "Discord Gmail · armazém 1", vnd: 250, kind: "email" },
+  { label: "WhatsApp SMS (país mais barato)", vnd: 2760, kind: "sms" },
+] as const;
 
 type AdminUser = {
   id: string;
@@ -33,6 +41,10 @@ export default function AdminPage() {
   const [markupPercent, setMarkupPercent] = useState(40);
   const [vndToBrlRate, setVndToBrlRate] = useState(4800);
   const [minDepositBrl, setMinDepositBrl] = useState(2000);
+  const [emailMarkupPercent, setEmailMarkupPercent] = useState(300);
+  const [emailMinBrl, setEmailMinBrl] = useState(150);
+  const [smsMarkupPercent, setSmsMarkupPercent] = useState(200);
+  const [smsMinBrl, setSmsMinBrl] = useState(100);
   const [providerBalance, setProviderBalance] = useState<number | null>(null);
   const [stats, setStats] = useState({
     users: 0,
@@ -65,6 +77,10 @@ export default function AdminPage() {
     setMarkupPercent(configData.config.markupPercent);
     setVndToBrlRate(configData.config.vndToBrlRate);
     setMinDepositBrl(configData.config.minDepositBrl);
+    setEmailMarkupPercent(configData.config.emailMarkupPercent);
+    setEmailMinBrl(configData.config.emailMinBrl);
+    setSmsMarkupPercent(configData.config.smsMarkupPercent);
+    setSmsMinBrl(configData.config.smsMinBrl);
     setProviderBalance(configData.providerBalance);
     setStats(overview.stats);
     setUsers(overview.users || []);
@@ -82,7 +98,15 @@ export default function AdminPage() {
     const res = await fetch("/api/admin/config", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ markupPercent, vndToBrlRate, minDepositBrl }),
+      body: JSON.stringify({
+        markupPercent,
+        vndToBrlRate,
+        minDepositBrl,
+        emailMarkupPercent,
+        emailMinBrl,
+        smsMarkupPercent,
+        smsMinBrl,
+      }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -233,12 +257,44 @@ export default function AdminPage() {
       {!loading && tab === "config" ? (
         <div className="space-y-4">
           <div className="mf-panel space-y-4 p-5">
-            <h2 className="font-semibold">Recarga e fornecedor</h2>
+            <h2 className="font-semibold">Preços de venda</h2>
             <p className="text-sm text-zinc-500">
-              Serviços OTP custam R$ 2,00 cada. Markup e taxa ficam para SMS e Gmail aquecido.
+              Preço = custo do fornecedor ÷ taxa × (1 + margem), arredondado para cima de 10 em 10
+              centavos e nunca abaixo do mínimo. Vale por armazém (e-mail) e por país/operadora (SMS).
             </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Margem e-mail %" value={emailMarkupPercent} onChange={setEmailMarkupPercent} />
+              <Field label="Mínimo e-mail (centavos)" value={emailMinBrl} onChange={setEmailMinBrl} />
+              <Field label="Margem SMS %" value={smsMarkupPercent} onChange={setSmsMarkupPercent} />
+              <Field label="Mínimo SMS (centavos)" value={smsMinBrl} onChange={setSmsMinBrl} />
+            </div>
+            <div className="grid gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-3 text-xs text-zinc-400 sm:grid-cols-2">
+              {PRICE_EXAMPLES.map((ex) => {
+                const cfg = { vndToBrlRate, emailMarkupPercent, emailMinBrl, smsMarkupPercent, smsMinBrl };
+                const cost = Math.ceil((ex.vnd / (vndToBrlRate || 1)) * 100);
+                const sale =
+                  vndToBrlRate > 0
+                    ? ex.kind === "email"
+                      ? emailPriceCentavos(ex.vnd, cfg)
+                      : smsPriceCentavos(ex.vnd, cfg)
+                    : 0;
+                return (
+                  <p key={ex.label}>
+                    {ex.label}: custo {formatBRL(cost)} → vende{" "}
+                    <span className="font-semibold text-white">{formatBRL(sale)}</span>
+                  </p>
+                );
+              })}
+            </div>
+            <button className="mf-btn mf-btn-primary" onClick={saveConfig}>
+              Salvar preços
+            </button>
+          </div>
+
+          <div className="mf-panel space-y-4 p-5">
+            <h2 className="font-semibold">Recarga e fornecedor</h2>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Markup %" value={markupPercent} onChange={setMarkupPercent} />
+              <Field label="Markup % (outros)" value={markupPercent} onChange={setMarkupPercent} />
               <Field label="Taxa VND por BRL" value={vndToBrlRate} onChange={setVndToBrlRate} />
               <Field
                 label="Depósito mín. (centavos)"

@@ -7,7 +7,7 @@ import { featuredRank } from "@/lib/featured-services";
 import { Picker } from "@/components/picker";
 import { IconCopyButton } from "@/components/icon-copy-button";
 import { WarehousePicker, type PickerWarehouse } from "@/components/warehouse-picker";
-import { warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
+import { warehousePrice, warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
 
 type Domain = "gmail.com" | "icloud.com";
 type Offer = { priceBrlCentavos: number; stock: number; available: boolean };
@@ -76,9 +76,11 @@ export default function LotePage() {
   const available = services.filter((s) => (domain === "icloud.com" ? s.icloud : s.gmail));
   const service = available.find((s) => s.code === code) || null;
   const offer = service ? (domain === "icloud.com" ? service.icloud : service.gmail) : null;
-  const total = offer ? offer.priceBrlCentavos * quantity : 0;
   const whStock = service ? warehouseStock(service.warehouses, domain, pickedWh) : null;
   const warehouse: SelectableWarehouse = whStock && whStock > 0 ? pickedWh : 99;
+  const unitPrice =
+    (service && warehousePrice(service.warehouses, domain, warehouse)) ?? offer?.priceBrlCentavos ?? 0;
+  const total = offer ? unitPrice * quantity : 0;
 
   async function buy() {
     if (!service || !offer) return;
@@ -240,7 +242,7 @@ export default function LotePage() {
               <div className="space-y-1 border-t border-white/[0.06] pt-3 text-sm">
                 <div className="flex justify-between text-zinc-400">
                   <span>Preço por caixa</span>
-                  <span>{formatBRL(offer.priceBrlCentavos)}</span>
+                  <span>{formatBRL(unitPrice)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-zinc-400">Total</span>

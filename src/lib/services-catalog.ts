@@ -1,7 +1,9 @@
 import { unstable_cache } from "next/cache";
 import { getProviderServices, type ProviderService } from "./otpgmail";
 import { featuredRank, isMainService } from "./featured-services";
-import { SERVICE_PRICE_BRL } from "./service-price";
+import { getAppConfig } from "./config";
+import { emailPriceCentavos } from "./pricing";
+import { warehousePrice } from "./warehouses";
 
 export type CatalogWarehouse = {
   id: number;
@@ -9,6 +11,8 @@ export type CatalogWarehouse = {
   stock: number;
   priceVnd: number;
   priceBrlCentavos: number;
+  /** Quantos códigos a caixa recebe neste armazém */
+  codes: string;
   isDefault?: boolean;
 };
 
@@ -43,6 +47,15 @@ function offerPolicy(o: ProviderOffer) {
   return `${o.maxCodes} ${o.maxCodes === 1 ? "código" : "códigos"}`;
 }
 
+function offerCodes(o: ProviderOffer) {
+  if (o.rules?.maxCodes && o.rules.windowMinutes) {
+    return `${o.rules.maxCodes} e-mails em ${o.rules.windowMinutes} min`;
+  }
+  if (o.maxCodes) return `${o.maxCodes} ${o.maxCodes === 1 ? "código" : "códigos"} por caixa`;
+  if (o.fee?.freeHours) return `Ilimitado (grátis por ${o.fee.freeHours}h)`;
+  return "Vários códigos em 24 horas";
+}
+
 /** Pedidos usam warehouse 99, que começa pelo armazém padrão (mais barato com estoque). */
 function otpPolicy(offers: ProviderService["offers"]) {
   const gmail = (offers || []).filter((o) => o.domain === "gmail.com" && o.stock > 0);
@@ -63,6 +76,8 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
     raw = getDemoServices();
     demoMode = true;
   }
+  const config = await getAppConfig();
+  const price = (vnd: number) => emailPriceCentavos(vnd, config);
 
   // Estoque real do fornecedor nunca é alterado; a oscilação é só para a demo.
   const stockOf = (base: number, code: string, key: string) =>
@@ -78,7 +93,8 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
           domain,
           stock: stockOf(o.stock, s.code, `wh-${o.warehouse}-${domain}`),
           priceVnd: o.price,
-          priceBrlCentavos: SERVICE_PRICE_BRL,
+          priceBrlCentavos: price(o.price),
+          codes: offerCodes(o),
           isDefault: Boolean(o.isDefault),
         };
       });
@@ -96,21 +112,22 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
     const warehouses =
       fromOffers.length > 0
         ? fromOffers
-        : buildDefaultWarehouses(s, gmailStock, icloudStock);
+        : buildDefaultWarehouses(s, gmailStock, icloudStock, price);
 
     return {
       code: s.code,
       name: s.name,
       gmail: {
         priceVnd: s.price,
-        priceBrlCentavos: SERVICE_PRICE_BRL,
+        priceBrlCentavos: warehousePrice(warehouses, "gmail.com", 99) ?? price(s.price),
         stock: gmailStock,
         available: gmailStock > 0,
       },
       icloud: s.icloud
         ? {
             priceVnd: s.icloud.price,
-            priceBrlCentavos: SERVICE_PRICE_BRL,
+            priceBrlCentavos:
+              warehousePrice(warehouses, "icloud.com", 99) ?? price(s.icloud.price),
             stock: icloudStock!,
             available: icloudStock! > 0,
           }
@@ -129,57 +146,38 @@ async function loadCatalogServices(): Promise<CatalogService[]> {
 /** Cache curto — evita bater no provider a cada request/poll. */
 export const getCatalogServices = unstable_cache(
   loadCatalogServices,
-  ["zayon-catalog-warehouses-v4"],
+  ["zayon-catalog-warehouses-v5"],
   { revalidate: 30 }
 );
 
 function buildDefaultWarehouses(
   s: ProviderService,
   gmailStock: number,
-  icloudStock: number | null
+  icloudStock: number | null,
+  price: (vnd: number) => number
 ): CatalogWarehouse[] {
+  // Sem offers[], price/stock do fornecedor descrevem o armazém 1.
   const list: CatalogWarehouse[] = [
-    {
-      id: 99,
-      domain: "gmail.com",
-      stock: gmailStock,
-      priceVnd: s.price,
-      priceBrlCentavos: SERVICE_PRICE_BRL,
-      isDefault: true,
-    },
     {
       id: 1,
       domain: "gmail.com",
-      stock: Math.max(0, Math.floor(gmailStock * 0.35)),
+      stock: gmailStock,
       priceVnd: s.price,
-      priceBrlCentavos: SERVICE_PRICE_BRL,
-    },
-    {
-      id: 2,
-      domain: "gmail.com",
-      stock: Math.max(0, Math.floor(gmailStock * 0.22)),
-      priceVnd: Math.round(s.price * 1.05),
-      priceBrlCentavos: SERVICE_PRICE_BRL,
+      priceBrlCentavos: price(s.price),
+      codes: "Vários códigos em 24 horas",
+      isDefault: true,
     },
   ];
   if (s.icloud && icloudStock != null) {
-    list.push(
-      {
-        id: 99,
-        domain: "icloud.com",
-        stock: icloudStock,
-        priceVnd: s.icloud.price,
-        priceBrlCentavos: SERVICE_PRICE_BRL,
-        isDefault: true,
-      },
-      {
-        id: 1,
-        domain: "icloud.com",
-        stock: Math.max(0, Math.floor(icloudStock * 0.4)),
-        priceVnd: s.icloud.price,
-        priceBrlCentavos: SERVICE_PRICE_BRL,
-      }
-    );
+    list.push({
+      id: 1,
+      domain: "icloud.com",
+      stock: icloudStock,
+      priceVnd: s.icloud.price,
+      priceBrlCentavos: price(s.icloud.price),
+      codes: "Vários códigos em 24 horas",
+      isDefault: true,
+    });
   }
   return list;
 }

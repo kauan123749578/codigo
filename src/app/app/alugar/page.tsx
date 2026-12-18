@@ -9,7 +9,7 @@ import { IconCopyButton } from "@/components/icon-copy-button";
 import { Picker } from "@/components/picker";
 import type { MonitorOrder } from "@/components/order-monitor";
 import { WarehousePicker, type PickerWarehouse } from "@/components/warehouse-picker";
-import { warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
+import { warehousePrice, warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
 
 type Domain = "gmail.com" | "icloud.com";
 
@@ -67,10 +67,12 @@ export default function AlugarCaixaPage() {
   const available = services.filter((s) => (domain === "icloud.com" ? s.icloud : s.gmail));
   const service = available.find((s) => s.code === code) || null;
   const offer = service ? (domain === "icloud.com" ? service.icloud : service.gmail) : null;
-  const total = offer ? offer.priceBrlCentavos * quantity : 0;
   const [pickedWh, setPickedWh] = useState<SelectableWarehouse>(99);
   const whStock = service ? warehouseStock(service.warehouses, domain, pickedWh) : null;
   const warehouse: SelectableWarehouse = whStock && whStock > 0 ? pickedWh : 99;
+  const unitPrice =
+    (service && warehousePrice(service.warehouses, domain, warehouse)) ?? offer?.priceBrlCentavos ?? 0;
+  const total = offer ? unitPrice * quantity : 0;
 
   async function rent() {
     if (!service || !offer) return;

@@ -11,7 +11,6 @@ const accountLinks = [
   { href: "/app/alugar", label: "Alugar caixa", icon: GmailTempIcon },
   { href: "/app/comprar", label: "Serviços", icon: BuyIcon },
   { href: "/app/lote", label: "Aluguel em lote", icon: LoteIcon },
-  { href: "/app/gmail-temp", label: "Gmail temporário", icon: GmailTempIcon },
   { href: "/app/sms", label: "Alugar número SMS", icon: SmsIcon },
   { href: "/app/inbox", label: "Caixa de entrada", icon: InboxIcon },
   { href: "/app/pedidos", label: "Meus pedidos", icon: OrdersIcon },

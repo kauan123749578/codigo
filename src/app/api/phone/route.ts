@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { getAppConfig } from "@/lib/config";
-import { vndToBrlCentavos } from "@/lib/pricing";
+import { smsPriceCentavos } from "@/lib/pricing";
 import {
   createPhoneOrder,
   getPhoneCountries,
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       providers: providers.map((p) => ({
         ...p,
-        priceBrlCentavos: vndToBrlCentavos(p.priceVnd, config),
+        priceBrlCentavos: smsPriceCentavos(p.priceVnd, config),
       })),
     });
   }
@@ -44,12 +44,12 @@ export async function GET(req: Request) {
       service: {
         ...data.service,
         fromPriceBrlCentavos: data.service.fromPriceVnd
-          ? vndToBrlCentavos(data.service.fromPriceVnd, config)
+          ? smsPriceCentavos(data.service.fromPriceVnd, config)
           : null,
       },
       countries: data.countries.map((c) => ({
         ...c,
-        priceBrlCentavos: vndToBrlCentavos(c.priceVnd, config),
+        priceBrlCentavos: smsPriceCentavos(c.priceVnd, config),
       })),
     });
   }
@@ -68,7 +68,7 @@ export async function GET(req: Request) {
     services: services.map((s) => ({
       ...s,
       fromPriceBrlCentavos: s.fromPriceVnd
-        ? vndToBrlCentavos(s.fromPriceVnd, config)
+        ? smsPriceCentavos(s.fromPriceVnd, config)
         : null,
     })),
     orders: await listOrders(session.user.id),
@@ -123,7 +123,7 @@ export async function POST(req: Request) {
       costVnd = provider.priceVnd;
     }
 
-    const price = vndToBrlCentavos(costVnd, config);
+    const price = smsPriceCentavos(costVnd, config);
     const title = `SMS · ${countries.service.name} · ${country.name}`;
     const idempotencyKey = randomUUID();
 
