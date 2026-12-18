@@ -141,27 +141,6 @@
   </article>
 </div>
 
-{% if ok == 'invite' %}
-<div class="alert alert-ok">
-  Link de convite gerado.
-  {% if new_invite_url %}
-  <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <input type="text" readonly value="{{ new_invite_url }}" id="invite-link-output"
-           style="flex:1;min-width:220px;font-size:12px">
-    <button type="button" class="btn btn-sm btn-primary"
-            onclick="navigator.clipboard.writeText(document.getElementById('invite-link-output').value);this.textContent='Copiado!';">
-      Copiar link
-    </button>
-  </div>
-  {% endif %}
-</div>
-{% endif %}
-{% if ok == 'invite_off' %}
-<div class="alert alert-ok">Convite desativado.</div>
-{% endif %}
-{% if ok == 'invite_deleted' %}
-<div class="alert alert-ok">{{ request.query_params.get('n') or 0 }} convite(s) excluído(s).</div>
-{% endif %}
 {% if ok == 'limit' %}
 <div class="alert alert-ok">Limite de contas atualizado.</div>
 {% endif %}
@@ -364,103 +343,6 @@
   </div>
   {% else %}
   <p class="muted" style="margin:0;font-size:12px">Nenhum demo ainda — gere alguns acima e abra o Dashboard → Top do Dia.</p>
-  {% endif %}
-</div>
-
-<div class="og-glass-card" style="margin-bottom:16px;padding:18px">
-  <h3 style="margin:0 0 4px;font-size:15px">
-    <i data-lucide="link" class="inline-icon"></i> Gerar link de convite
-  </h3>
-  <p class="muted" style="margin:0 0 12px;font-size:12px">
-    Cada link cadastra até o número de usos definido. Depois disso, deixa de funcionar.
-  </p>
-  <form method="post" action="/admin/invites/create" class="form-grid admin-invite-form"
-        style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
-    <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-    <label>Usos máximos
-      <input type="number" name="max_uses" min="1" max="1000" value="1" style="width:100px">
-    </label>
-    <label style="flex:1;min-width:180px">Nota (opcional)
-      <input type="text" name="note" maxlength="120" placeholder="Ex.: parceiro João">
-    </label>
-    <button type="submit" class="btn btn-primary">
-      <i data-lucide="plus"></i> Gerar link
-    </button>
-  </form>
-
-  {% if invites %}
-  <form method="post" action="/admin/invites/delete" class="admin-scroll-card" id="admin-invites-form" style="margin-top:16px;padding:0;border:1px solid rgba(255,255,255,0.06);border-radius:14px;overflow:hidden"
-        onsubmit="return confirm('Excluir os convites esgotados/desativados selecionados?');">
-    <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-    <div class="admin-scroll-card-head" style="padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <strong style="font-size:13px;flex:1">Convites gerados</strong>
-      <button type="button" class="btn btn-sm" id="invites-select-all">Selecionar apagáveis</button>
-      <button type="submit" class="btn btn-sm btn-danger">
-        <i data-lucide="trash-2"></i> Excluir selecionados
-      </button>
-    </div>
-    <div class="admin-scroll-card-body" style="max-height:280px">
-      <div class="og-table-wrap" style="margin:0">
-        <table class="og-table" style="margin:0">
-          <thead>
-            <tr>
-              <th style="width:36px"></th>
-              <th>Código</th>
-              <th>Usos</th>
-              <th>Status</th>
-              <th>Nota</th>
-              <th>Link</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for inv in invites %}
-            {% set exhausted = (not inv.is_active) or (inv.use_count >= inv.max_uses) %}
-            <tr>
-              <td>
-                {% if exhausted %}
-                <input type="checkbox" name="invite_ids" value="{{ inv.id }}" class="invite-deletable">
-                {% else %}
-                <span class="muted" title="Desative ou esgote o convite antes de excluir">—</span>
-                {% endif %}
-              </td>
-              <td><code>{{ inv.code }}</code></td>
-              <td>{{ inv.use_count }}/{{ inv.max_uses }}</td>
-              <td>
-                {% if not exhausted %}
-                <span class="og-badge badge-green">Ativo</span>
-                {% elif inv.use_count >= inv.max_uses %}
-                <span class="og-badge badge-red">Esgotado</span>
-                {% else %}
-                <span class="og-badge badge-red">Desativado</span>
-                {% endif %}
-              </td>
-              <td class="og-muted">{{ inv.note or '—' }}</td>
-              <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                <a href="{{ invite_base }}/register?invite={{ inv.code }}" target="_blank" rel="noopener">abrir</a>
-              </td>
-              <td>
-                {% if not exhausted %}
-                <button type="submit" formaction="/admin/invites/{{ inv.id }}/deactivate" formmethod="post"
-                        class="btn btn-sm"
-                        onclick="return confirm('Desativar este convite?');">Desativar</button>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </form>
-  <p class="muted" style="margin:8px 0 0;font-size:12px">Só dá pra excluir convites <strong>desativados</strong> ou <strong>esgotados</strong>. Ativos: clique em Desativar antes.</p>
-  <script>
-    document.getElementById("invites-select-all")?.addEventListener("click", function () {
-      document.querySelectorAll("#admin-invites-form .invite-deletable").forEach(function (el) {
-        el.checked = true;
-      });
-    });
-  </script>
   {% endif %}
 </div>
 
