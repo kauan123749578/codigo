@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import random
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -859,7 +860,15 @@ def admin_demo_boost(
     db: Session = Depends(get_db),
     admin: User = Depends(get_admin_user),
     add_posts: int = Form(10),
+    add_min: int | None = Form(None),
+    add_max: int | None = Form(None),
 ):
+    if add_min is not None or add_max is not None:
+        lo = max(1, int(add_min or 1))
+        hi = max(1, int(add_max or lo))
+        if lo > hi:
+            lo, hi = hi, lo
+        add_posts = random.randint(lo, hi)
     try:
         boost_demo_posts(db, user_id, add_posts)
         db.commit()
@@ -870,7 +879,7 @@ def admin_demo_boost(
             status_code=status.HTTP_303_SEE_OTHER,
         )
     return RedirectResponse(
-        "/admin?ok=demo_boost",
+        f"/admin?ok=demo_boost&n={add_posts}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
