@@ -2,8 +2,6 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatBRL } from "@/lib/format";
-import { ServiceIcon } from "@/lib/service-icons";
-import { CopyButton } from "@/components/copy-button";
 import { OpenBalanceButton } from "@/components/open-balance-button";
 import { MailFlowStar } from "@/components/mailflow-logo";
 type Otp = { code: string; receivedAt: number };
@@ -40,7 +38,7 @@ export default async function OverviewPage() {
       prisma.order.findMany({
         where: { userId },
         orderBy: { createdAt: "desc" },
-        take: 6,
+        take: 1,
         select: orderSelect,
       }),
       prisma.order.findMany({
@@ -70,32 +68,7 @@ export default async function OverviewPage() {
   const balance = wallet?.balance ?? 0;
   const reserved = wallet?.reserved ?? 0;
 
-  const codesFeed: Array<{
-    id: string;
-    code: string;
-    serviceName: string;
-    serviceCode: string;
-    email: string | null;
-    at: number;
-  }> = [];
-
-  for (const order of otpOrders) {
-    const otps = safeOtp(order.otpJson);
-    for (let i = otps.length - 1; i >= 0; i--) {
-      codesFeed.push({
-        id: `${order.id}-${i}`,
-        code: otps[i].code,
-        serviceName: order.serviceName,
-        serviceCode: order.serviceCode,
-        email: order.email,
-        at: otps[i].receivedAt || 0,
-      });
-    }
-  }
-  codesFeed.sort((a, b) => b.at - a.at);
-  const latest = codesFeed[0] || null;
-  const hasCode = Boolean(latest?.code);
-
+  const codeCount = otpOrders.reduce((n, order) => n + safeOtp(order.otpJson).length, 0);
   const now = new Date();
   const hour = Number(
     new Intl.DateTimeFormat("pt-BR", {
@@ -118,7 +91,7 @@ export default async function OverviewPage() {
   const stats = [
     { label: "Saldo", value: formatBRL(balance), hint: reserved > 0 ? `${formatBRL(reserved)} reservado` : "Disponível agora" },
     { label: "Pedidos", value: String(orderCount), hint: "Total na conta" },
-    { label: "Códigos", value: String(codesFeed.length), hint: "OTPs recebidos" },
+    { label: "Códigos", value: String(codeCount), hint: "OTPs recebidos" },
     { label: "Aguardando", value: String(waitingCount), hint: "Pedidos no fluxo" },
   ];
 
@@ -169,91 +142,8 @@ export default async function OverviewPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
-        <section className="mf-panel relative flex flex-col justify-between p-4 sm:p-5 xl:col-span-8">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/zayon-logo.png"
-            alt=""
-            className="pointer-events-none absolute -right-6 top-1/2 h-[140px] w-auto -translate-y-1/2 opacity-[0.07] sm:h-[170px]"
-          />
-
-          <div className="relative">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                {hasCode ? (
-                  <ServiceIcon
-                    code={latest!.serviceCode}
-                    name={latest!.serviceName}
-                    size={18}
-                    className="h-9 w-9 rounded-xl"
-                  />
-                ) : (
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sm text-zinc-400">
-                    ○
-                  </span>
-                )}
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                    Ao vivo
-                  </p>
-                  <p className="text-sm font-semibold text-white">
-                    {hasCode ? latest!.serviceName : "Aguardando próximo OTP"}
-                  </p>
-                </div>
-              </div>
-              {hasCode ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  Código no fluxo
-                </span>
-              ) : null}
-            </div>
-
-            {hasCode && latest?.email ? (
-              <p className="mt-3 truncate font-mono text-xs text-zinc-500">
-                {latest.email}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="relative my-4 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-            <OtpSlots code={latest?.code || null} />
-          </div>
-
-          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {hasCode ? (
-              <>
-                <CopyButton
-                  value={latest!.code}
-                  label="Copiar código"
-                  className="mf-btn mf-btn-primary h-11 rounded-full px-6 text-sm"
-                />
-                <Link
-                  href="/app/inbox"
-                  className="text-center text-sm font-medium text-zinc-400 transition hover:text-white sm:text-right"
-                >
-                  Ver inbox →
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/app/comprar"
-                  className="mf-btn mf-btn-primary h-11 rounded-full px-6 text-sm"
-                >
-                  Fazer primeiro pedido
-                </Link>
-                <p className="text-center text-xs text-zinc-600 sm:text-right">
-                  O OTP aparece aqui no instante em que chega
-                </p>
-              </>
-            )}
-          </div>
-        </section>
-
-        <aside className="mf-panel flex flex-col p-5 xl:col-span-4">
-          <div className="flex items-center justify-between">
+      <section className="mf-panel grid gap-x-8 p-5 lg:grid-cols-2">
+          <div className="flex items-center justify-between lg:col-span-2">
             <h2
               className="text-lg font-semibold text-white"
               style={{ fontFamily: "var(--font-syne), sans-serif" }}
@@ -275,6 +165,7 @@ export default async function OverviewPage() {
             <SummaryRow label="Cliente desde" value={memberSince} mono />
           </dl>
 
+          <div className="flex flex-col">
           <div className="mt-4 flex items-end justify-between">
             <span className="text-sm text-zinc-400">Saldo</span>
             <span
@@ -299,106 +190,16 @@ export default async function OverviewPage() {
               Adicionar saldo via PIX
             </OpenBalanceButton>
           </div>
+          </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-600">
+          <div className="mt-4 flex items-center justify-between border-t lg:col-span-2 border-white/[0.06] pt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-600">
             <Link href="/app/historico" className="transition hover:text-white">
               Ver histórico
             </Link>
             <span>PIX instantâneo</span>
           </div>
-        </aside>
-      </div>
-
-      {/* Atividade */}
-      <section className="mf-panel">
-        <div className="flex items-center justify-between px-5 py-4">
-          <h2 className="text-sm font-semibold text-white">Pedidos recentes</h2>
-          <Link href="/app/pedidos" className="text-xs text-zinc-500 hover:text-white">
-            Ver todos
-          </Link>
-        </div>
-        {recent.length === 0 ? (
-          <div className="border-t border-white/[0.06] px-5 py-12 text-center text-sm text-zinc-500">
-            Nenhum pedido ainda. Comece pelo catálogo.
-          </div>
-        ) : (
-          <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
-            {recent.map((order) => {
-              const otp = safeOtp(order.otpJson);
-              const last = otp[otp.length - 1];
-              return (
-                <div
-                  key={order.id}
-                  className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <ServiceIcon
-                      code={order.serviceCode}
-                      name={order.serviceName}
-                      size={16}
-                      className="h-9 w-9 rounded-xl"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-white">
-                        {order.serviceName}
-                      </p>
-                      <p className="truncate text-xs text-zinc-500">
-                        {order.email || "Aguardando e-mail…"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 pl-12 sm:pl-0">
-                    {last ? (
-                      <>
-                        <code className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-sm tracking-widest text-white">
-                          {last.code}
-                        </code>
-                        <CopyButton value={last.code} />
-                      </>
-                    ) : (
-                      <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200">
-                        Aguardando
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </section>
     </div>
-  );
-}
-
-/** Slots escuros com glow — diferente das caixinhas brancas do concorrente */
-function OtpSlots({ code }: { code: string | null }) {
-  const digits = code
-    ? code.replace(/\s/g, "").slice(0, 8).split("")
-    : Array.from({ length: 6 }, () => "");
-  const mid = Math.ceil(digits.length / 2);
-
-  return (
-    <>
-      {digits.map((d, i) => (
-        <span key={i} className="contents">
-          {i === mid && digits.length > 3 ? (
-            <span className="px-0.5 text-xl font-light text-zinc-600 sm:px-1" aria-hidden>
-              ·
-            </span>
-          ) : null}
-          <span
-            className={`flex h-10 w-8 items-center justify-center rounded-xl border font-mono text-lg font-semibold sm:h-11 sm:w-9 sm:text-xl ${
-              d
-                ? "border-white/20 bg-gradient-to-b from-white/15 to-white/[0.04] text-white shadow-[0_0_24px_rgba(255,255,255,0.08),inset_0_1px_0_rgba(255,255,255,0.2)]"
-                : "border-white/10 bg-white/[0.03] text-zinc-700"
-            }`}
-          >
-            {d || "·"}
-          </span>
-        </span>
-      ))}
-    </>
   );
 }
 
