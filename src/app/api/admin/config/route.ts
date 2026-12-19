@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isStaff } from "@/lib/roles";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -7,7 +8,7 @@ import { getProviderBalance } from "@/lib/otpgmail";
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user || session.user.role !== "admin") {
+  if (!session?.user || !isStaff(session.user.role)) {
     return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
   }
 
@@ -46,7 +47,7 @@ const schema = z.object({
 
 export async function PUT(req: Request) {
   const session = await auth();
-  if (!session?.user || session.user.role !== "admin") {
+  if (!session?.user || !isStaff(session.user.role)) {
     return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
   }
 

@@ -1,4 +1,5 @@
 import { auth } from "./auth";
+import { isStaff } from "@/lib/roles";
 import { prisma } from "./prisma";
 
 export async function requireUser() {
@@ -14,7 +15,7 @@ export async function requireUser() {
 
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "admin") {
+  if (!isStaff(user.role)) {
     throw new Response(JSON.stringify({ error: "Acesso negado" }), {
       status: 403,
       headers: { "Content-Type": "application/json" },

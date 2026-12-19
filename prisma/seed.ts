@@ -17,14 +17,14 @@ async function main() {
     where: { email },
     update: {
       passwordHash,
-      role: "admin",
-      name: "Admin ZayonOTP",
+      role: "owner",
+      name: "Dono ZayonOTP",
     },
     create: {
       email,
-      name: "Admin ZayonOTP",
+      name: "Dono ZayonOTP",
       passwordHash,
-      role: "admin",
+      role: "owner",
       level: 10,
       wallet: { create: { balance: 0 } },
     },

@@ -5,16 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { MailFlowLogo } from "./mailflow-logo";
+import { isStaff } from "@/lib/roles";
 const accountLinks = [
   { href: "/app", label: "Visão geral", icon: OverviewIcon },
   { href: "/app/alugar", label: "Alugar caixa", icon: GmailTempIcon },
   { href: "/app/comprar", label: "Serviços", icon: BuyIcon },
   { href: "/app/lote", label: "Aluguel em lote", icon: LoteIcon },
   { href: "/app/sms", label: "Alugar número SMS", icon: SmsIcon },
-  { href: "/app/inbox", label: "Caixa de entrada", icon: InboxIcon },
   { href: "/app/pedidos", label: "Meus pedidos", icon: OrdersIcon },
   { href: "/app/historico", label: "Histórico", icon: HistoryIcon },
-  { href: "/app/carteira", label: "Minha carteira", icon: WalletIcon },
   { href: "/app/conta", label: "Minha conta", icon: AccountIcon },
 ];
 
@@ -43,7 +42,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const { data } = useSession();
-  const isAdmin = data?.user?.role === "admin";
+  const isAdmin = isStaff(data?.user?.role);
   const [hoverExpand, setHoverExpand] = useState(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -246,18 +245,28 @@ function SidebarNav({
                 />
               );
             })}
-            {isAdmin && (
+          </nav>
+        </div>
+
+        {isAdmin && (
+          <div>
+            {!compact && (
+              <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
+                Administração
+              </p>
+            )}
+            <nav className="space-y-1">
               <NavItem
                 href="/app/admin"
-                label="Admin"
+                label="Painel admin"
                 active={pathname.startsWith("/app/admin")}
                 compact={compact}
                 onClick={onNavigate}
                 icon={<AdminIcon active={pathname.startsWith("/app/admin")} />}
               />
-            )}
-          </nav>
-        </div>
+            </nav>
+          </div>
+        )}
       </div>
 
       {/* Rodapé: só recolher */}
@@ -460,15 +469,6 @@ function SmsIcon({ active }: { active: boolean }) {
   );
 }
 
-function InboxIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M4 13h4l2 3h4l2-3h4v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M4 13 6.5 5h11L20 13" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function HistoryIcon({ active }: { active: boolean }) {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -493,14 +493,6 @@ function OrdersIcon({ active }: { active: boolean }) {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
       <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function WalletIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H19a2 2 0 0 1 2 2v9.5A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-9Z" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" />
     </svg>
   );
 }

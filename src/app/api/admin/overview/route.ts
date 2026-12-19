@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { isStaff } from "@/lib/roles";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user || session.user.role !== "admin") {
+  if (!session?.user || !isStaff(session.user.role)) {
     return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
   }
 

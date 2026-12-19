@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { isStaff } from "@/lib/roles";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 async function requireAdmin() {
   const session = await auth();
-  return session?.user?.role === "admin" ? session : null;
+  return isStaff(session?.user?.role) ? session : null;
 }
 
 export async function GET() {
