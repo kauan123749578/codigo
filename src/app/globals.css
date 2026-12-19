@@ -537,8 +537,7 @@ textarea {
 }
 
 .mf-tagline-outline {
-  transform: translate(-50%, -50%);
-  animation: mfTaglineDrift 9s ease-in-out infinite;
+  animation: mfTaglineSway 7s ease-in-out infinite;
 }
 
 @keyframes mfTaglineShine {
@@ -551,9 +550,9 @@ textarea {
   50% { transform: translateY(-4px); }
 }
 
-@keyframes mfTaglineDrift {
-  0%, 100% { transform: translate(-53%, -50%); opacity: 0.55; }
-  50% { transform: translate(-47%, -50%); opacity: 1; }
+@keyframes mfTaglineSway {
+  0%, 100% { transform: translateX(-2.5%); opacity: 0.5; }
+  50% { transform: translateX(2.5%); opacity: 1; }
 }
 
 .mf-login-blob {
