@@ -31,16 +31,11 @@ export function MailFlowLogo({
         collapsed ? "justify-center" : ""
       }`}
     >
-      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
-        <MailFlowStar size={collapsed ? 40 : 40} />
+      <span className="relative flex h-8 w-8 shrink-0 items-center justify-center">
+        <MailFlowStar size={30} />
       </span>
       {!collapsed && (
-        <div className="min-w-0 leading-tight">
-          <div className="truncate text-[1.05rem] font-bold tracking-tight text-white">
-            ZayonOTP
-          </div>
-          <div className="truncate text-[11px] text-zinc-500">Códigos OTP</div>
-        </div>
+        <span className="truncate text-[17px] font-bold tracking-tight text-white">ZayonFlow</span>
       )}
     </Link>
   );

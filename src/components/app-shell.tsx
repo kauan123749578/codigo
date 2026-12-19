@@ -39,20 +39,20 @@ function ShellInner({
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#050505]">
-      <Topbar
-        balance={balance}
-        onMenu={() => setMobileOpen(true)}
-        onAddBalance={openBalanceModal}
+    <div className="relative flex min-h-screen bg-[#050505]">
+      <Sidebar
+        pendingOrders={pendingOrders}
+        inboxCount={inboxCount}
+        mobileOpen={mobileOpen}
+        onMobileClose={() => setMobileOpen(false)}
+        collapsed={collapsed}
+        onToggleCollapse={toggleCollapse}
       />
-      <div className="relative flex min-w-0 flex-1">
-        <Sidebar
-          pendingOrders={pendingOrders}
-          inboxCount={inboxCount}
-          mobileOpen={mobileOpen}
-          onMobileClose={() => setMobileOpen(false)}
-          collapsed={collapsed}
-          onToggleCollapse={toggleCollapse}
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <Topbar
+          balance={balance}
+          onMenu={() => setMobileOpen(true)}
+          onAddBalance={openBalanceModal}
         />
         <main className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-5 lg:p-6">
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>

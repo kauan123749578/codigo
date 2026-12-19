@@ -4,16 +4,9 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { getAppConfig } from "@/lib/config";
 import { smsPriceCentavos } from "@/lib/pricing";
-import {
-  createPhoneOrder,
-  getPhoneCountries,
-  getPhoneProviders,
-  getPhoneServices,
-  OtpGmailError,
-  type ProviderPhoneOrder,
-} from "@/lib/otpgmail-shop";
-import { creditWallet, debitWallet } from "@/lib/wallet";
-import { applyPhoneState, syncOpenPhoneOrders } from "@/lib/phone-orders";
+import { getPhoneCountries, getPhoneProviders, getPhoneServices } from "@/lib/otpgmail-shop";
+import { syncOpenPhoneOrders } from "@/lib/phone-orders";
+import { buyPhoneNumber } from "@/lib/phone-purchase";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: Request) {
@@ -106,86 +99,17 @@ export async function POST(req: Request) {
 
   try {
     const body = buySchema.parse(await req.json());
-    const config = await getAppConfig();
-    const countries = await getPhoneCountries(body.service);
-    const country = countries.countries.find((c) => c.iso === body.country);
-    if (!country) {
-      return NextResponse.json({ error: "País indisponível" }, { status: 404 });
+    const result = await buyPhoneNumber(
+      session.user.id,
+      { service: body.service, country: body.country, provider: body.provider },
+      randomUUID()
+    );
+    if (!result.ok) {
+      return NextResponse.json({ error: result.message }, { status: result.status });
     }
-
-    let costVnd = country.priceVnd;
-    if (body.provider) {
-      const providers = await getPhoneProviders(body.service, body.country);
-      const provider = providers.find((p) => p.key === body.provider);
-      if (!provider) {
-        return NextResponse.json({ error: "Opção indisponível, escolha outra" }, { status: 409 });
-      }
-      costVnd = provider.priceVnd;
-    }
-
-    const price = smsPriceCentavos(costVnd, config);
-    const title = `SMS · ${countries.service.name} · ${country.name}`;
-    const idempotencyKey = randomUUID();
-
-    try {
-      await debitWallet({
-        userId: session.user.id,
-        amount: price,
-        type: "purchase",
-        description: title,
-        referenceId: idempotencyKey,
-      });
-    } catch {
-      return NextResponse.json({ error: "Saldo insuficiente" }, { status: 402 });
-    }
-
-    let providerData: Record<string, unknown> | Record<string, unknown>[];
-    try {
-      providerData = await createPhoneOrder({
-        service: body.service,
-        country: body.country,
-        provider: body.provider,
-        maxPriceVnd: costVnd,
-        quantity: 1,
-        idempotencyKey,
-      });
-    } catch (e) {
-      await creditWallet({
-        userId: session.user.id,
-        amount: price,
-        type: "refund",
-        description: `Reembolso — falha ao alugar número (${title})`,
-        referenceId: idempotencyKey,
-      });
-      if (e instanceof OtpGmailError) {
-        return NextResponse.json({ error: e.message }, { status: e.status || 502 });
-      }
-      throw e;
-    }
-
-    const first = (Array.isArray(providerData) ? providerData[0] : providerData) as {
-      id?: string;
-      status?: string;
-    };
-    const order = await prisma.shopOrder.create({
-      data: {
-        userId: session.user.id,
-        kind: "phone",
-        title,
-        quantity: 1,
-        priceBrl: price,
-        costVnd,
-        idempotencyKey,
-        providerOrderId: String(first?.id || ""),
-        status: "pending",
-        payloadJson: "{}",
-      },
+    return NextResponse.json({
+      order: { ...result.order, status: result.remote.status, payload: result.remote },
     });
-    await applyPhoneState(order, {
-      ...(first as ProviderPhoneOrder),
-      status: String(first?.status || "pending"),
-    });
-    return NextResponse.json({ order: { ...order, status: first?.status, payload: first } });
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });

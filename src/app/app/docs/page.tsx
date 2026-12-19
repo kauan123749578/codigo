@@ -30,7 +30,7 @@ export default function DocsPage() {
             Documentação API
           </h1>
           <p className="mt-1 text-[var(--text-secondary)]">
-            API pública ZayonOTP — alugue Gmail/iCloud e receba OTP via HTTP
+            API pública ZayonFlow — Gmail/iCloud (código por e-mail) e números virtuais (código por SMS)
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -51,10 +51,10 @@ export default function DocsPage() {
             llms.txt
           </a>
           <a
-            href="/app/api-keys"
+            href="/app/conta"
             className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-200"
           >
-            Gerar chave API
+            Minha chave API
           </a>
         </div>
       </div>
@@ -93,9 +93,9 @@ function Overview({ base }: { base: string }) {
         <Code>{`${base}/api/v1`}</Code>
         <h2 className="pt-2 text-lg font-semibold">Autenticação</h2>
         <p className="text-sm text-[var(--text-secondary)]">
-          Gere uma chave em <strong className="text-white">Chaves de API</strong>{" "}
-          (prefixo <code className="text-zinc-300">mf_</code>). Envie em todo
-          request:
+          Copie sua chave em <strong className="text-white">Minha conta</strong>{" "}
+          (prefixo <code className="text-zinc-300">mf_</code>). A mesma chave vale
+          para Gmail/iCloud e para números. Envie em todo request:
         </p>
         <Code>{`Authorization: Bearer mf_xxx...`}</Code>
         <p className="text-sm text-[var(--text-muted)]">
@@ -107,7 +107,8 @@ function Overview({ base }: { base: string }) {
       <section className="mf-panel space-y-3 p-5">
         <h2 className="text-lg font-semibold">Idempotency-Key</h2>
         <p className="text-sm text-[var(--text-secondary)]">
-          Todo <code className="text-white">POST /orders</code> exige o header{" "}
+          Toda compra (<code className="text-white">POST /orders</code> e{" "}
+          <code className="text-white">POST /phone/orders</code>) exige o header{" "}
           <code className="text-white">Idempotency-Key</code> (UUID). Se a
           conexão cair, reenvie com a <em>mesma</em> chave — a API devolve o
           resultado original sem cobrar de novo. Gere um UUID novo só para
@@ -116,7 +117,7 @@ function Overview({ base }: { base: string }) {
       </section>
 
       <section className="mf-panel space-y-3 p-5">
-        <h2 className="text-lg font-semibold">Fluxo de automação</h2>
+        <h2 className="text-lg font-semibold">Fluxo Gmail/iCloud (código por e-mail)</h2>
         <ol className="list-decimal space-y-2 pl-5 text-sm text-[var(--text-secondary)]">
           <li>
             <code className="text-white">GET /services</code> — escolha o{" "}
@@ -145,6 +146,38 @@ function Overview({ base }: { base: string }) {
             Sem código a tempo:{" "}
             <code className="text-white">POST /orders/{"{id}"}/cancel</code>{" "}
             (reembolso 100% antes do 1º código)
+          </li>
+        </ol>
+      </section>
+
+      <section className="mf-panel space-y-3 p-5">
+        <h2 className="text-lg font-semibold">Fluxo número virtual (código por SMS)</h2>
+        <ol className="list-decimal space-y-2 pl-5 text-sm text-[var(--text-secondary)]">
+          <li>
+            <code className="text-white">GET /phone/services</code> — escolha o serviço (ex:{" "}
+            <code className="text-white">wa</code> = WhatsApp)
+          </li>
+          <li>
+            <code className="text-white">GET /phone/services?service=wa</code> — escolha o país (
+            <code className="text-zinc-300">country</code>, ex: <code className="text-white">BR</code>) com estoque
+          </li>
+          <li>
+            <code className="text-white">POST /phone/orders</code> com{" "}
+            <code className="text-zinc-300">{`{ "service": "wa", "country": "BR" }`}</code> — guarde{" "}
+            <code className="text-white">orderId</code>
+          </li>
+          <li>
+            Poll a cada 3–5s: <code className="text-white">GET /phone/orders/{"{id}"}</code> até{" "}
+            <code className="text-white">phone</code> aparecer (use no cadastro) e depois até{" "}
+            <code className="text-white">code</code> aparecer
+          </li>
+          <li>
+            Outro código no mesmo número: se <code className="text-white">canRequestNextCode</code>,{" "}
+            <code className="text-white">POST /phone/orders/{"{id}"}/next</code> (grátis)
+          </li>
+          <li>
+            Desistir antes do SMS: se <code className="text-white">canCancel</code>,{" "}
+            <code className="text-white">POST /phone/orders/{"{id}"}/cancel</code> (reembolso 100%)
           </li>
         </ol>
       </section>
@@ -248,6 +281,73 @@ function Endpoints({ base }: { base: string }) {
         desc="Cancela se waiting_code e sem OTP. Reembolso 100%."
         example={`curl -X POST "${base}/api/v1/orders/ORDER_ID/cancel" \\\n  -H "Authorization: Bearer mf_xxx"`}
       />
+
+      <h2 className="pt-4 text-xl font-semibold text-white">Números virtuais (SMS)</h2>
+      <DocBlock
+        method="GET"
+        path="/api/v1/phone/services"
+        desc="Sem parâmetros: serviços SMS. ?service=wa: países com preço e estoque. ?service=wa&country=BR: opções de provedor."
+        response={`{
+  "success": true,
+  "data": {
+    "service": { "code": "wa", "name": "WhatsApp" },
+    "countries": [
+      { "country": "BR", "name": "Brasil", "callingCode": "55",
+        "virtual": false, "price": 2.5, "stock": 340, "currency": "BRL" }
+    ]
+  }
+}`}
+        example={`curl "${base}/api/v1/phone/services?service=wa" \\\n  -H "Authorization: Bearer mf_xxx"`}
+      />
+      <DocBlock
+        method="POST"
+        path="/api/v1/phone/orders"
+        desc="Aluga um número. Body: service e country (obrigatórios), provider (opcional). Header Idempotency-Key obrigatório. phone pode vir null por alguns segundos (status pending)."
+        response={`{
+  "success": true,
+  "data": {
+    "orderId": "cm...",
+    "service": "wa",
+    "serviceName": "WhatsApp",
+    "country": { "iso": "BR", "name": "Brasil", "callingCode": "55" },
+    "phone": "+5511982147402",
+    "status": "waiting",
+    "code": null,
+    "codes": [],
+    "canCancel": true,
+    "canRequestNextCode": false,
+    "price": 2.5,
+    "currency": "BRL",
+    "expiresAt": 1730001200,
+    "createdAt": 1729999400
+  }
+}`}
+        example={`curl -X POST "${base}/api/v1/phone/orders" \\\n  -H "Authorization: Bearer mf_xxx" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -H "Content-Type: application/json" \\\n  -d '{"service":"wa","country":"BR"}'`}
+      />
+      <DocBlock
+        method="GET"
+        path="/api/v1/phone/orders"
+        desc="Lista seus números. Query: status, limit (máx 100), offset. Sincroniza os abertos."
+        example={`curl "${base}/api/v1/phone/orders?status=waiting" \\\n  -H "Authorization: Bearer mf_xxx"`}
+      />
+      <DocBlock
+        method="GET"
+        path="/api/v1/phone/orders/{id}"
+        desc="Detalhe + sincroniza o SMS. Poll 3–5s até code != null. codes[] tem todos os códigos."
+        example={`curl "${base}/api/v1/phone/orders/ORDER_ID" \\\n  -H "Authorization: Bearer mf_xxx"`}
+      />
+      <DocBlock
+        method="POST"
+        path="/api/v1/phone/orders/{id}/next"
+        desc="Pede outro SMS no mesmo número (grátis). Só quando canRequestNextCode=true."
+        example={`curl -X POST "${base}/api/v1/phone/orders/ORDER_ID/next" \\\n  -H "Authorization: Bearer mf_xxx"`}
+      />
+      <DocBlock
+        method="POST"
+        path="/api/v1/phone/orders/{id}/cancel"
+        desc="Cancela enquanto nenhum SMS chegou (canCancel=true). Reembolso 100%."
+        example={`curl -X POST "${base}/api/v1/phone/orders/ORDER_ID/cancel" \\\n  -H "Authorization: Bearer mf_xxx"`}
+      />
     </div>
   );
 }
@@ -263,6 +363,9 @@ function Errors() {
     ["NOT_FOUND", "404", "Pedido não encontrado", "não"],
     ["ORDER_NOT_CANCELLABLE", "400", "Já tem código ou não está waiting", "não"],
     ["NO_MAILS_AVAILABLE", "200*", "Entrega parcial (campo partial)", "sim"],
+    ["COUNTRY_UNAVAILABLE", "404", "País indisponível para o serviço SMS", "não"],
+    ["PROVIDER_UNAVAILABLE", "409", "Opção de provedor esgotou", "sim (5s)"],
+    ["NEXT_CODE_UNAVAILABLE", "409", "Número não aceita outro SMS agora", "não"],
     ["PROVIDER_ERROR", "502", "Falha upstream", "sim"],
   ];
 
@@ -297,7 +400,7 @@ function Errors() {
         <code className="text-zinc-300">data</code>. Reabra o restante com um{" "}
         <em>novo</em> Idempotency-Key.
       </p>
-      <h3 className="mt-6 mb-2 font-semibold">status do pedido</h3>
+      <h3 className="mt-6 mb-2 font-semibold">status do pedido Gmail/iCloud</h3>
       <ul className="space-y-1 text-sm text-[var(--text-secondary)]">
         <li>
           <code className="text-white">waiting_code</code> — aguardando 1º OTP
@@ -312,6 +415,25 @@ function Errors() {
           <code className="text-white">expired</code> — prazo esgotado
         </li>
       </ul>
+      <h3 className="mt-6 mb-2 font-semibold">status do número virtual</h3>
+      <ul className="space-y-1 text-sm text-[var(--text-secondary)]">
+        <li>
+          <code className="text-white">pending</code> — buscando número
+        </li>
+        <li>
+          <code className="text-white">waiting</code> — número pronto, aguardando SMS
+        </li>
+        <li>
+          <code className="text-white">received</code> — código chegou (<code className="text-zinc-300">code</code>)
+        </li>
+        <li>
+          <code className="text-white">completed</code> — finalizado
+        </li>
+        <li>
+          <code className="text-white">cancelled</code> / <code className="text-white">expired</code> /{" "}
+          <code className="text-white">failed</code> — sem SMS, reembolsado automaticamente
+        </li>
+      </ul>
     </section>
   );
 }
@@ -322,7 +444,7 @@ function Examples({ base }: { base: string }) {
       <section className="mf-panel space-y-3 p-5">
         <h2 className="text-lg font-semibold">Node.js / TypeScript</h2>
         <Code>{`const BASE = "${base}/api/v1";
-const KEY = process.env.MAILFLOW_API_KEY;
+const KEY = process.env.ZAYON_API_KEY;
 
 const headers = {
   Authorization: \`Bearer \${KEY}\`,
@@ -358,7 +480,7 @@ async function rentOtp(service = "ig") {
         <Code>{`import os, time, uuid, requests
 
 BASE = "${base}/api/v1"
-KEY = os.environ["MAILFLOW_API_KEY"]
+KEY = os.environ["ZAYON_API_KEY"]
 H = {"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"}
 
 def rent_otp(service="ig"):
@@ -378,6 +500,55 @@ def rent_otp(service="ig"):
         if o.get("otp"):
             return email, o["otp"][-1]["code"]
         if o["status"] != "waiting_code":
+            raise RuntimeError(o["status"])`}</Code>
+      </section>
+
+      <section className="mf-panel space-y-3 p-5">
+        <h2 className="text-lg font-semibold">Número virtual (SMS) — Node.js</h2>
+        <Code>{`async function smsOtp(service = "wa", country = "BR") {
+  const created = await fetch(\`\${BASE}/phone/orders\`, {
+    method: "POST",
+    headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
+    body: JSON.stringify({ service, country }),
+  }).then((r) => r.json());
+
+  if (!created.success) throw new Error(created.error.code);
+  const orderId = created.data.orderId;
+  let phone = created.data.phone;
+
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 4000));
+    const res = await fetch(\`\${BASE}/phone/orders/\${orderId}\`, { headers }).then((r) => r.json());
+    const o = res.data;
+    if (!phone && o.phone) phone = o.phone; // use o número no cadastro agora
+    if (o.code) return { phone, code: o.code };
+    if (["cancelled", "expired", "failed"].includes(o.status)) {
+      throw new Error(\`número \${o.status}\`);
+    }
+  }
+}`}</Code>
+      </section>
+
+      <section className="mf-panel space-y-3 p-5">
+        <h2 className="text-lg font-semibold">Número virtual (SMS) — Python</h2>
+        <Code>{`def sms_otp(service="wa", country="BR"):
+    r = requests.post(
+        f"{BASE}/phone/orders",
+        headers={**H, "Idempotency-Key": str(uuid.uuid4())},
+        json={"service": service, "country": country},
+        timeout=60,
+    ).json()
+    if not r.get("success"):
+        raise RuntimeError(r["error"]["code"])
+    order_id = r["data"]["orderId"]
+    phone = r["data"]["phone"]
+    while True:
+        time.sleep(4)
+        o = requests.get(f"{BASE}/phone/orders/{order_id}", headers=H, timeout=30).json()["data"]
+        phone = phone or o["phone"]
+        if o["code"]:
+            return phone, o["code"]
+        if o["status"] in ("cancelled", "expired", "failed"):
             raise RuntimeError(o["status"])`}</Code>
       </section>
 
@@ -419,22 +590,34 @@ function AiSection({ base }: { base: string }) {
 
       <section className="mf-panel space-y-3 p-5">
         <h2 className="text-lg font-semibold">Prompt pronto para colar</h2>
-        <Code>{`Implemente um cliente HTTP para a ZayonOTP API.
+        <Code>{`Implemente um cliente HTTP para a ZayonFlow API.
 
 Base: ${base}/api/v1
-Auth: Authorization: Bearer <MAILFLOW_API_KEY> (chave começa com mf_)
+Auth: Authorization: Bearer <ZAYON_API_KEY> (chave começa com mf_)
 Spec: ${base}/api/v1/openapi
 Resumo: ${base}/llms.txt
 
-Regras:
-- Moeda BRL; price é decimal.
-- POST /orders exige Idempotency-Key (UUID). Reutilize só em retry.
-- Após criar, poll GET /orders/{id} a cada 3–5s até otp.length > 0.
-- Código atual = otp[otp.length - 1].code
-- Muitos pedidos: POST /orders/status com até 100 orderIds.
-- Sem código: POST /orders/{id}/cancel para reembolso 100% (só waiting_code).
+Regras gerais:
+- Moeda BRL; price é decimal. Timestamps em Unix seconds.
+- Toda compra (POST /orders e POST /phone/orders) exige Idempotency-Key (UUID). Reutilize só em retry.
+- Poll a cada 3–5s, nunca mais rápido.
 - Trate error.retryable / retryAfterSec.
-- Envelope: { success, data } ou { success:false, error:{code,message,retryable} }.`}</Code>
+- Envelope: { success, data } ou { success:false, error:{code,message,retryable} }.
+
+Gmail/iCloud (código por e-mail):
+- GET /services → service code (ex: ig).
+- POST /orders { service, domain: "gmail.com"|"icloud.com", quantity } → data[0].orderId e data[0].email.
+- Poll GET /orders/{id} até otp.length > 0. Código = otp[otp.length - 1].code.
+- Muitos pedidos: POST /orders/status com até 100 orderIds.
+- Sem código: POST /orders/{id}/cancel (reembolso 100%, só waiting_code).
+
+Número virtual (código por SMS):
+- GET /phone/services → serviço (ex: wa). GET /phone/services?service=wa → country (ex: BR) com stock.
+- POST /phone/orders { service, country } → data.orderId (phone pode vir null no início).
+- Poll GET /phone/orders/{id} até phone != null e depois até code != null.
+- Outro código no mesmo número: POST /phone/orders/{id}/next se canRequestNextCode.
+- Desistir antes do SMS: POST /phone/orders/{id}/cancel se canCancel (reembolso 100%).
+- status cancelled/expired/failed = encerrado e reembolsado.`}</Code>
       </section>
     </div>
   );

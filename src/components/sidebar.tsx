@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
+import { MailFlowLogo } from "./mailflow-logo";
 const accountLinks = [
   { href: "/app", label: "Visão geral", icon: OverviewIcon },
   { href: "/app/alugar", label: "Alugar caixa", icon: GmailTempIcon },
@@ -86,7 +87,7 @@ export function Sidebar({
       <aside
         onMouseEnter={handleEnter}
         onMouseLeave={handleLeave}
-        className={`mf-sidebar-beam sticky top-16 z-20 hidden h-[calc(100vh-4rem)] shrink-0 flex-col overflow-x-hidden border-r border-white/[0.04] bg-[#050505] py-4 transition-[width] duration-300 ease-out lg:flex ${
+        className={`mf-sidebar-beam sticky top-0 z-30 hidden h-screen shrink-0 flex-col overflow-x-hidden border-r border-white/[0.04] bg-[#050505] py-4 transition-[width] duration-300 ease-out lg:flex ${
           hoverExpand && collapsed ? "z-40 shadow-[12px_0_40px_rgba(0,0,0,0.55)]" : ""
         }`}
         style={{
@@ -97,6 +98,14 @@ export function Sidebar({
           paddingRight: showIconsOnly ? 8 : 12,
         }}
       >
+        <div
+          className={`-mt-4 mb-4 flex h-16 shrink-0 items-center border-b border-white/[0.06] ${
+            showIconsOnly ? "justify-center" : "px-3"
+          }`}
+          style={{ marginLeft: showIconsOnly ? -8 : -12, marginRight: showIconsOnly ? -8 : -12 }}
+        >
+          <MailFlowLogo collapsed={showIconsOnly} />
+        </div>
         <div className="flex min-h-0 flex-1 flex-col">
           <SidebarNav
             compact={showIconsOnly}
