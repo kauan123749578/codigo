@@ -39,7 +39,6 @@ from app.utils.signup_requests import (
 )
 from app.utils.totp import verify_totp_code
 from app.utils.trial import (
-    claim_trial_allowed,
     client_ip,
     record_trial_claim,
     start_free_trial,
@@ -473,10 +472,6 @@ async def register(
         error = taken
     elif find_pending_signup(db, username=username_norm, email=email_norm):
         error = taken
-    else:
-        ok_trial, trial_err = claim_trial_allowed(db, ip=ip, fingerprint=fingerprint)
-        if not ok_trial:
-            error = trial_err
 
     if error:
         return templates.TemplateResponse(
