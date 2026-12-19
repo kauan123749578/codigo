@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OTP Gmail</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 1c.6 5.6 3.4 8.4 11 11-7.6 2.6-10.4 5.4-11 11-.6-5.6-3.4-8.4-11-11 7.6-2.6 10.4-5.4 11-11Z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+</head>
+<body>
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1c.6 5.6 3.4 8.4 11 11-7.6 2.6-10.4 5.4-11 11-.6-5.6-3.4-8.4-11-11 7.6-2.6 10.4-5.4 11-11Z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M10 2c.5 4.6 2.7 6.9 8 8-5.3 1.1-7.5 3.4-8 8-.5-4.6-2.7-6.9-8-8 5.3-1.1 7.5-3.4 8-8Z"/><path fill="currentColor" d="M19 13c.25 2.2 1.3 3.3 4 4-2.7.7-3.75 1.8-4 4-.25-2.2-1.3-3.3-4-4 2.7-.7 3.75-1.8 4-4Z" opacity=".75"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-9.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5h17v3h-17zM5 10.5h14V20H5zM10 14h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 10h18M7 15h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5V18a2 2 0 0 0 2 2h14V9H6.5A2.5 2.5 0 0 1 4 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2-2.4 3.6M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M7.5 6.2a7.5 7.5 0 1 0 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4.5v15" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 18.5c1.3-2.2 3.2-3.3 5.5-3.3s4.2 1.1 5.5 3.3" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 4.1 0 1.1-1.1 2-2.5 2-1.2 0-2.2-.5-2.6-1.4M12 6.5V8M12 16v1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gmail" viewBox="0 0 24 24"><path fill="#4285F4" d="M2 6.5v11A1.5 1.5 0 0 0 3.5 19H6V9.8l-4-3.3Z"/><path fill="#34A853" d="M18 19h2.5a1.5 1.5 0 0 0 1.5-1.5v-11l-4 3.3V19Z"/><path fill="#FBBC04" d="M18 5.2v4.6l4-3.3v-.9c0-1.4-1.6-2.2-2.7-1.4L18 5.2Z"/><path fill="#EA4335" d="M6 9.8V5.2l6 4.6 6-4.6v4.6l-6 4.6-6-4.6Z"/><path fill="#C5221F" d="M2 5.6v.9l4 3.3V5.2L4.7 4.2C3.6 3.4 2 4.2 2 5.6Z"/></symbol>
+    <symbol id="i-insta" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.6" cy="7.4" r="1.1" fill="#fff"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar__brand">
+      <button class="icon-btn topbar__menu" type="button" data-action="toggle-sidebar" aria-label="Abrir menu">
+        <svg><use href="#i-menu"/></svg>
+      </button>
+      <svg class="brand-star"><use href="#i-star"/></svg>
+      <div class="brand-text">
+        <strong>OTP GMAIL</strong>
+        <span>Fornecedor Oficial: otpgmail.com</span>
+      </div>
+    </div>
+
+    <form class="search" role="search" autocomplete="off" onsubmit="return false">
+      <svg class="search__icon"><use href="#i-search"/></svg>
+      <input id="search-input" type="search" placeholder="Buscar Gmail, pedido ou código..." aria-label="Buscar Gmail, pedido ou código">
+      <div class="dropdown search__results" id="search-results" hidden></div>
+    </form>
+
+    <div class="topbar__actions">
+      <button class="balance-pill" type="button" data-action="open-pix" aria-label="Adicionar saldo">
+        <svg><use href="#i-coin"/></svg>
+        <span id="balance-pill">{{ stats.balance_cents|brl }}</span>
+      </button>
+      <div class="menu-wrap">
+        <button class="icon-btn bell" type="button" data-menu="notif-menu" aria-label="Notificações">
+          <svg><use href="#i-bell"/></svg>
+          <span class="bell__dot" id="bell-dot"></span>
+        </button>
+        <div class="dropdown dropdown--right" id="notif-menu" hidden>
+          <p class="dropdown__title">Notificações</p>
+          <ul class="notif-list" id="notif-list">
+            {% if order and order.codes %}
+            <li><strong>{{ order.codes[0].code }}</strong> recebido · {{ order.service_name }}<span>{{ order.codes[0].received_at|time }}</span></li>
+            {% else %}
+            <li class="muted">Nenhuma notificação.</li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+      <div class="menu-wrap">
+        <button class="user-btn" type="button" data-menu="user-menu" aria-haspopup="menu">
+          <svg class="user-btn__avatar"><use href="#i-user"/></svg>
+          <span>{{ user.name }}</span>
+          <svg class="chev"><use href="#i-chevron"/></svg>
+        </button>
+        <div class="dropdown dropdown--right" id="user-menu" role="menu" hidden>
+          <a href="#" role="menuitem">Minha conta</a>
+          <a href="#" role="menuitem" data-action="open-pix">Adicionar saldo</a>
+          <a href="#" role="menuitem" class="danger">Sair</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar__account">
+      <span class="avatar">{{ user.name[0] }}</span>
+      <button class="logout" type="button" aria-label="Sair" title="Sair"><svg><use href="#i-power"/></svg></button>
+    </div>
+    <nav class="sidebar__nav" aria-label="Principal">
+      <a href="#" class="nav-item is-active" title="Visão geral" aria-current="page"><svg><use href="#i-home"/></svg><span>Visão geral</span></a>
+      <a href="#" class="nav-item" title="Pedidos"><svg><use href="#i-box"/></svg><span>Pedidos</span></a>
+      <a href="#" class="nav-item" title="Caixa de entrada"><svg><use href="#i-mail"/></svg><span>Caixa de entrada</span></a>
+      <a href="#" class="nav-item" title="API"><svg><use href="#i-code"/></svg><span>API</span></a>
+      <a href="#" class="nav-item" title="Pagamentos"><svg><use href="#i-card"/></svg><span>Pagamentos</span></a>
+      <a href="#" class="nav-item" title="Carteira" data-action="open-pix"><svg><use href="#i-wallet"/></svg><span>Carteira</span></a>
+      <a href="#" class="nav-item" title="Configurações"><svg><use href="#i-gear"/></svg><span>Configurações</span></a>
+      <a href="#" class="nav-item" title="Ajuda"><svg><use href="#i-help"/></svg><span>Ajuda</span></a>
+    </nav>
+    <button class="nav-item sidebar__collapse" type="button" title="Recolher" data-action="toggle-sidebar"><svg><use href="#i-panel"/></svg><span>Recolher</span></button>
+  </aside>
+  <div class="scrim" data-action="toggle-sidebar"></div>
+
+  <main class="content">
+    <section class="hero">
+      <h1><svg class="hero__star"><use href="#i-sparkle"/></svg>{{ greeting }}, {{ user.name }}</h1>
+      <div class="hero__right">
+        <span class="hero__date">{{ date_label }}</span>
+        <button class="btn btn--primary" type="button" data-action="new-order"><svg><use href="#i-plus"/></svg>Novo pedido</button>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="Indicadores">
+      <article class="card kpi">
+        <header class="kpi__head"><span>Saldo</span><button class="kpi__go" type="button" data-action="open-pix" aria-label="Carteira"><svg><use href="#i-arrow"/></svg></button></header>
+        <div class="kpi__row">
+          <strong class="kpi__value" id="kpi-balance">{{ stats.balance_cents|brl }}</strong>
+          <button class="btn btn--ghost btn--sm" type="button" data-action="open-pix"><svg><use href="#i-plus"/></svg>Deposita</button>
+        </div>
+        <small>Disponível agora</small>
+      </article>
+      <article class="card kpi">
+        <header class="kpi__head"><span>Pedidos</span><button class="kpi__go" type="button" data-action="focus-search" aria-label="Buscar pedidos"><svg><use href="#i-arrow"/></svg></button></header>
+        <strong class="kpi__value" id="kpi-orders">{{ stats.orders }}</strong>
+        <small>Total na conta</small>
+      </article>
+      <article class="card kpi">
+        <header class="kpi__head"><span>Códigos OTP</span><button class="kpi__go" type="button" data-scroll="monitor-card" aria-label="Ver monitor"><svg><use href="#i-arrow"/></svg></button></header>
+        <strong class="kpi__value" id="kpi-codes">{{ stats.codes_today }}</strong>
+        <small>Recebidos hoje</small>
+      </article>
+      <article class="card kpi">
+        <header class="kpi__head"><span>Aguardando</span><button class="kpi__go" type="button" data-scroll="active-card" aria-label="Ver pedido ativo"><svg><use href="#i-arrow"/></svg></button></header>
+        <strong class="kpi__value" id="kpi-waiting">{{ stats.waiting }}</strong>
+        <small>Pedidos no fluxo</small>
+      </article>
+    </section>
+
+    <section class="grid">
+      <article class="card panel" id="order-card">
+        <h2 class="panel__title">Resumo do Pedido / Novo Pedido</h2>
+
+        <label class="field-label" for="service-btn">Select Serviço</label>
+        <div class="select" id="service-select">
+          <button class="select__btn" id="service-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+            <span class="svc-icon svc-ig" id="service-icon"><svg><use href="#i-insta"/></svg></span>
+            <span class="select__label" id="service-label">Gmail OTP — Instagram</span>
+            <span class="tag"><svg><use href="#i-gmail"/></svg>Gmail</span>
+            <svg class="chev"><use href="#i-chevron"/></svg>
+          </button>
+          <ul class="dropdown select__list" id="service-list" role="listbox" hidden></ul>
+        </div>
+
+        <p class="muted-line">Fornecedor: otpgmail.com (G-mail Real / Premium)</p>
+
+        <p class="field-label">Armazém</p>
+        <p class="plain-line">Automático • Entrega Instantânea</p>
+
+        <div class="total">
+          <span>Total</span>
+          <strong id="order-total">R$ 2,10</strong>
+        </div>
+
+        <div class="stack">
+          <button class="btn btn--primary btn--block btn--glow" id="buy-btn" type="button">
+            <svg><use href="#i-bolt"/></svg><span id="buy-label">Comprar por R$ 2,10</span><svg><use href="#i-arrow"/></svg>
+          </button>
+          <button class="btn btn--dark btn--block" type="button" data-action="open-pix">
+            <svg><use href="#i-card"/></svg>Adicionar saldo via PIX
+          </button>
+        </div>
+        <p class="form-error" id="buy-error" role="alert" hidden></p>
+      </article>
+
+      <article class="card panel" id="active-card">
+        <header class="panel__head">
+          <h2 class="panel__title">Pedido Ativo</h2>
+          <div class="badges" id="order-badges">
+            {% if order %}
+            <span class="badge badge--green"><i class="dot"></i>ATIVO</span>
+            {% if order.status == 'completed' %}<span class="badge badge--green">CÓDIGO RECEBIDO</span>{% else %}<span class="badge badge--amber">AGUARDANDO</span>{% endif %}
+            {% endif %}
+          </div>
+        </header>
+
+        <div id="order-body" {% if not order %}hidden{% endif %}>
+          <div class="order-svc">
+            <span class="svc-icon svc-icon--lg svc-{{ order.service_code if order else 'ig' }}" id="order-icon"><svg><use href="#i-insta"/></svg></span>
+            <div>
+              <strong>Gmail Real</strong>
+              <span id="order-service">({{ order.service_name if order else '' }} OTP)</span>
+            </div>
+          </div>
+
+          <div class="email-box">
+            <div class="email-box__text">
+              <span class="field-label">E-MAIL DISPLAY</span>
+              <code id="order-email">{{ order.email if order else '' }}</code>
+            </div>
+            <button class="btn btn--dark btn--sm" type="button" data-copy="order-email">Copiar</button>
+          </div>
+
+          <dl class="details">
+            <div><dt>Pedido</dt><dd id="order-id">{{ order.id if order else '' }}</dd></div>
+            <div><dt>Criado</dt><dd id="order-created">{{ order.created_at|datetime if order else '' }}</dd></div>
+            <div><dt>Preço</dt><dd id="order-price">{{ order.price_cents|brl if order else '' }}</dd></div>
+          </dl>
+        </div>
+        <div class="empty" id="order-empty" {% if order %}hidden{% endif %}>
+          <p>Nenhum pedido ativo.</p>
+          <span>Escolha um serviço e clique em comprar.</span>
+        </div>
+      </article>
+
+      <article class="card panel" id="monitor-card">
+        <h2 class="panel__title">Monitor de OTP em Tempo Real</h2>
+        <p class="field-label">CÓDIGO DE VERIFICAÇÃO RECEBIDO</p>
+        {% set last = order.codes[0] if order and order.codes else none %}
+        <div class="code-box {% if last %}is-live{% endif %}" id="code-box">
+          <span class="code-box__digits" id="otp-code">{{ last.code if last else '——————' }}</span>
+          <button class="btn btn--primary btn--sm" type="button" id="copy-code" data-copy="otp-code" {% if not last %}disabled{% endif %}>Copiar Código</button>
+        </div>
+        <p class="hint" id="otp-hint">
+          {% if last %}Código recebido. Pode copiar e colar no app.{% elif order %}Aguardando o código chegar…{% else %}Compre um Gmail para começar a monitorar.{% endif %}
+        </p>
+
+        <div class="divider"></div>
+
+        <div class="toggle-row">
+          <span class="toggle-row__label"><i class="dot dot--purple" id="monitor-dot"></i>Monitorando automaticamente <em>(2s)</em></span>
+          <button class="switch is-on" id="monitor-toggle" type="button" role="switch" aria-checked="true" aria-label="Monitorar automaticamente"><span></span></button>
+        </div>
+        <button class="btn btn--dark btn--block" id="check-now" type="button">Consultar código agora</button>
+
+        <div class="history">
+          <header><span>Histórico</span><b class="count" id="history-count">{{ order.codes|length if order else 0 }}</b></header>
+          <ul id="history-list">
+            {% if order %}{% for c in order.codes %}
+            <li>{{ c.code }} às {{ c.received_at|time }} - Sucesso</li>
+            {% endfor %}{% endif %}
+          </ul>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div class="modal" id="pix-modal" role="dialog" aria-modal="true" aria-labelledby="pix-title" hidden>
+    <div class="modal__backdrop" data-action="close-pix"></div>
+    <div class="modal__card card">
+      <header class="modal__head">
+        <h2 id="pix-title">Adicionar saldo via PIX</h2>
+        <button class="icon-btn" type="button" data-action="close-pix" aria-label="Fechar"><svg><use href="#i-close"/></svg></button>
+      </header>
+
+      <div class="pix-step" data-step="amount">
+        <p class="muted-line">Escolha o valor. O saldo entra na hora após o pagamento.</p>
+        <div class="chips" id="pix-chips">
+          <button type="button" class="chip" data-amount="1000">R$ 10</button>
+          <button type="button" class="chip is-active" data-amount="2000">R$ 20</button>
+          <button type="button" class="chip" data-amount="5000">R$ 50</button>
+          <button type="button" class="chip" data-amount="10000">R$ 100</button>
+        </div>
+        <label class="field-label" for="pix-amount">Outro valor (R$)</label>
+        <input class="input" id="pix-amount" type="number" min="5" max="5000" step="1" value="20" inputmode="decimal">
+        <p class="form-error" id="pix-error" hidden></p>
+        <button class="btn btn--primary btn--block" id="pix-generate" type="button">Gerar PIX<svg><use href="#i-arrow"/></svg></button>
+      </div>
+
+      <div class="pix-step" data-step="pay" hidden>
+        <div class="qr"><canvas id="pix-qr" width="200" height="200" aria-label="QR Code PIX"></canvas></div>
+        <p class="pix-amount" id="pix-amount-label"></p>
+        <label class="field-label" for="pix-code">PIX copia e cola</label>
+        <div class="email-box email-box--compact">
+          <code id="pix-code" class="truncate"></code>
+          <button class="btn btn--dark btn--sm" type="button" data-copy="pix-code">Copiar</button>
+        </div>
+        <button class="btn btn--primary btn--block" id="pix-confirm" type="button">Já paguei (simular pagamento)</button>
+      </div>
+
+      <div class="pix-step pix-done" data-step="done" hidden>
+        <span class="pix-done__icon"><svg><use href="#i-check"/></svg></span>
+        <p><strong id="pix-done-label">Saldo adicionado!</strong></p>
+        <button class="btn btn--dark btn--block" type="button" data-action="close-pix">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script id="initial-data" type="application/json">{{ {"stats": stats, "services": services, "order": order}|tojson }}</script>
+  <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+</body>
+</html>
