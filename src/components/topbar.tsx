@@ -28,8 +28,9 @@ export function Topbar({
             <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         </button>
-        <Link href="/app" className="flex shrink-0 items-center" aria-label="Início">
+        <Link href="/app" className="flex shrink-0 items-center gap-2.5">
           <MailFlowStar size={30} />
+          <span className="hidden text-[17px] font-bold sm:inline tracking-tight text-white">ZayonFlow</span>
         </Link>
       </div>
 

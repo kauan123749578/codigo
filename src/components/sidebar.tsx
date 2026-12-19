@@ -86,7 +86,7 @@ export function Sidebar({
       <aside
         onMouseEnter={handleEnter}
         onMouseLeave={handleLeave}
-        className={`sticky top-16 z-20 hidden h-[calc(100vh-4rem)] shrink-0 flex-col overflow-x-hidden border-r border-white/[0.04] bg-[#050505] py-4 transition-[width] duration-300 ease-out lg:flex ${
+        className={`mf-sidebar-beam sticky top-16 z-20 hidden h-[calc(100vh-4rem)] shrink-0 flex-col overflow-x-hidden border-r border-white/[0.04] bg-[#050505] py-4 transition-[width] duration-300 ease-out lg:flex ${
           hoverExpand && collapsed ? "z-40 shadow-[12px_0_40px_rgba(0,0,0,0.55)]" : ""
         }`}
         style={{
@@ -118,7 +118,7 @@ export function Sidebar({
 
       {/* Mobile drawer */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] flex-col border-r border-white/[0.04] bg-[#050505] px-3 py-4 transition-transform duration-300 ease-out lg:hidden ${
+        className={`mf-sidebar-beam fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] flex-col border-r border-white/[0.04] bg-[#050505] px-3 py-4 transition-transform duration-300 ease-out lg:hidden ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >

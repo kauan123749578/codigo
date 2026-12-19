@@ -164,7 +164,8 @@ textarea {
  * Ângulo/opacidade controlados por JS (surge → desliza → some → pausa).
  */
 .mf-panel::after,
-.mf-glass::after {
+.mf-glass::after,
+.mf-sidebar-beam::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -200,7 +201,8 @@ textarea {
 }
 
 .mf-panel:not([data-beam-js])::after,
-.mf-glass:not([data-beam-js])::after {
+.mf-glass:not([data-beam-js])::after,
+.mf-sidebar-beam::after {
   --mf-beam-opacity: 1;
   opacity: 0.8;
   animation: mf-beam-pulse 7.5s ease-in-out infinite;
@@ -904,12 +906,14 @@ textarea {
   .mf-flash,
   .mf-dots::after,
   .mf-panel::after,
-  .mf-glass::after {
+  .mf-glass::after,
+.mf-sidebar-beam::after {
     animation: none !important;
   }
 
   .mf-panel::after,
-  .mf-glass::after {
+  .mf-glass::after,
+.mf-sidebar-beam::after {
     opacity: 0.35;
     --mf-beam-angle: 210deg;
     --mf-beam-opacity: 1;
