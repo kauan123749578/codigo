@@ -99,7 +99,7 @@ export function AuthShell({
         <AuthFloatingBrands />
 
         <h1
-          className="relative z-10 mf-login-fade max-w-[12ch] text-[clamp(1.65rem,7vw,2.15rem)] font-extrabold leading-[0.98] tracking-tight lg:max-w-[12ch] lg:text-[clamp(2.35rem,4.8vw,3.9rem)]"
+          className="relative z-10 mf-login-fade max-w-[12ch] self-center text-center text-[clamp(1.65rem,7vw,2.15rem)] font-extrabold leading-[1.02] tracking-tight lg:mb-4 lg:max-w-[12ch] lg:text-[clamp(2rem,min(4.2vw,7vh),3.4rem)]"
           style={{
             fontFamily: "var(--font-syne), sans-serif",
             letterSpacing: "-0.045em",
