@@ -19,11 +19,14 @@ type Floater = {
   baseAng: number;
   radius: number;
   size: number;
-  bob: number;
 };
 
+/** z-index da estrela (auth-shell) fica entre BACK_Z e FRONT_Z. */
+const BACK_Z = "2";
+const FRONT_Z = "6";
+
 /**
- * Logos monocromáticas/transparentes, espalhadas e orbitando a estrela.
+ * Logos em anel inclinado em volta da estrela — metade de trás passa por trás dela.
  */
 export function AuthFloatingBrands() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -49,7 +52,7 @@ export function AuthFloatingBrands() {
       H = rect.height;
       if (W < 2 || H < 2) return;
 
-      const mobile = H < 420 || W < 900;
+      const mobile = H < 420 || window.innerWidth < 1024;
       cx = W * 0.5;
       cy = mobile ? H * 0.46 : H * 0.42;
 
@@ -58,18 +61,16 @@ export function AuthFloatingBrands() {
         ? Math.min(W * 0.34, 140)
         : Math.min(W, H) * 0.35;
       const margin = mobile ? 22 : 36;
-      const maxR = Math.min(W * 0.5 - margin, H * 0.5 - margin);
-      const R = Math.min(Math.max(starHalf * (mobile ? 1.18 : 1.12), mobile ? W * 0.42 : Math.min(W, H) * 0.42), maxR);
+      const size = mobile ? 34 : 46;
+      const maxR = W * 0.5 - margin - size / 2;
+      const R = Math.min(starHalf * (mobile ? 1.3 : 1.2), maxR);
 
-      ellipseY = mobile ? 0.55 : 0.72;
-      const sBig = mobile ? 32 : 48;
-      const sSm = mobile ? 28 : 42;
+      ellipseY = mobile ? 0.4 : 0.34;
 
       stateRef.current = BRANDS.map((_, i) => ({
-        baseAng: (i / BRANDS.length) * Math.PI * 2 - Math.PI / 2,
-        radius: R * (i % 2 === 0 ? 1 : mobile ? 0.82 : 0.78),
-        size: i % 2 === 0 ? sBig : sSm,
-        bob: i * 0.7,
+        baseAng: (i / BRANDS.length) * Math.PI * 2,
+        radius: R,
+        size,
       }));
     }
 
@@ -79,7 +80,6 @@ export function AuthFloatingBrands() {
       if (!reduce) spinRef.current += dt * 0.22;
 
       const spin = spinRef.current;
-      const t = now / 1000;
 
       for (let i = 0; i < stateRef.current.length; i++) {
         const f = stateRef.current[i];
@@ -87,16 +87,17 @@ export function AuthFloatingBrands() {
         if (!el) continue;
 
         const ang = f.baseAng + spin;
+        const depth = Math.sin(ang);
+        const front = (depth + 1) / 2;
         const x = cx + Math.cos(ang) * f.radius;
-        const y = cy + Math.sin(ang) * f.radius * ellipseY;
-        const bobY = reduce ? 0 : Math.sin(t * 1.2 + f.bob) * (H < 420 ? 3 : 5);
-        const scale = reduce ? 1 : 0.97 + 0.03 * Math.sin(t * 1.5 + f.bob);
+        const y = cy + depth * f.radius * ellipseY;
+        const scale = 0.72 + 0.28 * front;
 
         el.style.width = `${f.size}px`;
         el.style.height = `${f.size}px`;
-        el.style.transform = `translate3d(${x - f.size / 2}px, ${y + bobY - f.size / 2}px, 0) scale(${scale})`;
-        const baseOp = H < 420 ? 0.72 : 0.55;
-        el.style.opacity = String(baseOp + 0.22 * (0.5 + 0.5 * Math.sin(t + f.bob)));
+        el.style.transform = `translate3d(${x - f.size / 2}px, ${y - f.size / 2}px, 0) scale(${scale})`;
+        el.style.opacity = String(0.3 + 0.6 * front);
+        el.style.zIndex = depth < 0 ? BACK_Z : FRONT_Z;
       }
     }
 
@@ -120,7 +121,7 @@ export function AuthFloatingBrands() {
   return (
     <div
       ref={rootRef}
-      className="pointer-events-none absolute inset-0 z-[5] overflow-hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
       aria-hidden
     >
       {BRANDS.map((b, i) => {
