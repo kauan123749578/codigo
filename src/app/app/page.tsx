@@ -2,7 +2,6 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatBRL } from "@/lib/format";
-import { OpenBalanceButton } from "@/components/open-balance-button";
 import { MailFlowStar } from "@/components/mailflow-logo";
 import { DashboardMonitor } from "@/components/dashboard-monitor";
 type Otp = { code: string; receivedAt: number };
@@ -77,9 +76,6 @@ export default async function OverviewPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <OpenBalanceButton className="mf-btn mf-btn-secondary h-11 rounded-full px-4 text-sm">
-            + Pix
-          </OpenBalanceButton>
           <Link
             href="/app/comprar"
             className="mf-btn mf-btn-primary h-11 rounded-full px-5 text-sm"

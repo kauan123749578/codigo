@@ -178,16 +178,15 @@ function SidebarNav({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Bloco superior: logo + conta + nav */}
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto"
+        style={{ scrollbarWidth: "none" }}
+      >
         <div className={`flex items-center ${compact ? "justify-center" : "px-1"}`}>
           <MailFlowLogo collapsed={compact} onClick={onNavigate} />
         </div>
 
-        <UserAccountCard
-          compact={compact}
-          userName={userName}
-          onNavigate={onNavigate}
-        />
+        <UserAccountCard compact={compact} userName={userName} />
 
         <div>
           {!compact && (
@@ -282,24 +281,12 @@ function SidebarNav({
 function UserAccountCard({
   compact,
   userName,
-  onNavigate,
 }: {
   compact: boolean;
   userName?: string | null;
-  onNavigate: () => void;
 }) {
-  const [openMenu, setOpenMenu] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const initial = (userName || "U").slice(0, 1).toUpperCase();
   const displayName = userName || "Usuário";
-
-  useEffect(() => {
-    function onDocClick(e: MouseEvent) {
-      if (!rootRef.current?.contains(e.target as Node)) setOpenMenu(false);
-    }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
 
   if (compact) {
     return (
@@ -323,7 +310,7 @@ function UserAccountCard({
   }
 
   return (
-    <div ref={rootRef} className="relative space-y-3">
+    <div className="relative space-y-3">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1a1a1f] text-sm font-bold text-white">
           {initial}
@@ -340,52 +327,6 @@ function UserAccountCard({
           <PowerIcon />
         </button>
       </div>
-
-      <button
-        type="button"
-        onClick={() => setOpenMenu((v) => !v)}
-        className="flex w-full items-center justify-between rounded-xl border border-zinc-800 bg-[#0f0f12] px-3.5 py-2.5 text-left transition hover:border-zinc-700"
-      >
-        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400">
-          Gerenciar contas
-        </span>
-        <ChevronDown open={openMenu} />
-      </button>
-
-      {openMenu && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-2 overflow-hidden rounded-xl border border-zinc-800 bg-[#0f0f12] shadow-xl shadow-black/50">
-          <Link
-            href="/app/carteira"
-            onClick={() => {
-              setOpenMenu(false);
-              onNavigate();
-            }}
-            className="block px-3.5 py-2.5 text-sm text-zinc-300 transition hover:bg-zinc-800/60 hover:text-white"
-          >
-            Minha carteira
-          </Link>
-          <Link
-            href="/app/api-keys"
-            onClick={() => {
-              setOpenMenu(false);
-              onNavigate();
-            }}
-            className="block px-3.5 py-2.5 text-sm text-zinc-300 transition hover:bg-zinc-800/60 hover:text-white"
-          >
-            Chaves de API
-          </Link>
-          <Link
-            href="/app/docs"
-            onClick={() => {
-              setOpenMenu(false);
-              onNavigate();
-            }}
-            className="block px-3.5 py-2.5 text-sm text-zinc-300 transition hover:bg-zinc-800/60 hover:text-white"
-          >
-            Documentação
-          </Link>
-        </div>
-      )}
     </div>
   );
 }
@@ -404,26 +345,6 @@ function PowerIcon() {
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function ChevronDown({ open }: { open: boolean }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      className={`text-zinc-500 transition-transform ${open ? "rotate-180" : ""}`}
-    >
-      <path
-        d="m6 9 6 6 6-6"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
       />
     </svg>
   );
