@@ -100,7 +100,7 @@ export default async function OverviewPage() {
         ))}
       </div>
 
-      <DashboardMonitor balance={balance} />
+      <DashboardMonitor />
     </div>
   );
 }
