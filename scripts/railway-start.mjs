@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
+import { syncPrismaProvider } from "./prisma-provider.mjs";
 
 function run(command, args) {
   const result = spawnSync(command, args, {
@@ -32,7 +33,13 @@ if (!process.env.DATABASE_URL) {
     );
   }
 }
-console.log(`[zayonotp] banco: ${process.env.DATABASE_URL}`);
+console.log(
+  `[zayonotp] banco: ${process.env.DATABASE_URL.replace(/\/\/[^@/]*@/, "//***@")}`
+);
+
+if (syncPrismaProvider(process.env.DATABASE_URL)) {
+  run("npx", ["prisma", "generate"]);
+}
 
 const databaseUrl = process.env.DATABASE_URL;
 const dbFile = sqliteFilePath(databaseUrl);
