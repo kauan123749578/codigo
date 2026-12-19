@@ -60,7 +60,7 @@ const PHONE_STATUS: Record<string, { label: string; tone: Tone }> = {
   failed: { label: "Falhou", tone: "zinc" },
 };
 
-export function DashboardMonitor() {
+export function DashboardMonitor({ actions }: { actions?: React.ReactNode }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("gmail");
   const [gmailOrders, setGmailOrders] = useState<GmailOrder[]>([]);
@@ -160,7 +160,8 @@ export function DashboardMonitor() {
   const hasOrder = tab === "gmail" ? !!gmail : !!phone;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
       <div className="flex w-full max-w-sm rounded-xl border border-white/10 bg-white/[0.03] p-1">
         {(
           [
@@ -185,9 +186,11 @@ export function DashboardMonitor() {
           </button>
         ))}
       </div>
+        {actions}
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="mf-panel flex flex-col p-4 sm:p-5">
+      <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2">
+        <section className="mf-panel flex flex-col p-4 lg:min-h-0 lg:overflow-y-auto">
           {tab === "gmail" ? (
             <GmailActive
               order={gmail}
@@ -207,21 +210,21 @@ export function DashboardMonitor() {
           {err && <p className="mt-3 text-xs text-red-300">{err}</p>}
         </section>
 
-        <section className="mf-panel flex flex-col p-4 sm:p-5">
+        <section className="mf-panel flex flex-col p-4 lg:min-h-0">
           <h2 className="text-base font-semibold text-white">Monitor de OTP em Tempo Real</h2>
 
-          <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+          <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
             {tab === "gmail" ? "Código de verificação recebido" : "Código SMS recebido"}
           </p>
           <div
-            className={`mt-2 flex items-center gap-3 rounded-xl border px-4 py-4 transition ${
+            className={`mt-2 flex items-center gap-3 rounded-xl border px-4 py-2.5 transition ${
               latest
                 ? "border-violet-400/60 bg-black/40 shadow-[0_0_24px_rgba(139,92,246,0.25),inset_0_0_18px_rgba(139,92,246,0.08)]"
                 : "border-white/10 bg-black/30"
             }`}
           >
             <span
-              className={`min-w-0 flex-1 truncate font-mono text-3xl font-bold tracking-[0.25em] ${
+              className={`min-w-0 flex-1 truncate font-mono text-2xl font-bold tracking-[0.25em] ${
                 latest ? "text-white" : "text-zinc-600"
               }`}
             >
@@ -243,7 +246,7 @@ export function DashboardMonitor() {
                   : "Este pedido não está mais aguardando código."}
           </p>
 
-          <div className="mt-4 flex items-center gap-3">
+          <div className="mt-3 flex items-center gap-3">
             <button
               type="button"
               role="switch"
@@ -268,17 +271,17 @@ export function DashboardMonitor() {
             type="button"
             onClick={() => run(async () => (tab === "gmail" ? refreshGmail() : loadPhones()))}
             disabled={!hasOrder || busy}
-            className="mf-btn mf-btn-secondary mt-3 h-10 w-full rounded-xl text-sm"
+            className="mf-btn mf-btn-secondary mt-3 h-9 w-full shrink-0 rounded-xl text-sm"
           >
             {busy ? "Consultando…" : "Consultar código agora"}
           </button>
 
-          <div className="mt-4 border-t border-white/[0.08] pt-3">
+          <div className="mt-3 flex min-h-0 flex-1 flex-col border-t border-white/[0.08] pt-2.5">
             <p className="text-sm text-zinc-400">Histórico</p>
             {history.length === 0 ? (
               <p className="mt-2 text-xs text-zinc-600">Nenhum código ainda.</p>
             ) : (
-              <ul className="mt-2 max-h-32 space-y-2 overflow-y-auto">
+              <ul className="mt-2 max-h-32 space-y-2 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
                 {history.map((h, i) => (
                   <li key={`${h.code}-${h.at}-${i}`} className="flex items-center justify-between gap-3 text-sm">
                     <span className="min-w-0 truncate text-zinc-400">
@@ -334,7 +337,7 @@ function GmailActive({
       {!order ? (
         <Empty text="Nenhum Gmail alugado ainda." href="/app/alugar" cta="Alugar Gmail" />
       ) : (
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-3 flex flex-col gap-2.5">
           <ServiceHeader code={order.serviceCode} name={order.serviceName} title={kind} subtitle={`${order.serviceName} OTP`} />
           <DisplayBox label="E-mail display" value={order.email} placeholder="Gerando e-mail…" />
 
@@ -417,7 +420,7 @@ function PhoneActive({
       {!order ? (
         <Empty text="Nenhum número alugado ainda." href="/app/sms" cta="Alugar número" />
       ) : (
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-3 flex flex-col gap-2.5">
           <ServiceHeader code={phoneServiceCode(order)} name={name} title="Número Virtual" subtitle={`${name} SMS`} />
           <DisplayBox
             label="Número comprado"
@@ -484,7 +487,7 @@ function DisplayBox({ label, value, placeholder }: { label: string; value: strin
 
 function Empty({ text, href, cta }: { text: string; href: string; cta: string }) {
   return (
-    <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 px-4 py-10 text-center">
+    <div className="mt-3 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 px-4 py-6 text-center">
       <p className="text-sm font-semibold text-white">{text}</p>
       <Link href={href} className="mf-btn mf-btn-secondary mt-3 h-9 rounded-lg px-4 text-xs">
         {cta} →
@@ -549,7 +552,7 @@ function Badge({ tone, dot = false, children }: { tone: Tone; dot?: boolean; chi
 
 function Row({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2">
+    <div className="flex items-center justify-between gap-3 py-1.5">
       <dt className="text-zinc-400">{label}</dt>
       <dd className={`truncate text-white ${mono ? "font-mono text-[13px]" : "font-medium"}`}>{value}</dd>
     </div>

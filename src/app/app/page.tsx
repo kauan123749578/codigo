@@ -45,22 +45,10 @@ export default async function OverviewPage() {
   ];
 
   return (
-    <div className="flex w-full flex-col gap-4 md:gap-5">
-      <div className="flex justify-end">
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-zinc-400">{dateLabel}</span>
-          <Link
-            href="/app/alugar"
-            className="mf-btn mf-btn-primary h-10 rounded-xl px-4 text-sm"
-          >
-            <span className="text-lg leading-none">+</span> Novo pedido
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="flex w-full flex-col gap-3 lg:h-[calc(100dvh-7rem)]">
+      <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="mf-panel px-4 py-4 sm:px-5">
+          <div key={stat.label} className="mf-panel px-4 py-3 sm:px-5">
             <div className="flex items-center justify-between">
               <p className="text-sm text-zinc-300">{stat.label}</p>
               <Link
@@ -73,20 +61,29 @@ export default async function OverviewPage() {
                 </svg>
               </Link>
             </div>
-            <div className="mt-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="max-w-full truncate text-2xl font-semibold tracking-tight text-white">{stat.value}</p>
+            <div className="mt-1 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="max-w-full truncate text-xl font-semibold tracking-tight text-white">{stat.value}</p>
               {stat.label === "Saldo" && (
                 <OpenBalanceButton className="mf-btn mf-btn-secondary h-8 shrink-0 rounded-lg px-3 text-xs">
                   + Deposita
                 </OpenBalanceButton>
               )}
             </div>
-            <p className="mt-1 text-xs text-zinc-500">{stat.hint}</p>
+            <p className="mt-0.5 text-xs text-zinc-500">{stat.hint}</p>
           </div>
         ))}
       </div>
 
-      <DashboardMonitor />
+      <DashboardMonitor
+        actions={
+          <div className="flex items-center gap-4">
+            <span className="hidden text-sm text-zinc-400 sm:inline">{dateLabel}</span>
+            <Link href="/app/alugar" className="mf-btn mf-btn-primary h-9 rounded-xl px-4 text-sm">
+              <span className="text-lg leading-none">+</span> Novo pedido
+            </Link>
+          </div>
+        }
+      />
     </div>
   );
 }
