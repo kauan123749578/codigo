@@ -7,10 +7,11 @@ export async function middleware(req: NextRequest) {
   const isApp = pathname.startsWith("/app");
 
   if (isApp) {
-    const token = await getToken({
-      req,
-      secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
-    });
+    const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+    // atrás do proxy da Railway a requisição chega como http, mas o cookie é o "__Secure-" do HTTPS
+    const token =
+      (await getToken({ req, secret, secureCookie: true })) ||
+      (await getToken({ req, secret, secureCookie: false }));
 
     if (!token) {
       const url = req.nextUrl.clone();
