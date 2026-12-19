@@ -47,9 +47,7 @@ export default function RegisterPage() {
       subtitle="Comece a comprar códigos em minutos."
       tagline={
         <>
-          Código
-          <br />
-          seu fluxo
+          Códigos no automático
         </>
       }
       footer={
