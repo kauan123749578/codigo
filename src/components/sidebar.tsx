@@ -12,7 +12,6 @@ const accountLinks = [
   { href: "/app/comprar", label: "Serviços", icon: BuyIcon },
   { href: "/app/lote", label: "Aluguel em lote", icon: LoteIcon },
   { href: "/app/sms", label: "Alugar número SMS", icon: SmsIcon },
-  { href: "/app/pedidos", label: "Meus pedidos", icon: OrdersIcon },
   { href: "/app/historico", label: "Histórico", icon: HistoryIcon },
   { href: "/app/conta", label: "Minha conta", icon: AccountIcon },
 ];
@@ -485,14 +484,6 @@ function HistoryIcon({ active }: { active: boolean }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-    </svg>
-  );
-}
-
-function OrdersIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }

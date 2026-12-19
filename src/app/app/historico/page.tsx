@@ -30,6 +30,14 @@ const FILTERS = [
   ["phone", "SMS"],
 ] as const;
 
+const MOBILE_TABS = [
+  ["all", "Tudo"],
+  ["otp", "Aluguéis"],
+  ["lote", "Compras em lote"],
+  ["mailshop", "Compras de Gmail"],
+  ["phone", "Números SMS"],
+] as const;
+
 const PAGE_SIZES = [10, 20, 50];
 
 export default function HistoricoPage() {
@@ -104,6 +112,16 @@ export default function HistoricoPage() {
     }
   }
 
+  async function shareOne(r: HistoryItem) {
+    const text = toLine(r);
+    if (navigator.share) {
+      await navigator.share({ title: r.title, text }).catch(() => {});
+    } else {
+      await navigator.clipboard.writeText(text);
+      notify("Copiado para compartilhar");
+    }
+  }
+
   function exportTxt() {
     download("historico.txt", exportRows.map(toLine).join("\n"), "text/plain");
   }
@@ -141,7 +159,66 @@ export default function HistoricoPage() {
       </div>
 
       <div className="mf-panel overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-white/[0.06] px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="border-b border-white/[0.06] md:hidden">
+          <div className="flex gap-5 overflow-x-auto px-4 [scrollbar-width:none]">
+            {MOBILE_TABS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setFilter(id);
+                  setPage(1);
+                }}
+                className={`shrink-0 border-b-2 py-3 text-sm font-medium transition ${
+                  filter === id ? "border-violet-400 text-violet-300" : "border-transparent text-zinc-400"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="space-y-2.5 px-4 py-3">
+            <div className="relative">
+              <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
+                <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+              <input
+                className="mf-input h-10 w-full text-sm"
+                style={{ paddingLeft: 34 }}
+                placeholder="Buscar e-mail, código ou ID…"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <ToolbarButton onClick={shareAll} icon={<ShareIcon />} block>
+                Compartilhar tudo
+              </ToolbarButton>
+              <ToolbarButton onClick={copyAll} icon={<CopyIcon />} block>
+                Copiar tudo
+              </ToolbarButton>
+              <ToolbarButton onClick={exportTxt} icon={<FileIcon />} block>
+                Exportar TXT
+              </ToolbarButton>
+              <ToolbarButton onClick={exportExcel} icon={<FileIcon />} block>
+                Exportar Excel
+              </ToolbarButton>
+            </div>
+            {flash && <p className="text-xs text-emerald-300">{flash}</p>}
+            {rows.length > 0 && (
+              <label className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-zinc-300">
+                <Checkbox checked={allOnPage} onChange={togglePage} />
+                Selecionar tudo nesta página
+              </label>
+            )}
+          </div>
+        </div>
+
+        <div className="hidden flex-col gap-3 border-b border-white/[0.06] px-4 py-3 md:flex lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             {FILTERS.map(([id, label]) => (
               <button
@@ -197,7 +274,83 @@ export default function HistoricoPage() {
             </Link>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-2.5 px-4 pb-3 md:hidden">
+            {rows.map((r) => (
+              <div
+                key={`m-${r.kind}-${r.id}`}
+                className={`rounded-xl border border-white/10 p-3.5 ${picked.has(r.id) ? "bg-white/[0.05]" : "bg-white/[0.02]"}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span className="pt-0.5">
+                      <Checkbox checked={picked.has(r.id)} onChange={() => toggle(r.id)} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <ServiceIcon code={r.serviceCode} name={r.title} size={12} className="h-5 w-5 rounded-md" />
+                        <span className="truncate font-semibold text-white">{r.title}</span>
+                        <Tag tone={r.boxType === "iCloud" ? "violet" : "green"}>{r.boxType}</Tag>
+                      </div>
+                      {r.warehouse && (
+                        <div className="mt-1.5">
+                          <Tag tone="cyan">Armazém {r.warehouse}</Tag>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <StatusBadge status={r.status} />
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1">
+                    <span className="truncate text-[15px] text-zinc-100">{r.target}</span>
+                    {r.target.includes("@") || /^\+?\d{6,}$/.test(r.target) ? (
+                      <IconCopyButton value={r.target} title="Copiar" />
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => shareOne(r)}
+                    className="shrink-0 p-1 text-zinc-400 transition hover:text-white"
+                    aria-label="Compartilhar"
+                  >
+                    <ShareIcon />
+                  </button>
+                </div>
+
+                <div className="mt-3 space-y-1.5 text-xs text-zinc-400">
+                  <div className="flex items-center gap-1.5">
+                    <span>Último código:</span>
+                    {r.lastCode ? (
+                      <>
+                        <span className="rounded-md border border-violet-400/25 bg-violet-500/10 px-1.5 py-0.5 font-mono text-xs text-violet-200">
+                          {r.lastCode}
+                        </span>
+                        {r.codeCount > 1 && <span className="text-zinc-500">+{r.codeCount - 1}</span>}
+                        <IconCopyButton value={r.lastCode} title="Copiar código" />
+                      </>
+                    ) : (
+                      <span className="text-zinc-600">—</span>
+                    )}
+                  </div>
+                  <p>
+                    Códigos: <span className="font-semibold text-zinc-200">{r.codeCount}</span> · {formatDate(r.createdAt)}
+                  </p>
+                  <p className="text-sm font-semibold text-white">
+                    {formatBRL(r.priceBrl)}
+                    {r.quantity > 1 && <span className="ml-1 text-xs font-normal text-zinc-500">×{r.quantity}</span>}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <span>ID do pedido:</span>
+                    <span className="font-mono text-zinc-200">{r.id.slice(-16)}</span>
+                    <IconCopyButton value={r.id} title="Copiar ID" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[920px] text-sm">
               <thead>
                 <tr className="border-b border-white/[0.06] bg-white/[0.02] text-left text-xs font-semibold text-zinc-400">
@@ -278,6 +431,7 @@ export default function HistoricoPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {!loading && visible.length > 0 && (
@@ -400,12 +554,24 @@ function Checkbox({ checked, onChange }: { checked: boolean; onChange: () => voi
   );
 }
 
-function ToolbarButton({ onClick, icon, children }: { onClick: () => void; icon: React.ReactNode; children: React.ReactNode }) {
+function ToolbarButton({
+  onClick,
+  icon,
+  children,
+  block = false,
+}: {
+  onClick: () => void;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  block?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:text-white"
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:text-white ${
+        block ? "h-10 justify-center whitespace-nowrap px-2 text-[12.5px]" : "px-2.5 py-1.5"
+      }`}
     >
       {icon}
       {children}

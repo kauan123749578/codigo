@@ -99,6 +99,7 @@ export default function SmsPage() {
   const [serviceFilter, setServiceFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [notify, setNotify] = useState(false);
+  const [quantity, setQuantity] = useState(1);
   const seenCodes = useRef<Set<string>>(new Set());
   const ordersLoaded = useRef(false);
 
@@ -193,23 +194,29 @@ export default function SmsPage() {
     setBusy(true);
     setErr("");
     setMsg("");
+    let ok = 0;
+    let lastPhone: string | null = null;
     try {
-      const res = await fetch("/api/phone", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          service: service.code,
-          country: country.iso,
-          provider: selectedProvider?.key,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErr(data.error || "Falha");
-        return;
+      for (let i = 0; i < quantity; i++) {
+        const res = await fetch("/api/phone", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            service: service.code,
+            country: country.iso,
+            provider: selectedProvider?.key,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setErr(data.error || "Falha");
+          break;
+        }
+        ok++;
+        lastPhone = data.order?.payload?.phone || lastPhone;
       }
-      const phone = data.order?.payload?.phone;
-      setMsg(phone ? `Número alugado: ${phone}` : "Buscando um número para você…");
+      if (ok > 1) setMsg(`${ok} números alugados.`);
+      else if (ok === 1) setMsg(lastPhone ? `Número alugado: ${lastPhone}` : "Buscando um número para você…");
       loadOrders();
     } finally {
       setBusy(false);
@@ -262,7 +269,7 @@ export default function SmsPage() {
           Alugar número SMS
         </h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Números de vários países para receber SMS de verificação. Sem código, o valor volta para o seu saldo.
+          Números reais para receber códigos SMS OTP em qualquer app ou site — sem código, reembolso automático de 100%.
         </p>
       </div>
 
@@ -320,7 +327,7 @@ export default function SmsPage() {
             {country && (
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-zinc-400">
                 <span className={`h-1.5 w-1.5 rounded-full ${country.rank === "good" ? "bg-emerald-400" : "bg-amber-400"}`} />
-                {country.rank === "good" ? "Bom" : "Regular"} ·{" "}
+                {country.rank === "good" ? "Bom" : "Razoável"} ·{" "}
                 {country.lowStock ? "em estoque" : `${country.stock.toLocaleString("pt-BR")} números`}
               </p>
             )}
@@ -330,8 +337,10 @@ export default function SmsPage() {
             <Field label="Opção">
               <div className="space-y-1.5">
                 <OptionButton active={option === "auto"} onClick={() => setOption("auto")}>
-                  <span className="font-medium">Automático — número na hora</span>
-                  <span className="block font-semibold">{formatBRL(country.priceBrlCentavos)}</span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">Automático — número na hora</span>
+                    <span className="shrink-0 font-semibold">{formatBRL(country.priceBrlCentavos)}</span>
+                  </span>
                 </OptionButton>
                 {shownProviders.map((p, i) => (
                   <OptionButton key={p.key} active={option === p.key} onClick={() => setOption(p.key)}>
@@ -354,22 +363,48 @@ export default function SmsPage() {
                   </button>
                 )}
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
-                Automático: pega um número na hora da opção mais barata com estoque. Opções
-                &quot;Disponível&quot; podem ser mais baratas, mas é preciso aguardar o número (sem número a tempo,
-                reembolso de 100%).
+              <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                Automático: se os números acabarem, o sistema tenta outra opção pelo mesmo preço ou mais barata.
               </p>
             </Field>
           )}
+
+          <Field label="Quantidade">
+            <div className="flex h-10 overflow-hidden rounded-lg border border-white/10 bg-white/[0.03]">
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={quantity}
+                onChange={(e) => setQuantity(Math.min(10, Math.max(1, Number(e.target.value) || 1)))}
+                className="min-w-0 flex-1 bg-transparent px-3 text-sm text-white outline-none"
+              />
+              <span className="flex items-center border-l border-white/10 px-3 text-xs text-zinc-400">
+                {quantity === 1 ? "número" : "números"}
+              </span>
+            </div>
+          </Field>
+
+          <div className="flex items-center justify-between rounded-xl border border-violet-400/20 bg-violet-500/[0.06] px-4 py-3">
+            <span className="text-sm text-zinc-400">Total</span>
+            <span className="text-lg font-semibold text-white">{price != null ? formatBRL(price * quantity) : "—"}</span>
+          </div>
 
           <button
             type="button"
             disabled={busy || !country || price == null}
             onClick={rent}
-            className="mf-btn mf-btn-primary h-11 w-full rounded-xl text-sm"
+            className="mf-btn mf-btn-primary h-11 w-full gap-2 rounded-xl text-sm"
           >
-            {busy ? "Alugando…" : price != null ? `Alugar número · ${formatBRL(price)}` : "Alugar número"}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+            {busy ? "Alugando…" : "Alugar agora"}
           </button>
+          <ul className="list-disc space-y-1 rounded-lg border border-violet-400/15 bg-violet-500/[0.04] py-2.5 pl-7 pr-3 text-xs leading-relaxed text-zinc-400">
+            <li>Sem código em 20 minutos, o sistema cancela sozinho e reembolsa 100%.</li>
+            <li>Bom: recebimento de código acima de 50% · Razoável: acima de 35%</li>
+          </ul>
           {msg && <p className="text-xs text-emerald-300">{msg}</p>}
           {err && <p className="text-xs text-red-300">{err}</p>}
         </aside>
@@ -391,11 +426,11 @@ export default function SmsPage() {
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 px-4 py-3">
+          <div className="grid grid-cols-2 gap-2 px-4 py-3 md:flex md:flex-wrap">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 rounded-lg border border-white/10 bg-[#0c0c0e] px-2.5 text-xs text-zinc-300"
+              className="h-9 min-w-0 rounded-lg border border-white/10 bg-[#0c0c0e] px-2.5 text-xs text-zinc-300"
             >
               <option value="all">Todos os status</option>
               <option value="open">Em aberto</option>
@@ -407,7 +442,7 @@ export default function SmsPage() {
             <select
               value={serviceFilter}
               onChange={(e) => setServiceFilter(e.target.value)}
-              className="h-9 min-w-40 rounded-lg border border-white/10 bg-[#0c0c0e] px-2.5 text-xs text-zinc-300"
+              className="h-9 min-w-0 rounded-lg border border-white/10 bg-[#0c0c0e] px-2.5 text-xs text-zinc-300 md:min-w-40"
             >
               <option value="all">Todos os serviços</option>
               {orderServices.map((name) => (
@@ -416,23 +451,104 @@ export default function SmsPage() {
                 </option>
               ))}
             </select>
-            <input
-              className="mf-input h-9 min-w-48 flex-1 py-1 text-xs"
-              placeholder="Buscar por número ou ID do pedido"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <button
-              type="button"
-              onClick={loadOrders}
-              title="Atualizar"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-zinc-400 hover:border-white/25 hover:text-white"
-            >
-              <RefreshIcon />
-            </button>
+            <div className="col-span-2 flex gap-2 md:min-w-48 md:flex-1">
+              <input
+                className="mf-input h-9 min-w-0 flex-1 py-1 text-xs"
+                placeholder="Buscar por número ou ID do pedido"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={loadOrders}
+                title="Atualizar"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-zinc-400 hover:border-white/25 hover:text-white"
+              >
+                <RefreshIcon />
+              </button>
+            </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="space-y-2.5 px-4 pb-4 md:hidden">
+            {visibleOrders.length === 0 && (
+              <div className="py-12 text-center text-sm text-zinc-500">
+                <InboxIcon />
+                {orders.length === 0 ? "Você ainda não alugou nenhum número." : "Nenhum pedido neste filtro."}
+              </div>
+            )}
+            {visibleOrders.map((o) => {
+              const p = o.payload || {};
+              const svcName = o.title.split(" · ")[1] || p.service?.name || o.title;
+              const canCancel = (o.status === "waiting" || o.status === "pending") && p.canCancel !== false;
+              return (
+                <div key={`m-${o.id}`} className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <ServiceIcon code={p.service?.code || ""} name={svcName} size={11} className="h-5 w-5 rounded-md" />
+                      <span className="truncate font-semibold text-white">{svcName}</span>
+                      <span className="shrink-0 text-xs text-zinc-400">
+                        {flag(p.country?.iso)} {p.country?.callingCode ? `+${p.country.callingCode}` : ""}
+                      </span>
+                    </div>
+                    <StatusBadge status={o.status} />
+                  </div>
+                  <div className="mt-3 flex items-center gap-1">
+                    {p.phone ? (
+                      <>
+                        <span className="font-mono text-[15px] text-zinc-100">{p.phone}</span>
+                        <IconCopyButton value={p.phone} title="Copiar número" />
+                      </>
+                    ) : (
+                      <span className="text-xs text-zinc-500">{o.status === "pending" ? "Buscando número…" : "—"}</span>
+                    )}
+                  </div>
+                  <div className="mt-2.5 space-y-1.5 text-xs text-zinc-400">
+                    <div className="flex items-center gap-1.5">
+                      <span>Código:</span>
+                      {p.code ? (
+                        <>
+                          <span className="rounded-md border border-violet-400/25 bg-violet-500/10 px-1.5 py-0.5 font-mono text-xs text-violet-200">
+                            {p.code}
+                          </span>
+                          {(p.codes?.length || 0) > 1 && <span className="text-zinc-500">+{(p.codes?.length || 1) - 1}</span>}
+                          <IconCopyButton value={p.code} title="Copiar código" />
+                        </>
+                      ) : OPEN.includes(o.status) ? (
+                        <span className="inline-flex items-center gap-1.5 text-zinc-500">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" /> Aguardando SMS
+                        </span>
+                      ) : (
+                        <span className="text-zinc-600">—</span>
+                      )}
+                    </div>
+                    <p>
+                      {formatBRL(o.priceBrl)} ·{" "}
+                      {new Date(o.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                  {canCancel ? (
+                    <button
+                      type="button"
+                      onClick={() => cancel(o.id)}
+                      className="mt-3 h-9 w-full rounded-lg border border-white/10 text-xs text-zinc-300 transition hover:border-red-400/40 hover:text-red-300"
+                    >
+                      Cancelar e reembolsar
+                    </button>
+                  ) : o.status === "received" && p.canRequestNextCode ? (
+                    <button
+                      type="button"
+                      onClick={() => nextCode(o.id)}
+                      className="mt-3 h-9 w-full rounded-lg border border-white/10 text-xs text-zinc-300 transition hover:border-violet-400/40 hover:text-violet-200"
+                    >
+                      Pedir outro código (grátis)
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] text-sm">
               <thead>
                 <tr className="border-y border-white/[0.06] bg-white/[0.02] text-left text-xs font-semibold text-zinc-400">
@@ -457,7 +573,7 @@ export default function SmsPage() {
                 )}
                 {visibleOrders.map((o) => {
                   const p = o.payload || {};
-                  const svcName = p.service?.name || o.title.split(" · ")[1] || o.title;
+                  const svcName = o.title.split(" · ")[1] || p.service?.name || o.title;
                   const canCancel = (o.status === "waiting" || o.status === "pending") && p.canCancel !== false;
                   return (
                     <tr key={o.id} className="transition hover:bg-white/[0.025]">
@@ -569,7 +685,7 @@ function OptionButton({
     <button
       type="button"
       onClick={onClick}
-      className={`block w-full rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+      className={`block w-full rounded-lg border px-2.5 py-2 text-left text-[13px] transition ${
         active
           ? "border-violet-400/60 bg-violet-500/10 text-violet-200"
           : "border-transparent bg-white/[0.04] text-zinc-300 hover:bg-white/[0.07]"
