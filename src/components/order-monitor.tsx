@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { formatBRL } from "@/lib/format";
 import { ServiceIcon } from "@/lib/service-icons";
-import { IconCopyButton } from "@/components/icon-copy-button";
 
 export type MonitorOrder = {
   id: string;
@@ -31,7 +30,6 @@ export function OrderMonitor({
   const [checking, setChecking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [err, setErr] = useState("");
-  const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const waiting = order?.status === "waiting_code";
@@ -90,20 +88,23 @@ export function OrderMonitor({
   const latest = codes[0]?.code || null;
   const deadline = order?.codeDeadlineAt ? new Date(order.codeDeadlineAt).getTime() : null;
   const remaining = waiting && deadline ? Math.max(0, deadline - now) : null;
-
-  async function copyLatest() {
-    if (!latest) return;
-    await navigator.clipboard.writeText(latest);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
+  const active = !!order && order.status !== "cancelled" && order.status !== "expired";
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <>
       <section className="mf-panel flex flex-col p-4 sm:p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-white">Pedido ativo</h2>
-          <Badge status={order ? statusInfo(order) : null} />
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-white">Pedido Ativo</h2>
+          {order && (
+            <div className="flex flex-wrap justify-end gap-1.5">
+              {active && (
+                <Badge tone="emerald" dot>
+                  Ativo
+                </Badge>
+              )}
+              <Badge tone={statusInfo(order).tone}>{statusInfo(order).label}</Badge>
+            </div>
+          )}
         </div>
 
         {!order ? (
@@ -111,37 +112,39 @@ export function OrderMonitor({
             <span className="text-2xl text-zinc-500" aria-hidden>✉</span>
             <p className="mt-2 text-sm font-semibold text-white">Nenhuma caixa ativa</p>
             <p className="mt-1 max-w-xs text-xs leading-relaxed text-zinc-500">
-              Alugue uma caixa para começar. O pedido mais recente fica fixado aqui.
+              Compre um Gmail para começar. O pedido mais recente fica fixado aqui.
             </p>
           </div>
         ) : (
-          <div className="mt-4 space-y-4">
+          <div className="mt-4 flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <ServiceIcon code={order.serviceCode} name={order.serviceName} size={18} className="h-10 w-10 rounded-xl" />
+              <ServiceIcon code={order.serviceCode} name={order.serviceName} size={22} className="h-10 w-10 rounded-xl" />
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-white">{order.serviceName}</p>
-                <p className="text-xs text-zinc-500">{order.domain === "icloud.com" ? "iCloud" : "Gmail"} temporário</p>
+                <p className="text-sm font-semibold text-white">
+                  {order.domain === "icloud.com" ? "iCloud Real" : "Gmail Real"}
+                </p>
+                <p className="truncate text-xs text-zinc-500">({order.serviceName} OTP)</p>
               </div>
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">E-mail</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-zinc-500">E-mail display</p>
               <div className="mt-1 flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-sm text-white">
+                <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-white">
                   {order.email || "Gerando e-mail…"}
                 </span>
-                {order.email && <IconCopyButton value={order.email} title="Copiar e-mail" />}
+                {order.email && <CopyButton value={order.email} label="Copiar" />}
               </div>
             </div>
 
-            <dl className="divide-y divide-white/[0.06] text-sm">
-              <Row label="Pedido" value={order.id.slice(-10)} mono />
+            <dl className="text-sm">
+              <Row label="Pedido" value={order.id.slice(-10)} />
               <Row
                 label="Criado"
                 value={new Date(order.createdAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
               />
               <Row label="Preço" value={formatBRL(order.priceBrl)} />
-              {remaining !== null && <Row label="Prazo do código" value={formatClock(remaining)} mono />}
+              {remaining !== null && <Row label="Prazo do código" value={formatClock(remaining)} />}
             </dl>
 
             {waiting && order.otp.length === 0 && (
@@ -158,45 +161,31 @@ export function OrderMonitor({
         )}
       </section>
 
-      <section className="mf-panel flex flex-col p-4 sm:p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-white">Monitor de OTP</h2>
-          <Badge
-            status={
-              !order
-                ? { label: "Sem pedido", tone: "amber" }
-                : latest
-                  ? { label: "Código recebido", tone: "emerald" }
-                  : waiting
-                    ? { label: auto ? "Monitorando" : "Pausado", tone: "violet" }
-                    : statusInfo(order)
-            }
-          />
-        </div>
+      <section className="mf-panel flex flex-col p-4 sm:p-5 lg:col-span-2 xl:col-span-1">
+        <h2 className="text-base font-semibold text-white">Monitor de OTP em Tempo Real</h2>
 
-        <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
-          Código de verificação
+        <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+          Código de verificação recebido
         </p>
-        <div className="mt-2 flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 px-4 py-4">
+        <div
+          className={`mt-2 flex items-center gap-3 rounded-xl border px-4 py-4 transition ${
+            latest
+              ? "border-violet-400/60 bg-black/40 shadow-[0_0_24px_rgba(139,92,246,0.25),inset_0_0_18px_rgba(139,92,246,0.08)]"
+              : "border-white/10 bg-black/30"
+          }`}
+        >
           <span
-            className={`min-w-0 flex-1 truncate font-mono text-3xl font-semibold tracking-[0.3em] ${
-              latest ? "text-white" : "text-violet-300/60"
+            className={`min-w-0 flex-1 truncate font-mono text-3xl font-bold tracking-[0.25em] ${
+              latest ? "text-white" : "text-zinc-600"
             }`}
           >
             {latest || "––––––"}
           </span>
-          <button
-            type="button"
-            onClick={copyLatest}
-            disabled={!latest}
-            className="mf-btn mf-btn-primary h-10 shrink-0 rounded-lg px-4 text-sm"
-          >
-            {copied ? "Copiado!" : "Copiar"}
-          </button>
+          <CopyButton value={latest} label="Copiar Código" primary />
         </div>
         <p className="mt-2 text-xs text-zinc-500">
           {!order
-            ? "Alugue uma caixa para começar a monitorar os códigos."
+            ? "Compre um Gmail para começar a monitorar os códigos."
             : latest
               ? "Código recebido. Pode copiar e colar no app."
               : waiting
@@ -204,20 +193,27 @@ export function OrderMonitor({
                 : "Este pedido não está mais aguardando código."}
         </p>
 
-        <button
-          type="button"
-          onClick={() => setAuto((v) => !v)}
-          className="mt-4 flex items-center gap-2.5 text-left text-sm font-medium text-white"
-        >
-          <span
-            className={`relative h-5 w-9 shrink-0 rounded-full transition ${auto ? "bg-violet-500" : "bg-white/15"}`}
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+          <span className="flex items-center gap-2 text-sm font-medium text-white">
+            <span className={`h-1.5 w-1.5 rounded-full ${auto ? "bg-violet-400 shadow-[0_0_8px_#a78bfa]" : "bg-zinc-600"}`} />
+            {auto ? "Monitorando automaticamente" : "Monitoramento pausado"}
+            <span className="text-zinc-500">(2s)</span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={auto}
+            aria-label="Monitorar automaticamente"
+            onClick={() => setAuto((v) => !v)}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+              auto ? "bg-violet-500 shadow-[0_0_14px_rgba(139,92,246,0.55)]" : "bg-white/15"
+            }`}
           >
             <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${auto ? "left-[18px]" : "left-0.5"}`}
+              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${auto ? "left-6" : "left-1"}`}
             />
-          </span>
-          Monitorar automaticamente <span className="text-zinc-500">(2s)</span>
-        </button>
+          </button>
+        </div>
 
         <button
           type="button"
@@ -229,33 +225,64 @@ export function OrderMonitor({
         </button>
         {err && <p className="mt-2 text-xs text-red-300">{err}</p>}
 
-        <div className="mt-4 border-t border-white/[0.06] pt-3">
+        <div className="mt-4 border-t border-white/[0.08] pt-3">
           <div className="flex items-center justify-between">
-            <p className="font-mono text-[11px] text-zinc-500">Códigos recebidos</p>
-            <span className="rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-zinc-400">
+            <p className="text-sm text-zinc-400">Histórico</p>
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/[0.08] px-1.5 text-[11px] text-zinc-300">
               {codes.length}
             </span>
           </div>
           {codes.length === 0 ? (
             <p className="mt-2 text-xs text-zinc-600">Nenhum código ainda.</p>
           ) : (
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2 max-h-28 space-y-1.5 overflow-y-auto">
               {codes.map((c, i) => (
-                <li key={`${c.code}-${i}`} className="flex items-center gap-2 text-sm">
-                  <span className="font-mono tracking-widest text-white">{c.code}</span>
-                  <span className="flex-1 text-[11px] text-zinc-500">
-                    {c.receivedAt
-                      ? new Date(c.receivedAt * 1000).toLocaleTimeString("pt-BR", { timeStyle: "short" })
-                      : ""}
-                  </span>
-                  <IconCopyButton value={c.code} title="Copiar código" />
+                <li key={`${c.code}-${i}`} className="text-sm text-zinc-200">
+                  <span className="font-mono">{c.code}</span>
+                  {c.receivedAt
+                    ? ` às ${new Date(c.receivedAt * 1000).toLocaleTimeString("pt-BR")}`
+                    : ""}{" "}
+                  - Sucesso
                 </li>
               ))}
             </ul>
           )}
         </div>
       </section>
-    </div>
+    </>
+  );
+}
+
+function CopyButton({ value, label, primary = false }: { value: string | null; label: string; primary?: boolean }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const el = document.createElement("textarea");
+      el.value = value;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      el.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      disabled={!value}
+      className={`mf-btn shrink-0 rounded-lg text-xs ${
+        primary ? "mf-btn-primary h-9 px-4" : "mf-btn-secondary h-8 px-3"
+      }`}
+    >
+      {copied ? "Copiado!" : label}
+    </button>
   );
 }
 
@@ -272,26 +299,28 @@ function statusInfo(order: MonitorOrder): { label: string; tone: Tone } {
   return map[order.status] || { label: order.status, tone: "zinc" };
 }
 
-function Badge({ status }: { status: { label: string; tone: Tone } | null }) {
-  const s = status || { label: "Aguardando", tone: "zinc" as Tone };
+function Badge({ tone, dot = false, children }: { tone: Tone; dot?: boolean; children: React.ReactNode }) {
   const tones: Record<Tone, string> = {
-    amber: "border-amber-400/30 bg-amber-500/10 text-amber-300",
-    emerald: "border-emerald-400/30 bg-emerald-500/10 text-emerald-300",
-    violet: "border-violet-400/30 bg-violet-500/10 text-violet-300",
+    amber: "border-amber-400/40 bg-amber-500/10 text-amber-300",
+    emerald: "border-emerald-400/40 bg-emerald-500/10 text-emerald-300",
+    violet: "border-violet-400/40 bg-violet-500/10 text-violet-300",
     zinc: "border-white/10 bg-white/[0.04] text-zinc-400",
   };
   return (
-    <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] ${tones[s.tone]}`}>
-      {s.label}
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] ${tones[tone]}`}
+    >
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+      {children}
     </span>
   );
 }
 
-function Row({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 py-2">
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className={`truncate text-white ${mono ? "font-mono text-[13px]" : ""}`}>{value}</dd>
+      <dt className="text-zinc-400">{label}</dt>
+      <dd className="truncate font-medium text-white">{value}</dd>
     </div>
   );
 }

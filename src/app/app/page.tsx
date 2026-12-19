@@ -2,7 +2,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatBRL } from "@/lib/format";
-import { MailFlowStar } from "@/components/mailflow-logo";
+import { OpenBalanceButton } from "@/components/open-balance-button";
 import { DashboardMonitor } from "@/components/dashboard-monitor";
 type Otp = { code: string; receivedAt: number };
 
@@ -41,46 +41,33 @@ export default async function OverviewPage() {
   const greeting =
     hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const dateLabel = new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
+    day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "America/Sao_Paulo",
-  })
-    .format(now)
-    .toUpperCase();
+  }).format(now);
 
   const stats = [
-    { label: "Saldo", value: formatBRL(balance), hint: reserved > 0 ? `${formatBRL(reserved)} reservado` : "Disponível agora" },
-    { label: "Pedidos", value: String(orderCount), hint: "Total na conta" },
-    { label: "Códigos", value: String(codeCount), hint: "OTPs recebidos" },
-    { label: "Aguardando", value: String(waitingCount), hint: "Pedidos no fluxo" },
+    { label: "Saldo", value: formatBRL(balance), hint: reserved > 0 ? `${formatBRL(reserved)} reservado` : "Disponível agora", href: "/app/carteira" },
+    { label: "Pedidos", value: String(orderCount), hint: "Total na conta", href: "/app/pedidos" },
+    { label: "Códigos OTP", value: String(codeCount), hint: "Recebidos", href: "/app/inbox" },
+    { label: "Aguardando", value: String(waitingCount), hint: "Pedidos no fluxo", href: "/app/pedidos" },
   ];
 
   return (
-    <div className="flex w-full flex-col gap-5 md:gap-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center">
-            <MailFlowStar size={42} />
-          </span>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-              {dateLabel}
-            </p>
-            <h1
-              className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-[2rem]"
-              style={{ fontFamily: "var(--font-syne), sans-serif" }}
-            >
-              {greeting}, {firstName}
-            </h1>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <div className="flex w-full flex-col gap-4 md:gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-white sm:text-[1.75rem]">
+          <SparkleIcon />
+          {greeting}, {firstName}
+        </h1>
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-zinc-400">{dateLabel}</span>
           <Link
             href="/app/alugar"
-            className="mf-btn mf-btn-primary h-11 rounded-full px-5 text-sm"
+            className="mf-btn mf-btn-primary h-10 rounded-xl px-4 text-sm"
           >
-            Novo pedido
+            <span className="text-lg leading-none">+</span> Novo pedido
           </Link>
         </div>
       </div>
@@ -88,20 +75,42 @@ export default async function OverviewPage() {
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map((stat) => (
           <div key={stat.label} className="mf-panel px-4 py-4 sm:px-5">
-            <p className="text-xs text-zinc-500">{stat.label}</p>
-            <p
-              className="mt-2 text-2xl font-semibold tracking-tight text-white"
-              style={{ fontFamily: "var(--font-syne), sans-serif" }}
-            >
-              {stat.value}
-            </p>
-            <p className="mt-1 text-[11px] text-zinc-600">{stat.hint}</p>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-zinc-300">{stat.label}</p>
+              <Link
+                href={stat.href}
+                className="text-zinc-400 transition hover:text-white"
+                aria-label={`Abrir ${stat.label}`}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <path d="M5 12h14m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Link>
+            </div>
+            <div className="mt-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="max-w-full truncate text-2xl font-semibold tracking-tight text-white">{stat.value}</p>
+              {stat.label === "Saldo" && (
+                <OpenBalanceButton className="mf-btn mf-btn-secondary h-8 shrink-0 rounded-lg px-3 text-xs">
+                  + Deposita
+                </OpenBalanceButton>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">{stat.hint}</p>
           </div>
         ))}
       </div>
 
       <DashboardMonitor balance={balance} />
     </div>
+  );
+}
+
+function SparkleIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden className="shrink-0 drop-shadow-[0_0_8px_rgba(250,204,21,0.45)]">
+      <path d="M10 2.5c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7Z" fill="#fde68a" />
+      <path d="M18.5 14c.3 2 1.2 2.9 3.2 3.2-2 .3-2.9 1.2-3.2 3.2-.3-2-1.2-2.9-3.2-3.2 2-.3 2.9-1.2 3.2-3.2Z" fill="#fcd34d" />
+    </svg>
   );
 }
 

@@ -1,6 +1,10 @@
 "use client";
 
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { signOut, useSession } from "next-auth/react";
 import { formatBRL } from "@/lib/format";
+import { MailFlowStar } from "./mailflow-logo";
 import { NotificationsBell } from "./notifications-bell";
 
 export function Topbar({
@@ -13,62 +17,131 @@ export function Topbar({
   onAddBalance?: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex w-full items-center gap-2 border-b border-white/[0.06] bg-black/60 px-3 py-3 backdrop-blur-xl sm:gap-3 md:gap-4 md:px-6 md:py-4">
-      <button
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#0d0d0f] text-zinc-300 lg:hidden"
-        onClick={onMenu}
-        aria-label="Abrir menu"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-          <path
-            d="M4 7h16M4 12h16M4 17h16"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-        </svg>
-      </button>
+    <header className="sticky top-0 z-30 grid h-16 w-full shrink-0 grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-white/[0.06] bg-[#050505]/85 px-3 backdrop-blur-xl md:grid-cols-[minmax(0,1fr)_minmax(240px,340px)_minmax(0,1fr)] md:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <button
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-300 lg:hidden"
+          onClick={onMenu}
+          aria-label="Abrir menu"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
+        <Link href="/app" className="flex min-w-0 items-center gap-2.5">
+          <MailFlowStar size={30} />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-[15px] font-bold tracking-tight text-white">OTP GMAIL</span>
+            <span className="hidden truncate text-[11px] text-zinc-500 sm:block">
+              Fornecedor Oficial: otpgmail.com
+            </span>
+          </span>
+        </Link>
+      </div>
 
-      <div className="relative min-w-0 flex-1">
+      <div className="relative hidden min-w-0 md:block">
         <svg
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-zinc-500 sm:left-4"
-          width="16"
-          height="16"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
+          width="15"
+          height="15"
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden
         >
-          <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.6" />
-          <path
-            d="m20 20-3.5-3.5"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
+          <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
+          <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
         <input
-          className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] pr-3 text-sm text-white outline-none backdrop-blur-xl transition placeholder:text-zinc-500 focus:border-white/25 focus:shadow-[0_0_0_1px_rgba(255,255,255,0.12)] sm:h-11 sm:pr-4"
-          style={{ paddingLeft: 40 }}
-          placeholder="Buscar Gmail, pedido ou código"
+          className="h-10 w-full rounded-xl border border-white/10 bg-white/[0.04] pr-3 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-white/25"
+          style={{ paddingLeft: 38 }}
+          placeholder="Buscar Gmail, pedido ou código..."
           readOnly
           aria-label="Buscar Gmail, pedido ou código"
         />
       </div>
 
-      <NotificationsBell />
+      <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={onAddBalance}
+          className="flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 transition hover:border-white/25"
+          title="Adicionar saldo"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden className="text-zinc-300">
+            <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6" />
+            <path
+              d="M14.5 9.5c-.4-.9-1.3-1.4-2.5-1.4-1.4 0-2.4.7-2.4 1.8 0 2.5 5 1.4 5 4 0 1.1-1.1 1.9-2.6 1.9-1.3 0-2.3-.6-2.7-1.5M12 6.5v1.6m0 7.8v1.6"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="text-xs font-semibold text-white sm:text-sm">{formatBRL(balance)}</span>
+        </button>
+        <NotificationsBell />
+        <UserMenu />
+      </div>
+    </header>
+  );
+}
 
+function UserMenu() {
+  const { data } = useSession();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const name = (data?.user?.name || "Conta").split(" ")[0];
+
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={onAddBalance}
-        className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-2 backdrop-blur-xl transition hover:border-white/25 sm:gap-2 sm:px-3"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 rounded-full px-1.5 py-1.5 text-sm font-medium text-white transition hover:bg-white/[0.05]"
+        aria-expanded={open}
       >
-        <span className="mf-balance-pulse text-xs font-semibold sm:text-sm">
-          {formatBRL(balance)}
-        </span>
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-white to-zinc-400 text-sm font-bold text-black">
-          +
-        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden className="text-zinc-300">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" />
+          <circle cx="12" cy="10" r="3" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M6.5 18.2c1.2-1.9 3.1-2.9 5.5-2.9s4.3 1 5.5 2.9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+        <span className="hidden max-w-[110px] truncate sm:inline">{name}</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden className="hidden text-zinc-500 sm:block">
+          <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
-    </header>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#0c0c0e]/95 p-1 shadow-2xl backdrop-blur-xl">
+          {[
+            { href: "/app/carteira", label: "Minha carteira" },
+            { href: "/app/historico", label: "Histórico" },
+            { href: "/app/api-keys", label: "Chaves de API" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setOpen(false)}
+              className="block rounded-lg px-3 py-2 text-sm text-zinc-300 transition hover:bg-white/[0.06] hover:text-white"
+            >
+              {item.label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            onClick={() => signOut({ callbackUrl: "/login" })}
+            className="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-400 transition hover:bg-red-500/10"
+          >
+            Sair
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

@@ -23,11 +23,11 @@ function ShellInner({
 }) {
   const { balance, openBalanceModal } = useBalanceModal();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   useEffect(() => {
     const saved = localStorage.getItem("mf-sidebar-collapsed");
-    if (saved === "1") setCollapsed(true);
+    if (saved === "0") setCollapsed(false);
   }, []);
 
   function toggleCollapse() {
@@ -39,20 +39,20 @@ function ShellInner({
   }
 
   return (
-    <div className="relative flex min-h-screen bg-[#050505]">
-      <Sidebar
-        pendingOrders={pendingOrders}
-        inboxCount={inboxCount}
-        mobileOpen={mobileOpen}
-        onMobileClose={() => setMobileOpen(false)}
-        collapsed={collapsed}
-        onToggleCollapse={toggleCollapse}
+    <div className="relative flex min-h-screen flex-col bg-[#050505]">
+      <Topbar
+        balance={balance}
+        onMenu={() => setMobileOpen(true)}
+        onAddBalance={openBalanceModal}
       />
-      <div className="relative flex min-w-0 flex-1 flex-col">
-        <Topbar
-          balance={balance}
-          onMenu={() => setMobileOpen(true)}
-          onAddBalance={openBalanceModal}
+      <div className="relative flex min-w-0 flex-1">
+        <Sidebar
+          pendingOrders={pendingOrders}
+          inboxCount={inboxCount}
+          mobileOpen={mobileOpen}
+          onMobileClose={() => setMobileOpen(false)}
+          collapsed={collapsed}
+          onToggleCollapse={toggleCollapse}
         />
         <main className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-5 lg:p-6">
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
@@ -61,7 +61,7 @@ function ShellInner({
             <img
               src="/zayon-logo.png"
               alt=""
-              className="absolute left-1/2 top-[30%] h-[min(82vh,760px)] w-auto -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.22]"
+              className="absolute left-1/2 top-[22%] h-[min(70vh,640px)] w-auto -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.08]"
             />
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_28%,rgba(5,5,5,0.55)_78%)]" />
             <div className="absolute -right-20 -top-10 h-[280px] w-[280px] rounded-full bg-white/[0.035] blur-[100px] sm:h-[420px] sm:w-[420px]" />

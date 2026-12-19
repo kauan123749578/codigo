@@ -4,8 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { MailFlowLogo } from "./mailflow-logo";
-
 const accountLinks = [
   { href: "/app", label: "Visão geral", icon: OverviewIcon },
   { href: "/app/alugar", label: "Alugar caixa", icon: GmailTempIcon },
@@ -23,7 +21,7 @@ const devLinks = [
   { href: "/app/api-keys", label: "Chaves de API", icon: KeyIcon },
 ];
 
-const COLLAPSED_W = 72;
+const COLLAPSED_W = 60;
 const EXPANDED_W = 260;
 
 export function Sidebar({
@@ -87,7 +85,7 @@ export function Sidebar({
       <aside
         onMouseEnter={handleEnter}
         onMouseLeave={handleLeave}
-        className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col overflow-x-hidden border-r border-white/[0.04] bg-[#050505] py-4 transition-[width] duration-300 ease-out lg:flex ${
+        className={`sticky top-16 z-20 hidden h-[calc(100vh-4rem)] shrink-0 flex-col overflow-x-hidden border-r border-white/[0.04] bg-[#050505] py-4 transition-[width] duration-300 ease-out lg:flex ${
           hoverExpand && collapsed ? "z-40 shadow-[12px_0_40px_rgba(0,0,0,0.55)]" : ""
         }`}
         style={{
@@ -182,10 +180,6 @@ function SidebarNav({
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto"
         style={{ scrollbarWidth: "none" }}
       >
-        <div className={`flex items-center ${compact ? "justify-center" : "px-1"}`}>
-          <MailFlowLogo collapsed={compact} onClick={onNavigate} />
-        </div>
-
         <UserAccountCard compact={compact} userName={userName} />
 
         <div>
@@ -292,7 +286,7 @@ function UserAccountCard({
     return (
       <div className="flex flex-col items-center gap-2">
         <div
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-700 bg-[#141418] text-sm font-bold text-white"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-[#141418] text-xs font-bold text-white"
           title={displayName}
         >
           {initial}
@@ -300,7 +294,7 @@ function UserAccountCard({
         <button
           type="button"
           onClick={() => signOut({ callbackUrl: "/login" })}
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-900/50 bg-[#1a1010] text-red-500 transition hover:border-red-500/60 hover:bg-red-950/40"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-900/50 bg-[#1a1010] text-red-500 transition hover:border-red-500/60 hover:bg-red-950/40"
           title="Sair"
         >
           <PowerIcon />
