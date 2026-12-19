@@ -46,7 +46,7 @@ function LoginForm() {
   return (
     <AuthShell
       title="Entrar"
-      subtitle="Que bom te ver de novo."
+      subtitle="Acesse sua conta para continuar."
       tagline={
         <>
           Código no

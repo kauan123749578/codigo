@@ -101,7 +101,8 @@ export async function getTichuPix(id: string) {
 /** Header X-Webhook-Signature: t=<unix>,v1=<hmac_hex> sobre "<unix>.<body_cru>" */
 export function verifyTichuSignature(rawBody: string, header: string | null) {
   const secret = process.env.TICHUPAY_WEBHOOK_SECRET;
-  if (!secret) return true;
+  // sem secret só em dev; em produção o webhook exige assinatura
+  if (!secret) return process.env.NODE_ENV !== "production" && !process.env.RAILWAY_ENVIRONMENT;
   if (!header) return false;
 
   const fields = Object.fromEntries(

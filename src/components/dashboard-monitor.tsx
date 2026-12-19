@@ -16,6 +16,9 @@ type GmailOrder = {
   priceBrl: number;
   createdAt: string;
   otp: Array<{ code: string; receivedAt: number }>;
+  acceptsMoreCodes?: boolean;
+  rentExpiresAt?: string | null;
+  blockReason?: string | null;
 };
 
 type PhoneOrder = {
@@ -94,7 +97,7 @@ export function DashboardMonitor({ actions }: { actions?: React.ReactNode }) {
   const gmail = gmailOrders[0] ?? null;
   const phone = phoneOrders.find((o) => PHONE_OPEN.includes(o.status)) ?? phoneOrders[0] ?? null;
 
-  const gmailWaiting = gmail?.status === "waiting_code";
+  const gmailWaiting = gmail?.status === "waiting_code" || !!gmail?.acceptsMoreCodes;
   const phoneWaiting =
     !!phone && PHONE_OPEN.includes(phone.status) && (!phone.payload?.code || !!phone.payload?.waitingNextCode);
 
@@ -198,6 +201,7 @@ export function DashboardMonitor({ actions }: { actions?: React.ReactNode }) {
               busy={busy}
               onShowPhone={() => setTab("sms")}
               onCancel={() => gmail && run(() => fetch(`/api/orders/${gmail.id}/cancel`, { method: "POST" }))}
+              onNext={() => gmail && run(() => fetch(`/api/orders/${gmail.id}/next-code`, { method: "POST" }))}
             />
           ) : (
             <PhoneActive
@@ -238,7 +242,9 @@ export function DashboardMonitor({ actions }: { actions?: React.ReactNode }) {
                 ? "Alugue um Gmail para começar a monitorar os códigos."
                 : "Alugue um número para começar a monitorar os SMS."
               : latest
-                ? "Código recebido. Pode copiar e colar no app."
+                ? tab === "gmail" && gmail?.acceptsMoreCodes
+                  ? "Código recebido. Novos códigos desta caixa aparecem aqui sozinhos."
+                  : "Código recebido. Pode copiar e colar no app."
                 : waiting
                   ? tab === "gmail"
                     ? "Aguardando o e-mail com o código chegar na caixa…"
@@ -307,19 +313,23 @@ function GmailActive({
   busy,
   onShowPhone,
   onCancel,
+  onNext,
 }: {
   order: GmailOrder | null;
   phone: PhoneOrder | null;
   busy: boolean;
   onShowPhone: () => void;
   onCancel: () => void;
+  onNext: () => void;
 }) {
   const status = order
     ? order.otp.length > 0
-      ? { label: "Código recebido", tone: "emerald" as Tone }
+      ? order.acceptsMoreCodes
+        ? { label: `${order.otp.length} código${order.otp.length > 1 ? "s" : ""} · recebendo`, tone: "violet" as Tone }
+        : { label: "Código recebido", tone: "emerald" as Tone }
       : GMAIL_STATUS[order.status] || { label: order.status, tone: "zinc" as Tone }
     : null;
-  const active = !!order && order.status !== "cancelled" && order.status !== "expired";
+  const active = !!order && (order.status === "waiting_code" || !!order.acceptsMoreCodes);
   const kind = order?.domain === "icloud.com" ? "iCloud Real" : "Gmail Real";
 
   return (
@@ -373,8 +383,21 @@ function GmailActive({
           <dl className="text-sm">
             <Row label="Pedido" value={order.id.slice(-10)} mono />
             <Row label="Criado" value={formatDate(order.createdAt)} />
+            <Row label="Códigos recebidos" value={String(order.otp.length)} />
+            {order.acceptsMoreCodes && order.rentExpiresAt && (
+              <Row label="Recebe códigos até" value={formatDate(order.rentExpiresAt)} />
+            )}
             <Row label="Preço" value={formatBRL(order.priceBrl)} />
           </dl>
+
+          {order.acceptsMoreCodes && (
+            <button type="button" onClick={onNext} disabled={busy} className="mf-btn mf-btn-secondary h-10 w-full rounded-xl text-sm">
+              Receber outro código
+            </button>
+          )}
+          {!order.acceptsMoreCodes && order.otp.length > 0 && order.blockReason && (
+            <p className="text-xs text-zinc-500">{order.blockReason}</p>
+          )}
 
           {order.status === "waiting_code" && order.otp.length === 0 && (
             <button type="button" onClick={onCancel} disabled={busy} className="mf-btn mf-btn-secondary h-10 w-full rounded-xl text-sm">

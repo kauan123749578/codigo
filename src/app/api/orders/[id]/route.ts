@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getProviderOrder } from "@/lib/otpgmail";
-import { applyMailOrderState } from "@/lib/mail-orders";
+import { applyMailOrderState, isOpenMailOrder, publicMailOrder } from "@/lib/mail-orders";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -20,18 +20,16 @@ export async function GET(_req: Request, { params }: Params) {
     return NextResponse.json({ error: "Pedido não encontrado" }, { status: 404 });
   }
 
-  // Atualiza status no fornecedor se ainda aguardando
+  // Sincroniza com o fornecedor enquanto a caixa espera o 1º código ou ainda aceita novos
   if (
-    order.status === "waiting_code" &&
+    isOpenMailOrder(order) &&
     process.env.OTPGMAIL_API_KEY &&
     !order.providerOrderId.startsWith("demo_")
   ) {
     try {
       const remote = await getProviderOrder(order.providerOrderId);
       const updated = await applyMailOrderState(order, remote);
-      return NextResponse.json({
-        order: { ...updated, otp: JSON.parse(updated.otpJson || "[]") },
-      });
+      return NextResponse.json({ order: publicMailOrder(updated) });
     } catch {
       // devolve local se polling falhar
     }
@@ -49,13 +47,9 @@ export async function GET(_req: Request, { params }: Params) {
         where: { id: order.id },
         data: { status: "completed", otpJson: JSON.stringify(otp) },
       });
-      return NextResponse.json({
-        order: { ...updated, otp },
-      });
+      return NextResponse.json({ order: publicMailOrder(updated) });
     }
   }
 
-  return NextResponse.json({
-    order: { ...order, otp: JSON.parse(order.otpJson || "[]") },
-  });
+  return NextResponse.json({ order: publicMailOrder(order) });
 }

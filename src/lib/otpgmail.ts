@@ -14,7 +14,7 @@ export type ProviderOrder = {
   rentExpiresAt: number | null;
   createdAt: number;
   warehouse: number;
-  nextCodeFee: number | null;
+  nextCodeFee: { feePriceVnd?: number; freeUntil?: number; hardUntil?: number } | number | null;
   listening: boolean;
   listenUntil: number | null;
   nextCodeBlocked: boolean;
@@ -168,6 +168,15 @@ export async function getProviderOrdersStatus(
     body: JSON.stringify({ ids: orderIds }),
   });
   return json.data;
+}
+
+/** Pede para a caixa esperar um novo código. Nunca envia confirmFee: não gera cobrança. */
+export async function requestProviderNextCode(orderId: string): Promise<ProviderOrder> {
+  const json = await providerRequest<{ data: { order: ProviderOrder } }>(
+    `/v1/orders/${orderId}/next-code`,
+    { method: "POST", body: JSON.stringify({}) }
+  );
+  return json.data.order;
 }
 
 export async function cancelProviderOrder(orderId: string): Promise<ProviderOrder> {

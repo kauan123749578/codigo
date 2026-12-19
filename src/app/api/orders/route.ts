@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isProduction } from "@/lib/env";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -7,6 +8,7 @@ import { getAppConfig } from "@/lib/config";
 import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { creditWallet, debitWallet } from "@/lib/wallet";
+import { publicMailOrder } from "@/lib/mail-orders";
 import {
   isSelectableWarehouse,
   warehouseLabel,
@@ -33,18 +35,17 @@ export async function GET() {
     take: 100,
   });
 
-  return NextResponse.json({
-    orders: orders.map((o) => ({
-      ...o,
-      otp: JSON.parse(o.otpJson || "[]"),
-    })),
-  });
+  return NextResponse.json({ orders: orders.map(publicMailOrder) });
 }
 
 export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  }
+
+  if (!process.env.OTPGMAIL_API_KEY && isProduction()) {
+    return NextResponse.json({ error: "Serviço temporariamente indisponível." }, { status: 503 });
   }
 
   try {
@@ -163,10 +164,7 @@ export async function POST(req: Request) {
           idempotencyKey: `${idempotencyKey}:${po.orderId}`,
         },
       });
-      created.push({
-        ...order,
-        otp: JSON.parse(order.otpJson || "[]"),
-      });
+      created.push(publicMailOrder(order));
     }
 
     // Reembolsa o que não foi entregue (entrega parcial)

@@ -3,7 +3,7 @@ import type { Order, User } from "@prisma/client";
 import { authenticateApiKey } from "@/lib/api-auth";
 import { getProviderOrder, getProviderOrdersStatus } from "@/lib/otpgmail";
 import { prisma } from "@/lib/prisma";
-import { applyMailOrderState } from "@/lib/mail-orders";
+import { applyMailOrderState, isOpenMailOrder } from "@/lib/mail-orders";
 
 export type ApiErrorBody = {
   code: string;
@@ -105,7 +105,7 @@ async function applyDemoOtp(order: Order): Promise<Order> {
 }
 
 async function syncOneFromProvider(order: Order): Promise<Order> {
-  if (order.status !== "waiting_code") return order;
+  if (!isOpenMailOrder(order)) return order;
   if (!process.env.OTPGMAIL_API_KEY) return applyDemoOtp(order);
   if (order.providerOrderId.startsWith("demo_")) return applyDemoOtp(order);
 
@@ -124,7 +124,7 @@ export async function refreshOrder(order: Order): Promise<Order> {
 export async function refreshOrders(orders: Order[]): Promise<Order[]> {
   const waiting = orders.filter(
     (o) =>
-      o.status === "waiting_code" &&
+      isOpenMailOrder(o) &&
       process.env.OTPGMAIL_API_KEY &&
       !o.providerOrderId.startsWith("demo_")
   );

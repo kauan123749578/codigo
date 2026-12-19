@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isProduction } from "@/lib/env";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -7,6 +8,9 @@ import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { debitWallet, creditWallet } from "@/lib/wallet";
 import { refreshOrders } from "@/lib/api-v1";
+import { publicMailOrder } from "@/lib/mail-orders";
+import { stripCost } from "@/lib/strip-cost";
+import type { ShopOrder } from "@prisma/client";
 import {
   isSelectableWarehouse,
   warehouseLabel,
@@ -65,17 +69,16 @@ export async function GET(req: Request) {
   ]);
 
   return NextResponse.json({
-    services: services.map((s) => ({
-      code: s.code,
-      name: s.name,
-      gmail: s.gmail,
-      icloud: s.icloud,
-      warehouses: s.warehouses,
-    })),
-    orders: orders.map((o) => ({
-      ...o,
-      payload: JSON.parse(o.payloadJson || "{}"),
-    })),
+    services: stripCost(
+      services.map((s) => ({
+        code: s.code,
+        name: s.name,
+        gmail: s.gmail,
+        icloud: s.icloud,
+        warehouses: s.warehouses,
+      }))
+    ),
+    orders: orders.map(publicLote),
   });
 }
 
@@ -83,6 +86,10 @@ export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  }
+
+  if (!process.env.OTPGMAIL_API_KEY && isProduction()) {
+    return NextResponse.json({ error: "Serviço temporariamente indisponível." }, { status: 503 });
   }
 
   try {
@@ -225,8 +232,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({
-      order: { ...shop, payload: JSON.parse(shop.payloadJson) },
-      boxes: createdOrders,
+      order: publicLote(shop),
+      boxes: createdOrders.map(publicMailOrder),
     });
   } catch (e) {
     if (e instanceof z.ZodError) {
@@ -235,4 +242,16 @@ export async function POST(req: Request) {
     console.error(e);
     return NextResponse.json({ error: "Falha no lote" }, { status: 500 });
   }
+}
+
+function publicLote(o: ShopOrder) {
+  return {
+    id: o.id,
+    title: o.title,
+    status: o.status,
+    quantity: o.quantity,
+    priceBrl: o.priceBrl,
+    createdAt: o.createdAt,
+    payload: JSON.parse(o.payloadJson || "{}"),
+  };
 }

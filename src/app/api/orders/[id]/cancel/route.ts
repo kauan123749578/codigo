@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { cancelProviderOrder, OtpGmailError } from "@/lib/otpgmail";
-import { cancelAndRefundMailOrder } from "@/lib/mail-orders";
+import { cancelAndRefundMailOrder, publicMailOrder } from "@/lib/mail-orders";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -42,9 +42,7 @@ export async function POST(_req: Request, { params }: Params) {
       return NextResponse.json({ error: "Pedido não pode ser cancelado" }, { status: 400 });
     }
 
-    return NextResponse.json({
-      order: { ...updated, otp: [] },
-    });
+    return NextResponse.json({ order: publicMailOrder(updated) });
   } catch (e) {
     const msg =
       e instanceof OtpGmailError ? e.message : "Falha ao cancelar";

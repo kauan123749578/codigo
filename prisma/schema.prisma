@@ -97,6 +97,10 @@ model Order {
   warehouse       Int?
   codeDeadlineAt  DateTime?
   rentExpiresAt   DateTime?
+  listening       Boolean  @default(false)
+  listenUntil     DateTime?
+  nextCodeBlocked Boolean  @default(false)
+  nextCodeBlockReason String?
   idempotencyKey  String   @unique
   cancelledAt     DateTime?
   createdAt       DateTime @default(now())

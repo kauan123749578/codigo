@@ -1,4 +1,5 @@
 import type { ShopOrder } from "@prisma/client";
+import { isProduction } from "./env";
 import { getAppConfig } from "./config";
 import { smsPriceCentavos } from "./pricing";
 import {
@@ -31,6 +32,9 @@ export async function buyPhoneNumber(
   input: PhonePurchaseInput,
   idempotencyKey: string
 ): Promise<PhonePurchaseResult> {
+  if (!process.env.OTPGMAIL_API_KEY && isProduction()) {
+    return { ok: false, status: 503, code: "PROVIDER_UNAVAILABLE", message: "Serviço temporariamente indisponível" };
+  }
   const config = await getAppConfig();
   const countries = await getPhoneCountries(input.service);
   const country = countries.countries.find((c) => c.iso === input.country);

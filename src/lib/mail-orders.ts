@@ -1,4 +1,4 @@
-import type { Order } from "@prisma/client";
+import type { Order, Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { creditWallet } from "./wallet";
 import type { ProviderOrder } from "./otpgmail";
@@ -17,6 +17,10 @@ export async function applyMailOrderState(order: Order, remote: ProviderOrder): 
     otpJson: JSON.stringify(otp),
     codeDeadlineAt: remote.codeDeadlineAt ? new Date(remote.codeDeadlineAt * 1000) : order.codeDeadlineAt,
     rentExpiresAt: remote.rentExpiresAt ? new Date(remote.rentExpiresAt * 1000) : order.rentExpiresAt,
+    listening: Boolean(remote.listening),
+    listenUntil: remote.listenUntil ? new Date(remote.listenUntil * 1000) : null,
+    nextCodeBlocked: Boolean(remote.nextCodeBlocked),
+    nextCodeBlockReason: remote.nextCodeBlockReason ?? null,
   };
 
   if (remote.status === "cancelled" && otp.length === 0 && order.status === "waiting_code") {
@@ -57,4 +61,68 @@ export async function cancelAndRefundMailOrder(order: Order): Promise<boolean> {
     referenceId: order.id,
   });
   return true;
+}
+
+/** Já recebeu código e a caixa ainda aceita mais (dentro do período do aluguel). */
+export function acceptsMoreCodes(order: Pick<Order, "status" | "nextCodeBlocked" | "rentExpiresAt">) {
+  return (
+    order.status === "completed" &&
+    !order.nextCodeBlocked &&
+    !!order.rentExpiresAt &&
+    order.rentExpiresAt.getTime() > Date.now()
+  );
+}
+
+/** Pedido que ainda precisa ser sincronizado com o fornecedor. */
+export function isOpenMailOrder(order: Pick<Order, "status" | "nextCodeBlocked" | "rentExpiresAt">) {
+  return order.status === "waiting_code" || acceptsMoreCodes(order);
+}
+
+export function openMailOrdersWhere(): Prisma.OrderWhereInput {
+  return {
+    NOT: { providerOrderId: { startsWith: "demo_" } },
+    OR: [
+      { status: "waiting_code" },
+      { status: "completed", nextCodeBlocked: false, rentExpiresAt: { gt: new Date() } },
+    ],
+  };
+}
+
+const BLOCK_REASON: Record<string, string> = {
+  email_banned: "E-mail bloqueado pelo serviço",
+  activation_gone: "Caixa encerrada pelo fornecedor",
+  hard_expired: "Período de códigos encerrado",
+  max_codes: "Limite de códigos atingido",
+};
+
+/** Pedido no formato do painel — sem custo do fornecedor nem IDs internos. */
+export function publicMailOrder(order: Order) {
+  const otp = parseOtp(order.otpJson);
+  return {
+    id: order.id,
+    serviceCode: order.serviceCode,
+    serviceName: order.serviceName,
+    domain: order.domain,
+    email: order.email,
+    status: order.status,
+    otp,
+    priceBrl: order.priceBrl,
+    warehouse: order.warehouse,
+    codeDeadlineAt: order.codeDeadlineAt?.toISOString() ?? null,
+    rentExpiresAt: order.rentExpiresAt?.toISOString() ?? null,
+    listening: order.listening,
+    listenUntil: order.listenUntil?.toISOString() ?? null,
+    acceptsMoreCodes: acceptsMoreCodes(order),
+    blockReason: order.nextCodeBlockReason ? BLOCK_REASON[order.nextCodeBlockReason] || null : null,
+    createdAt: order.createdAt.toISOString(),
+  };
+}
+
+function parseOtp(json: string): Array<{ code: string; receivedAt: number }> {
+  try {
+    const v = JSON.parse(json || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
 }

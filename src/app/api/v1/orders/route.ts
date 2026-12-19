@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isProduction } from "@/lib/env";
 import { apiErr, apiOk, isApiUser, requireApiUser, serializeOrder } from "@/lib/api-v1";
 import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
@@ -63,6 +64,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const user = await requireApiUser(req);
   if (!isApiUser(user)) return user;
+  if (!process.env.OTPGMAIL_API_KEY && isProduction()) {
+    return apiErr("PROVIDER_UNAVAILABLE", 503, { message: "Serviço temporariamente indisponível", retryable: true });
+  }
 
   const idempotencyKey = req.headers.get("idempotency-key")?.trim();
   if (!idempotencyKey) {

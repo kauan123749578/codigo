@@ -5,9 +5,10 @@ import { auth } from "@/lib/auth";
 import { getAppConfig } from "@/lib/config";
 import { smsPriceCentavos } from "@/lib/pricing";
 import { getPhoneCountries, getPhoneProviders, getPhoneServices } from "@/lib/otpgmail-shop";
-import { syncOpenPhoneOrders } from "@/lib/phone-orders";
+import { publicPhonePayload, syncOpenPhoneOrders } from "@/lib/phone-orders";
 import { buyPhoneNumber } from "@/lib/phone-purchase";
 import { prisma } from "@/lib/prisma";
+import { stripCost } from "@/lib/strip-cost";
 
 export async function GET(req: Request) {
   const session = await auth();
@@ -23,17 +24,17 @@ export async function GET(req: Request) {
 
   if (service && country) {
     const providers = await getPhoneProviders(service, country);
-    return NextResponse.json({
+    return NextResponse.json(stripCost({
       providers: providers.map((p) => ({
         ...p,
         priceBrlCentavos: smsPriceCentavos(p.priceVnd, config),
       })),
-    });
+    }));
   }
 
   if (service) {
     const data = await getPhoneCountries(service);
-    return NextResponse.json({
+    return NextResponse.json(stripCost({
       service: {
         ...data.service,
         fromPriceBrlCentavos: data.service.fromPriceVnd
@@ -44,7 +45,7 @@ export async function GET(req: Request) {
         ...c,
         priceBrlCentavos: smsPriceCentavos(c.priceVnd, config),
       })),
-    });
+    }));
   }
 
   if (searchParams.get("orders") === "1") {
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
     syncOpenPhoneOrders(session.user.id),
   ]);
 
-  return NextResponse.json({
+  return NextResponse.json(stripCost({
     services: services.map((s) => ({
       ...s,
       fromPriceBrlCentavos: s.fromPriceVnd
@@ -65,7 +66,7 @@ export async function GET(req: Request) {
         : null,
     })),
     orders: await listOrders(session.user.id),
-  });
+  }));
 }
 
 async function listOrders(userId: string) {
@@ -80,7 +81,7 @@ async function listOrders(userId: string) {
     status: o.status,
     priceBrl: o.priceBrl,
     createdAt: o.createdAt.toISOString(),
-    payload: JSON.parse(o.payloadJson || "{}"),
+    payload: publicPhonePayload(JSON.parse(o.payloadJson || "{}")),
   }));
 }
 
@@ -108,7 +109,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: result.message }, { status: result.status });
     }
     return NextResponse.json({
-      order: { ...result.order, status: result.remote.status, payload: result.remote },
+      order: {
+        id: result.order.id,
+        title: result.order.title,
+        status: result.remote.status,
+        priceBrl: result.order.priceBrl,
+        createdAt: result.order.createdAt,
+        payload: publicPhonePayload(result.remote),
+      },
     });
   } catch (e) {
     if (e instanceof z.ZodError) {

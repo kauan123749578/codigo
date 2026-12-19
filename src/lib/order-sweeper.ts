@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { getProviderOrdersStatus, hasProviderApiKey } from "./otpgmail";
 import { getPhoneOrder } from "./otpgmail-shop";
-import { applyMailOrderState } from "./mail-orders";
+import { applyMailOrderState, openMailOrdersWhere } from "./mail-orders";
 import { applyPhoneState } from "./phone-orders";
 
 const INTERVAL_MS = 60_000;
@@ -12,8 +12,8 @@ export async function sweepOpenOrders() {
   if (!hasProviderApiKey()) return;
 
   const mail = await prisma.order.findMany({
-    where: { status: "waiting_code", NOT: { providerOrderId: { startsWith: "demo_" } } },
-    orderBy: { createdAt: "asc" },
+    where: openMailOrdersWhere(),
+    orderBy: { updatedAt: "asc" },
     take: 100,
   });
   if (mail.length > 0) {

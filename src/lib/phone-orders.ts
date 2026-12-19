@@ -104,3 +104,12 @@ export async function cancelUserPhoneOrder(userId: string, orderId: string) {
   if (remote) await applyPhoneState(order, remote);
   return { ok: true, scheduled: remote?.status !== "cancelled" };
 }
+
+const PRIVATE_PAYLOAD_KEYS = ["id", "priceVnd", "refundVnd", "price", "cost", "costVnd", "balance", "provider_order_id"];
+
+/** Payload do número sem custo do fornecedor nem ID interno. */
+export function publicPhonePayload(payload: unknown) {
+  const p = { ...((payload as Record<string, unknown>) || {}) };
+  for (const k of PRIVATE_PAYLOAD_KEYS) delete p[k];
+  return p;
+}

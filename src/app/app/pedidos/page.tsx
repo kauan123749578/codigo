@@ -17,6 +17,9 @@ type Order = {
   otp: Otp[];
   priceBrl: number;
   createdAt: string;
+  rentExpiresAt: string | null;
+  acceptsMoreCodes: boolean;
+  blockReason: string | null;
 };
 
 export default function PedidosPage() {
@@ -37,7 +40,7 @@ export default function PedidosPage() {
   }, [load]);
 
   useEffect(() => {
-    const waiting = orders.filter((o) => o.status === "waiting_code");
+    const waiting = orders.filter((o) => o.status === "waiting_code" || o.acceptsMoreCodes);
     if (waiting.length === 0) return;
 
     const timer = setInterval(async () => {
@@ -58,6 +61,19 @@ export default function PedidosPage() {
 
     return () => clearInterval(timer);
   }, [orders]);
+
+  async function nextCode(id: string) {
+    setBusyId(id);
+    setError("");
+    const res = await fetch(`/api/orders/${id}/next-code`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    setBusyId(null);
+    if (!res.ok) {
+      setError(data.error || "Não foi possível pedir outro código");
+      return;
+    }
+    if (data.order) setOrders((prev) => prev.map((o) => (o.id === id ? data.order : o)));
+  }
 
   async function cancel(id: string) {
     setBusyId(id);
@@ -118,6 +134,11 @@ export default function PedidosPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold">{order.serviceName}</span>
                         <StatusBadge status={order.status} />
+                        {order.acceptsMoreCodes && (
+                          <span className="rounded-md border border-violet-400/40 bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-300">
+                            Recebendo códigos
+                          </span>
+                        )}
                       </div>
                       <div className="mt-1 text-sm text-[var(--text-muted)]">
                         @{order.domain} · {formatBRL(order.priceBrl)}
@@ -138,7 +159,9 @@ export default function PedidosPage() {
 
                 {latest ? (
                   <div className="mt-4 rounded-xl border border-[var(--border-selected)] bg-[var(--bg)] px-4 py-3">
-                    <div className="text-xs text-[var(--text-muted)]">Código</div>
+                    <div className="text-xs text-[var(--text-muted)]">
+                      Último código · {order.otp.length} {order.otp.length === 1 ? "código recebido" : "códigos recebidos"}
+                    </div>
                     <div className="mt-1 flex flex-wrap items-center gap-3">
                       <span
                         className="text-3xl font-semibold tracking-[0.18em]"
@@ -148,6 +171,38 @@ export default function PedidosPage() {
                       </span>
                       <CopyButton value={latest.code} label="Copiar código" />
                     </div>
+                    {order.otp.length > 1 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-3">
+                        {[...order.otp].reverse().slice(1).map((c, i) => (
+                          <span
+                            key={`${c.code}-${c.receivedAt}-${i}`}
+                            title={c.receivedAt ? new Date(c.receivedAt * 1000).toLocaleString("pt-BR") : undefined}
+                            className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-xs text-zinc-400"
+                          >
+                            {c.code}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {order.acceptsMoreCodes ? (
+                      <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <span className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                          <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-violet-400" />
+                          Novos códigos chegam aqui sozinhos
+                          {order.rentExpiresAt ? ` até ${new Date(order.rentExpiresAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          className="mf-btn mf-btn-secondary h-8 rounded-lg px-3 text-xs"
+                          disabled={busyId === order.id}
+                          onClick={() => nextCode(order.id)}
+                        >
+                          {busyId === order.id ? "Pedindo…" : "Receber outro código"}
+                        </button>
+                      </div>
+                    ) : order.blockReason ? (
+                      <p className="mt-3 text-xs text-[var(--text-muted)]">{order.blockReason}</p>
+                    ) : null}
                   </div>
                 ) : order.status === "waiting_code" ? (
                   <div className="mt-4 flex items-center gap-2 text-sm text-[var(--text-secondary)]">

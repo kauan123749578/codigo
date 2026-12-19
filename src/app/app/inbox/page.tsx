@@ -35,7 +35,7 @@ export default function InboxPage() {
 
   // poll waiting
   useEffect(() => {
-    const waiting = orders.filter((o) => o.status === "waiting_code");
+    const waiting = orders.filter((o) => o.status === "waiting_code" || (o as { acceptsMoreCodes?: boolean }).acceptsMoreCodes);
     if (waiting.length === 0) return;
     const timer = setInterval(async () => {
       for (const order of waiting) {
