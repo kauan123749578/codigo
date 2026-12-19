@@ -21,7 +21,20 @@ function sqliteFilePath(databaseUrl) {
   return path;
 }
 
-const databaseUrl = process.env.DATABASE_URL || "file:./dev.db";
+if (!process.env.DATABASE_URL) {
+  const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  if (volume) {
+    process.env.DATABASE_URL = `file:${volume.replace(/\/$/, "")}/mailflow.db`;
+  } else {
+    process.env.DATABASE_URL = "file:./dev.db";
+    console.warn(
+      "[mailflow] AVISO: sem DATABASE_URL e sem volume — o banco será apagado a cada deploy. Crie um volume em /data na Railway."
+    );
+  }
+}
+console.log(`[mailflow] banco: ${process.env.DATABASE_URL}`);
+
+const databaseUrl = process.env.DATABASE_URL;
 const dbFile = sqliteFilePath(databaseUrl);
 if (dbFile) {
   const dir = dirname(dbFile);
@@ -32,6 +45,9 @@ if (dbFile) {
 
 if (!process.env.NEXTAUTH_URL && process.env.RAILWAY_PUBLIC_DOMAIN) {
   process.env.NEXTAUTH_URL = `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`;
+}
+if (!process.env.AUTH_URL && process.env.NEXTAUTH_URL) {
+  process.env.AUTH_URL = process.env.NEXTAUTH_URL;
 }
 
 console.log("[mailflow] aplicando schema no banco...");

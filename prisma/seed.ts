@@ -4,11 +4,16 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
+  const production = process.env.NODE_ENV === "production" || Boolean(process.env.RAILWAY_ENVIRONMENT);
+  const skipAdmin = production && !process.env.ADMIN_PASSWORD;
+  if (skipAdmin) {
+    console.warn("[seed] ADMIN_PASSWORD não definido em produção — admin não criado. Defina ADMIN_EMAIL e ADMIN_PASSWORD e faça redeploy.");
+  }
   const email = (process.env.ADMIN_EMAIL || "admin@mailflow.app").toLowerCase();
   const password = process.env.ADMIN_PASSWORD || "admin123";
   const passwordHash = await bcrypt.hash(password, 10);
 
-  const admin = await prisma.user.upsert({
+  const admin = skipAdmin ? null : await prisma.user.upsert({
     where: { email },
     update: {
       passwordHash,
@@ -38,7 +43,8 @@ async function main() {
     },
   });
 
-  // Demo user com saldo para testar UI
+  // Demo user com saldo para testar UI — nunca em produção (saldo gastaria no fornecedor real)
+  if (!production) {
   const demoHash = await bcrypt.hash("demo123", 10);
   await prisma.user.upsert({
     where: { email: "demo@mailflow.app" },
@@ -53,9 +59,11 @@ async function main() {
     },
   });
 
+  }
+
   console.log("Seed OK");
-  console.log(`Admin: ${admin.email} / ${password}`);
-  console.log("Demo: demo@mailflow.app / demo123 (R$ 50,00)");
+  if (admin) console.log(`Admin: ${admin.email}`);
+  if (!production) console.log("Demo: demo@mailflow.app / demo123 (R$ 50,00)");
 }
 
 main()
