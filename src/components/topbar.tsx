@@ -28,14 +28,8 @@ export function Topbar({
             <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         </button>
-        <Link href="/app" className="flex min-w-0 items-center gap-2.5">
+        <Link href="/app" className="flex shrink-0 items-center" aria-label="Início">
           <MailFlowStar size={30} />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[15px] font-bold tracking-tight text-white">OTP GMAIL</span>
-            <span className="hidden truncate text-[11px] text-zinc-500 sm:block">
-              Fornecedor Oficial: otpgmail.com
-            </span>
-          </span>
         </Link>
       </div>
 
@@ -120,6 +114,7 @@ function UserMenu() {
       {open && (
         <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#0c0c0e]/95 p-1 shadow-2xl backdrop-blur-xl">
           {[
+            { href: "/app/conta", label: "Minha conta" },
             { href: "/app/carteira", label: "Minha carteira" },
             { href: "/app/historico", label: "Histórico" },
             { href: "/app/api-keys", label: "Chaves de API" },

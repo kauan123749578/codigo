@@ -1,0 +1,35 @@
+import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const schema = z.object({
+  current: z.string().min(1),
+  next: z.string().min(6).max(128),
+});
+
+export async function POST(req: Request) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  }
+  const parsed = schema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "A nova senha precisa ter no mínimo 6 caracteres" }, { status: 400 });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { passwordHash: true },
+  });
+  if (!user || !(await bcrypt.compare(parsed.data.current, user.passwordHash))) {
+    return NextResponse.json({ error: "Senha atual incorreta" }, { status: 400 });
+  }
+
+  await prisma.user.update({
+    where: { id: session.user.id },
+    data: { passwordHash: await bcrypt.hash(parsed.data.next, 10) },
+  });
+  return NextResponse.json({ ok: true });
+}

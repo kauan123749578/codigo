@@ -9,7 +9,6 @@ type Otp = { code: string; receivedAt: number };
 export default async function OverviewPage() {
   const session = await auth();
   const userId = session!.user.id;
-  const firstName = (session!.user.name || "aí").split(" ")[0];
 
   const [wallet, otpOrders, orderCount, waitingCount] = await Promise.all([
     prisma.wallet.findUnique({
@@ -31,15 +30,6 @@ export default async function OverviewPage() {
 
   const codeCount = otpOrders.reduce((n, order) => n + safeOtp(order.otpJson).length, 0);
   const now = new Date();
-  const hour = Number(
-    new Intl.DateTimeFormat("pt-BR", {
-      hour: "numeric",
-      hour12: false,
-      timeZone: "America/Sao_Paulo",
-    }).format(now)
-  );
-  const greeting =
-    hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const dateLabel = new Intl.DateTimeFormat("pt-BR", {
     day: "numeric",
     month: "long",
@@ -56,11 +46,7 @@ export default async function OverviewPage() {
 
   return (
     <div className="flex w-full flex-col gap-4 md:gap-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-white sm:text-[1.75rem]">
-          <SparkleIcon />
-          {greeting}, {firstName}
-        </h1>
+      <div className="flex justify-end">
         <div className="flex items-center gap-4">
           <span className="text-sm text-zinc-400">{dateLabel}</span>
           <Link
@@ -102,15 +88,6 @@ export default async function OverviewPage() {
 
       <DashboardMonitor />
     </div>
-  );
-}
-
-function SparkleIcon() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden className="shrink-0 drop-shadow-[0_0_8px_rgba(250,204,21,0.45)]">
-      <path d="M10 2.5c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7Z" fill="#fde68a" />
-      <path d="M18.5 14c.3 2 1.2 2.9 3.2 3.2-2 .3-2.9 1.2-3.2 3.2-.3-2-1.2-2.9-3.2-3.2 2-.3 2.9-1.2 3.2-3.2Z" fill="#fcd34d" />
-    </svg>
   );
 }
 

@@ -14,6 +14,7 @@ const accountLinks = [
   { href: "/app/pedidos", label: "Meus pedidos", icon: OrdersIcon },
   { href: "/app/historico", label: "Histórico", icon: HistoryIcon },
   { href: "/app/carteira", label: "Minha carteira", icon: WalletIcon },
+  { href: "/app/conta", label: "Minha conta", icon: AccountIcon },
 ];
 
 const devLinks = [
@@ -491,6 +492,15 @@ function WalletIcon({ active }: { active: boolean }) {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
       <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H19a2 2 0 0 1 2 2v9.5A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-9Z" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function AccountIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="8.5" r="3.5" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" />
+      <path d="M5 20c1.2-3.3 3.8-5 7-5s5.8 1.7 7 5" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }

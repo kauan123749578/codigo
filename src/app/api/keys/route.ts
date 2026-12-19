@@ -1,12 +1,8 @@
 import { NextResponse } from "next/server";
-import { createHash, randomBytes } from "crypto";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-
-function hashKey(key: string) {
-  return createHash("sha256").update(key).digest("hex");
-}
+import { createApiKey } from "@/lib/api-keys";
 
 export async function GET() {
   const session = await auth();
@@ -40,15 +36,7 @@ export async function POST(req: Request) {
   }
 
   const body = createSchema.parse(await req.json().catch(() => ({})));
-  const raw = `mf_${randomBytes(24).toString("hex")}`;
-  const key = await prisma.apiKey.create({
-    data: {
-      userId: session.user.id,
-      name: body.name,
-      keyHash: hashKey(raw),
-      keyPrefix: raw.slice(0, 10),
-    },
-  });
+  const { key, raw } = await createApiKey(session.user.id, body.name);
 
   return NextResponse.json({
     key: {

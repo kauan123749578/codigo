@@ -113,6 +113,8 @@ model ApiKey {
   name       String
   keyHash    String    @unique
   keyPrefix  String
+  /** Chave cifrada (AES-GCM com AUTH_SECRET) para o dono poder ver de novo */
+  keyEncrypted String?
   lastUsedAt DateTime?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
