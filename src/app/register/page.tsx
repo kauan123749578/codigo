@@ -49,7 +49,7 @@ export default function RegisterPage() {
         <>
           Código no
           <br />
-          seu Fluxo
+          seu fluxo
         </>
       }
       footer={

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Outfit, Syne } from "next/font/google";
+import { Orbitron, Outfit, Syne } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -17,6 +17,13 @@ const syne = Syne({
   display: "swap",
 });
 
+const orbitron = Orbitron({
+  variable: "--font-orbitron",
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "ZayonOTP — Gmail e iCloud temporários",
   description: "Compre códigos OTP por e-mail para Instagram, TikTok, Facebook e mais.",
@@ -29,7 +36,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`${outfit.variable} ${syne.variable} h-full`}>
+    <html lang="pt-BR" className={`${outfit.variable} ${syne.variable} ${orbitron.variable} h-full`}>
       <body className="min-h-full antialiased" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>

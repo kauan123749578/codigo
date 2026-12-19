@@ -84,8 +84,8 @@ export function AuthShell({
         <div className="relative z-10 flex items-center gap-3">
           <AuthStar size={22} className="drop-shadow-[0_0_10px_rgba(255,255,255,0.35)]" />
           <span
-            className="text-sm font-extrabold uppercase tracking-[0.14em] text-[#f0f0f0]"
-            style={{ fontFamily: "var(--font-syne), sans-serif" }}
+            className="text-base font-extrabold tracking-[0.06em] text-[#f0f0f0] drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]"
+            style={{ fontFamily: "var(--font-orbitron), sans-serif" }}
           >
             ZayonOTP
           </span>
