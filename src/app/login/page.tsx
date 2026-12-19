@@ -44,9 +44,9 @@ function LoginForm() {
       subtitle="Que bom te ver de novo."
       tagline={
         <>
-          Códigos no
+          Código no
           <br />
-          fluxo.
+          seu fluxo
         </>
       }
       footer={

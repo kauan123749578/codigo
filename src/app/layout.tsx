@@ -26,9 +26,7 @@ const orbitron = Orbitron({
 
 export const metadata: Metadata = {
   title: "ZayonOTP — Gmail e iCloud temporários",
-  description: "Compre códigos OTP por e-mail para Instagram, TikTok, Facebook e mais.",
-  icons: { icon: "/zayon-logo.png" },
-};
+  description: "Compre códigos OTP por e-mail para Instagram, TikTok, Facebook e mais.",};
 
 export default function RootLayout({
   children,
