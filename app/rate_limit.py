@@ -8,7 +8,7 @@ log = logging.getLogger(__name__)
 
 _LOGIN_MAX = 10
 _LOGIN_WINDOW_SEC = 600  # 10 minutos
-_REGISTER_MAX = 20
+_REGISTER_MAX = 100
 _REGISTER_WINDOW_SEC = 3600
 _FORGOT_MAX = 5
 _FORGOT_WINDOW_SEC = 3600
