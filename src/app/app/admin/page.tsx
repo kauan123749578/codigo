@@ -189,6 +189,8 @@ export default function AdminPage() {
         <StatCard label="Depósitos pagos" value={formatBRL(stats.depositsTotal)} />
       </div>
 
+      {isOwner && <ProviderBalanceCard vnd={providerBalance} onRefresh={load} />}
+
       <div className="flex flex-wrap gap-2">
         {(
           [
@@ -365,12 +367,14 @@ export default function AdminPage() {
                 onChange={setMinDepositBrl}
               />
             </div>
-            <div className="text-sm text-zinc-500">
-              Saldo fornecedor OTPGmail:{" "}
-              {providerBalance === null
-                ? "não disponível (configure OTPGMAIL_API_KEY)"
-                : `${providerBalance.toLocaleString("pt-BR")} VND`}
-            </div>
+            {isOwner && (
+              <div className="text-sm text-zinc-500">
+                Saldo fornecedor OTPGmail:{" "}
+                {providerBalance === null
+                  ? "não disponível (configure OTPGMAIL_API_KEY)"
+                  : `${providerBalance.toLocaleString("pt-BR")} VND`}
+              </div>
+            )}
             <button className="mf-btn mf-btn-primary" onClick={saveConfig}>
               Salvar config
             </button>
@@ -421,6 +425,44 @@ function statusLabel(status: string) {
     failed: "Falhou",
   };
   return labels[status] || status;
+}
+
+const VND_PER_USD = 26195;
+const LOW_BALANCE_USD = 5;
+
+function ProviderBalanceCard({ vnd, onRefresh }: { vnd: number | null; onRefresh: () => void }) {
+  const usd = vnd === null ? null : vnd / VND_PER_USD;
+  const low = usd !== null && usd < LOW_BALANCE_USD;
+  return (
+    <div
+      className={`mf-panel flex flex-wrap items-center justify-between gap-3 p-4 ${
+        low ? "border-amber-500/40 bg-amber-500/[0.06]" : ""
+      }`}
+    >
+      <div>
+        <div className="text-xs text-zinc-500">Saldo OTPGmail · visível só para você</div>
+        {vnd === null ? (
+          <div className="mt-1 text-sm text-zinc-400">Não disponível (verifique OTPGMAIL_API_KEY)</div>
+        ) : (
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+            <span className="text-2xl font-semibold">≈ US$ {usd!.toFixed(2)}</span>
+            <span className="text-sm text-zinc-500">{vnd.toLocaleString("pt-BR")} VND</span>
+          </div>
+        )}
+        {low && (
+          <div className="mt-1 text-xs text-amber-400">Saldo baixo — recarregue na OTPGmail para não falhar pedidos.</div>
+        )}
+      </div>
+      <div className="flex gap-2">
+        <button className="mf-btn" onClick={onRefresh}>
+          Atualizar
+        </button>
+        <a className="mf-btn mf-btn-primary" href="https://otpgmail.net" target="_blank" rel="noopener noreferrer">
+          Recarregar
+        </a>
+      </div>
+    </div>
+  );
 }
 
 function StatCard({ label, value }: { label: string; value: string }) {

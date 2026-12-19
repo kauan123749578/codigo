@@ -15,7 +15,7 @@ export async function GET() {
   const config = await getAppConfig();
   let providerBalance: number | null = null;
   try {
-    if (process.env.OTPGMAIL_API_KEY) {
+    if (session.user.role === "owner" && process.env.OTPGMAIL_API_KEY) {
       providerBalance = await getProviderBalance();
     }
   } catch {
