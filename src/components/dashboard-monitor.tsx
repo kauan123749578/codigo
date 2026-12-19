@@ -8,13 +8,8 @@ import { featuredRank } from "@/lib/featured-services";
 import { Picker } from "@/components/picker";
 import { OpenBalanceButton } from "@/components/open-balance-button";
 import { OrderMonitor, type MonitorOrder } from "@/components/order-monitor";
-import { WarehousePicker, type PickerWarehouse } from "@/components/warehouse-picker";
-import {
-  warehouseLabel,
-  warehousePrice,
-  warehouseStock,
-  type SelectableWarehouse,
-} from "@/lib/warehouses";
+import type { PickerWarehouse } from "@/components/warehouse-picker";
+import { warehouseLabel, warehousePrice, type SelectableWarehouse } from "@/lib/warehouses";
 
 type Domain = "gmail.com" | "icloud.com";
 type Offer = { priceBrlCentavos: number; stock: number; available: boolean };
@@ -34,8 +29,6 @@ export function DashboardMonitor({ balance }: { balance: number }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [pickedWh, setPickedWh] = useState<SelectableWarehouse>(99);
-
   useEffect(() => {
     fetch("/api/orders")
       .then((r) => r.json())
@@ -60,8 +53,7 @@ export function DashboardMonitor({ balance }: { balance: number }) {
     null;
   const offer = service ? (domain === "icloud.com" ? service.icloud : service.gmail) : null;
   const label = domain === "icloud.com" ? "iCloud" : "Gmail";
-  const whStock = service ? warehouseStock(service.warehouses, domain, pickedWh) : null;
-  const warehouse: SelectableWarehouse = whStock && whStock > 0 ? pickedWh : 99;
+  const warehouse: SelectableWarehouse = 99;
   const price =
     (service && warehousePrice(service.warehouses, domain, warehouse)) ?? offer?.priceBrlCentavos ?? 0;
   const missing = Math.max(0, price - balance);
@@ -158,14 +150,6 @@ export function DashboardMonitor({ balance }: { balance: number }) {
               onChange={setCode}
             />
           </div>
-
-          <WarehousePicker
-            warehouses={service ? service.warehouses : null}
-            domain={domain}
-            value={warehouse}
-            onChange={setPickedWh}
-          />
-
           <p className="mt-auto rounded-lg border border-violet-400/20 bg-violet-500/[0.07] px-3 py-2.5 text-xs leading-relaxed text-violet-200/90">
             Você recebe um e-mail na hora. Use no app e o código aparece no monitor abaixo. Sem
             código em 25 minutos, o valor volta para o seu saldo.
