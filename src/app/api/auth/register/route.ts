@@ -2,14 +2,17 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { clientIp, hit, tooMany } from "@/lib/rate-limit";
 
 const schema = z.object({
   name: z.string().min(2).max(80),
   email: z.string().email(),
-  password: z.string().min(6).max(100),
+  password: z.string().min(8).max(100),
 });
 
 export async function POST(req: Request) {
+  const limit = hit(`register:${clientIp(req)}`, 5, 60 * 60_000);
+  if (!limit.ok) return tooMany(limit.retryAfterSec, "Muitos cadastros deste IP. Tente mais tarde.");
   try {
     const body = await req.json();
     const data = schema.parse(body);
@@ -20,7 +23,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Email já cadastrado" }, { status: 409 });
     }
 
-    const passwordHash = await bcrypt.hash(data.password, 10);
+    const passwordHash = await bcrypt.hash(data.password, 12);
     const user = await prisma.user.create({
       data: {
         name: data.name.trim(),

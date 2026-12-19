@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getTichuPix, hasTichuPay } from "@/lib/tichupay";
 import { markDepositPaid, serializeDeposit } from "@/lib/deposits";
+import { isProduction } from "@/lib/env";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -68,7 +69,7 @@ export async function POST(_req: Request, { params }: Params) {
     return NextResponse.json({ deposit: serializeDeposit(deposit) });
   }
 
-  if (deposit.mpPaymentId?.startsWith("mock_")) {
+  if (deposit.mpPaymentId?.startsWith("mock_") && !isProduction()) {
     const updated = await markDepositPaid(deposit.id, "paid");
     return NextResponse.json({ deposit: serializeDeposit(updated ?? deposit) });
   }

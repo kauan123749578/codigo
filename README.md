@@ -45,8 +45,10 @@ TICHUPAY_API_KEY=tichu_live_xxx
 TICHUPAY_WEBHOOK_SECRET=
 VND_BRL_RATE=4800
 DEFAULT_MARKUP_PERCENT=40
-ADMIN_EMAIL=admin@zayonotp.com
-ADMIN_PASSWORD=troque-essa-senha
+OWNER_EMAIL=voce@exemplo.com
+OWNER_PASSWORD=senha-forte-12-caracteres
+ADMIN_EMAIL=socio@exemplo.com
+ADMIN_PASSWORD=outra-senha-forte
 ```
 
 A Railway injeta `PORT` sozinha. No primeiro start o app aplica o schema (`prisma db push`) e faz o seed só se o banco estiver vazio.

@@ -3,10 +3,11 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { hit, tooMany } from "@/lib/rate-limit";
 
 const schema = z.object({
   current: z.string().min(1),
-  next: z.string().min(6).max(128),
+  next: z.string().min(8).max(128),
 });
 
 export async function POST(req: Request) {
@@ -14,9 +15,11 @@ export async function POST(req: Request) {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
   }
+  const limit = hit(`pwd:${session.user.id}`, 5, 15 * 60_000);
+  if (!limit.ok) return tooMany(limit.retryAfterSec);
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
-    return NextResponse.json({ error: "A nova senha precisa ter no mínimo 6 caracteres" }, { status: 400 });
+    return NextResponse.json({ error: "A nova senha precisa ter no mínimo 8 caracteres" }, { status: 400 });
   }
 
   const user = await prisma.user.findUnique({
@@ -29,7 +32,7 @@ export async function POST(req: Request) {
 
   await prisma.user.update({
     where: { id: session.user.id },
-    data: { passwordHash: await bcrypt.hash(parsed.data.next, 10) },
+    data: { passwordHash: await bcrypt.hash(parsed.data.next, 12) },
   });
   return NextResponse.json({ ok: true });
 }

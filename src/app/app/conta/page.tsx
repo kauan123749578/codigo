@@ -152,8 +152,8 @@ export default function AccountPage() {
               className="mf-input"
               type="password"
               autoComplete="new-password"
-              placeholder="Mínimo 6 caracteres"
-              minLength={6}
+              placeholder="Mínimo 8 caracteres"
+              minLength={8}
               value={next}
               onChange={(e) => setNext(e.target.value)}
               required

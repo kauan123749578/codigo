@@ -31,10 +31,15 @@ function LoginForm() {
     });
     setLoading(false);
     if (res?.error) {
-      setError("Email ou senha inválidos");
+      setError(
+        res.code === "rate_limited"
+          ? "Muitas tentativas. Aguarde 15 minutos e tente de novo."
+          : "Email ou senha inválidos"
+      );
       return;
     }
-    router.push(params.get("callbackUrl") || "/app");
+    const callback = params.get("callbackUrl") || "";
+    router.push(callback.startsWith("/") && !callback.startsWith("//") && !callback.startsWith("/\\") ? callback : "/app");
     router.refresh();
   }
 

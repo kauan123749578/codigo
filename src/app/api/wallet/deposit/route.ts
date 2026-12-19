@@ -13,15 +13,23 @@ import {
 } from "@/lib/tichupay";
 import { serializeDeposit } from "@/lib/deposits";
 import { fromCentavos, toCentavos } from "@/lib/format";
+import { hit, tooMany } from "@/lib/rate-limit";
+import { isProduction } from "@/lib/env";
 
 const schema = z.object({
-  amount: z.number().positive(), // reais
+  amount: z.number().positive().max(100000), // reais
 });
 
 export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  }
+
+  const limit = hit(`deposit:${session.user.id}`, 10, 10 * 60_000);
+  if (!limit.ok) return tooMany(limit.retryAfterSec, "Muitos PIX gerados. Aguarde alguns minutos.");
+  if (!hasTichuPay() && isProduction()) {
+    return NextResponse.json({ error: "Pagamentos indisponíveis no momento." }, { status: 503 });
   }
 
   try {

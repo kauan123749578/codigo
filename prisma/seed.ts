@@ -5,25 +5,14 @@ const prisma = new PrismaClient();
 
 async function main() {
   const production = process.env.NODE_ENV === "production" || Boolean(process.env.RAILWAY_ENVIRONMENT);
-  const skipAdmin = production && !process.env.ADMIN_PASSWORD;
-  if (skipAdmin) {
-    console.warn("[seed] ADMIN_PASSWORD não definido em produção — admin não criado. Defina ADMIN_EMAIL e ADMIN_PASSWORD e faça redeploy.");
-  }
-  const email = (process.env.ADMIN_EMAIL || "admin@zayonotp.com").toLowerCase();
-  const password = process.env.ADMIN_PASSWORD || "admin123";
-  const passwordHash = await bcrypt.hash(password, 10);
-
-  const admin = skipAdmin ? null : await prisma.user.upsert({
-    where: { email },
-    update: {
-      passwordHash,
-      role: "owner",
-      name: "Dono ZayonOTP",
-    },
+  // Em produção as contas de dono/admin vêm de OWNER_* e ADMIN_* (prisma/ensure-staff.ts)
+  const admin = production ? null : await prisma.user.upsert({
+    where: { email: "admin@zayonotp.com" },
+    update: {},
     create: {
-      email,
+      email: "admin@zayonotp.com",
       name: "Dono ZayonOTP",
-      passwordHash,
+      passwordHash: await bcrypt.hash("admin123", 10),
       role: "owner",
       level: 10,
       wallet: { create: { balance: 0 } },
