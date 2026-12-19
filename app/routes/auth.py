@@ -40,7 +40,6 @@ from app.utils.signup_requests import (
 from app.utils.totp import verify_totp_code
 from app.utils.trial import (
     client_ip,
-    record_trial_claim,
     start_free_trial,
 )
 from core.database import get_db
@@ -491,20 +490,15 @@ async def register(
     start_free_trial(user)
     db.add(user)
     try:
-        db.flush()
-        record_trial_claim(db, user_id=user.id, ip=ip, fingerprint=fingerprint)
         db.commit()
     except Exception as exc:
         db.rollback()
-        log.warning("register/trial claim falhou: %s", exc)
+        log.warning("register falhou: %s", exc)
         return templates.TemplateResponse(
             "register.html",
             _auth_page_ctx(
                 request,
-                error=(
-                    "Já existe um período gratuito neste dispositivo ou rede. "
-                    "Escolha um plano para continuar."
-                ),
+                error="Esse usuário ou Gmail já está em uso. Tente outro.",
             ),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
