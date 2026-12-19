@@ -4,9 +4,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: mailflow
-      POSTGRES_PASSWORD: mailflow
-      POSTGRES_DB: mailflow
+      POSTGRES_USER: zayonotp
+      POSTGRES_PASSWORD: zayonotp
+      POSTGRES_DB: zayonotp
     ports:
       - "5432:5432"
     volumes:

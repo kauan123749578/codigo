@@ -35,7 +35,7 @@ export function MailFlowLogo({
         <MailFlowStar size={30} />
       </span>
       {!collapsed && (
-        <span className="truncate text-[17px] font-bold tracking-tight text-white">ZayonFlow</span>
+        <span className="truncate text-[17px] font-bold tracking-tight text-white">ZayonOTP</span>
       )}
     </Link>
   );

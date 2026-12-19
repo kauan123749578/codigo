@@ -1,4 +1,4 @@
-# MailFlow
+# ZayonOTP
 
 SaaS de Gmail/iCloud temporários para OTP (Instagram, TikTok, X, etc.), com revenda via [OTPGmail](https://otpgmail.net/pt/app/docs).
 
@@ -17,7 +17,7 @@ Abra [http://localhost:3000](http://localhost:3000).
 
 | Conta | Email | Senha |
 |-------|-------|-------|
-| Admin | admin@mailflow.app | admin123 |
+| Admin | admin@zayonotp.com | admin123 |
 | Demo  | demo@mailflow.app | demo123 (R$ 50) |
 
 ## Variáveis
@@ -45,7 +45,7 @@ TICHUPAY_API_KEY=tichu_live_xxx
 TICHUPAY_WEBHOOK_SECRET=
 VND_BRL_RATE=4800
 DEFAULT_MARKUP_PERCENT=40
-ADMIN_EMAIL=admin@mailflow.app
+ADMIN_EMAIL=admin@zayonotp.com
 ADMIN_PASSWORD=troque-essa-senha
 ```
 

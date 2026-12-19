@@ -133,7 +133,7 @@ export function publicWebhookUrl() {
 
 /** PIX de mentira para desenvolvimento sem chave */
 export function createMockPix(params: { amountReais: number; externalId: string }) {
-  const code = `00020126580014BR.GOV.BCB.PIX0136${params.externalId}520400005303986540${params.amountReais.toFixed(2)}5802BR5925MAILFLOW PAGAMENTOS6009SAO PAULO62070503***6304ABCD`;
+  const code = `00020126580014BR.GOV.BCB.PIX0136${params.externalId}520400005303986540${params.amountReais.toFixed(2)}5802BR5919ZAYONOTP PAGAMENTOS6009SAO PAULO62070503***6304ABCD`;
   return {
     id: `mock_${params.externalId}`,
     status: "pending" as TichuPixStatus,

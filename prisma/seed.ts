@@ -9,7 +9,7 @@ async function main() {
   if (skipAdmin) {
     console.warn("[seed] ADMIN_PASSWORD não definido em produção — admin não criado. Defina ADMIN_EMAIL e ADMIN_PASSWORD e faça redeploy.");
   }
-  const email = (process.env.ADMIN_EMAIL || "admin@mailflow.app").toLowerCase();
+  const email = (process.env.ADMIN_EMAIL || "admin@zayonotp.com").toLowerCase();
   const password = process.env.ADMIN_PASSWORD || "admin123";
   const passwordHash = await bcrypt.hash(password, 10);
 
@@ -18,11 +18,11 @@ async function main() {
     update: {
       passwordHash,
       role: "admin",
-      name: "Admin MailFlow",
+      name: "Admin ZayonOTP",
     },
     create: {
       email,
-      name: "Admin MailFlow",
+      name: "Admin ZayonOTP",
       passwordHash,
       role: "admin",
       level: 10,

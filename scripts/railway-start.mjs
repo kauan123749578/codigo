@@ -24,15 +24,15 @@ function sqliteFilePath(databaseUrl) {
 if (!process.env.DATABASE_URL) {
   const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH;
   if (volume) {
-    process.env.DATABASE_URL = `file:${volume.replace(/\/$/, "")}/mailflow.db`;
+    process.env.DATABASE_URL = `file:${volume.replace(/\/$/, "")}/zayonotp.db`;
   } else {
     process.env.DATABASE_URL = "file:./dev.db";
     console.warn(
-      "[mailflow] AVISO: sem DATABASE_URL e sem volume — o banco será apagado a cada deploy. Crie um volume em /data na Railway."
+      "[zayonotp] AVISO: sem DATABASE_URL e sem volume — o banco será apagado a cada deploy. Crie um volume em /data na Railway."
     );
   }
 }
-console.log(`[mailflow] banco: ${process.env.DATABASE_URL}`);
+console.log(`[zayonotp] banco: ${process.env.DATABASE_URL}`);
 
 const databaseUrl = process.env.DATABASE_URL;
 const dbFile = sqliteFilePath(databaseUrl);
@@ -50,12 +50,12 @@ if (!process.env.AUTH_URL && process.env.NEXTAUTH_URL) {
   process.env.AUTH_URL = process.env.NEXTAUTH_URL;
 }
 
-console.log("[mailflow] aplicando schema no banco...");
+console.log("[zayonotp] aplicando schema no banco...");
 run("npx", ["prisma", "db", "push", "--skip-generate"]);
 
-console.log("[mailflow] seed inicial (só se o banco estiver vazio)...");
+console.log("[zayonotp] seed inicial (só se o banco estiver vazio)...");
 run("npx", ["tsx", "prisma/seed-if-empty.ts"]);
 
 const port = process.env.PORT || "3000";
-console.log(`[mailflow] subindo Next.js na porta ${port}`);
+console.log(`[zayonotp] subindo Next.js na porta ${port}`);
 run("npx", ["next", "start", "-H", "0.0.0.0", "-p", String(port)]);

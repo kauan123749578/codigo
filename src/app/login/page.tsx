@@ -14,8 +14,8 @@ import {
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const [email, setEmail] = useState("demo@mailflow.app");
-  const [password, setPassword] = useState("demo123");
+  const [email, setEmail] = useState(process.env.NODE_ENV === "production" ? "" : "demo@mailflow.app");
+  const [password, setPassword] = useState(process.env.NODE_ENV === "production" ? "" : "demo123");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);

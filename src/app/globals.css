@@ -160,7 +160,7 @@ textarea {
 }
 
 /*
- * Border beam — feixe branco só no contorno, igual ao ZayonFlow.
+ * Border beam — feixe branco só no contorno, igual ao ZayonOTP.
  * Ângulo/opacidade controlados por JS (surge → desliza → some → pausa).
  */
 .mf-panel::after,

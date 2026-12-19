@@ -2,11 +2,11 @@ export function getOpenApiSpec(baseUrl: string) {
   return {
     openapi: "3.1.0",
     info: {
-      title: "ZayonFlow Public API",
+      title: "ZayonOTP Public API",
       version: "1.1.0",
       description:
-        "API pública ZayonFlow para (1) alugar caixas Gmail/iCloud e receber códigos OTP por e-mail e (2) alugar números virtuais e receber códigos por SMS (WhatsApp, Telegram, Instagram etc.). Preços em BRL. Ideal para automações, bots e agentes de IA.",
-      contact: { name: "ZayonOTP", email: "suporte@mailflow.app" },
+        "API pública ZayonOTP para (1) alugar caixas Gmail/iCloud e receber códigos OTP por e-mail e (2) alugar números virtuais e receber códigos por SMS (WhatsApp, Telegram, Instagram etc.). Preços em BRL. Ideal para automações, bots e agentes de IA.",
+      contact: { name: "ZayonOTP", email: "suporte@zayonotp.com" },
     },
     servers: [{ url: `${baseUrl}/api/v1`, description: "API v1" }],
     security: [{ bearerAuth: [] }, { apiKeyQuery: [] }],
@@ -607,7 +607,7 @@ export function getOpenApiSpec(baseUrl: string) {
 }
 
 export function getLlmsTxt(baseUrl: string) {
-  return `# ZayonFlow API
+  return `# ZayonOTP API
 
 > API pública para receber códigos de verificação (OTP) de duas formas:
 > 1. **Gmail/iCloud** — aluga uma caixa de e-mail e o código chega por e-mail.

@@ -30,7 +30,7 @@ export default function DocsPage() {
             Documentação API
           </h1>
           <p className="mt-1 text-[var(--text-secondary)]">
-            API pública ZayonFlow — Gmail/iCloud (código por e-mail) e números virtuais (código por SMS)
+            API pública ZayonOTP — Gmail/iCloud (código por e-mail) e números virtuais (código por SMS)
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -590,7 +590,7 @@ function AiSection({ base }: { base: string }) {
 
       <section className="mf-panel space-y-3 p-5">
         <h2 className="text-lg font-semibold">Prompt pronto para colar</h2>
-        <Code>{`Implemente um cliente HTTP para a ZayonFlow API.
+        <Code>{`Implemente um cliente HTTP para a ZayonOTP API.
 
 Base: ${base}/api/v1
 Auth: Authorization: Bearer <ZAYON_API_KEY> (chave começa com mf_)

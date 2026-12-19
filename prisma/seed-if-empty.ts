@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 async function main() {
   const users = await prisma.user.count();
   if (users > 0) {
-    console.log(`[mailflow] seed pulado — ${users} usuário(s) já existem`);
+    console.log(`[zayonotp] seed pulado — ${users} usuário(s) já existem`);
     return;
   }
 
