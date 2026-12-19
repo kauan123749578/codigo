@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { formatBRL } from "@/lib/format";
 import { AdminNotifications } from "@/components/admin-notifications";
 import { emailPriceCentavos, smsPriceCentavos } from "@/lib/pricing";
@@ -36,7 +37,12 @@ type AdminSale = {
   userEmail: string;
 };
 
+const ROLE_LABEL: Record<string, string> = { owner: "Dono", admin: "Admin", user: "Usuário" };
+
 export default function AdminPage() {
+  const { data: session } = useSession();
+  const isOwner = session?.user?.role === "owner";
+  const [roleEmail, setRoleEmail] = useState("");
   const [tab, setTab] = useState<"vendas" | "usuarios" | "notificacoes" | "config">("vendas");
   const [markupPercent, setMarkupPercent] = useState(40);
   const [vndToBrlRate, setVndToBrlRate] = useState(4800);
@@ -138,6 +144,24 @@ export default function AdminPage() {
     load();
   }
 
+  async function setRole(targetEmail: string, role: "admin" | "user") {
+    setMsg("");
+    setError("");
+    const res = await fetch("/api/admin/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: targetEmail, role }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Erro ao mudar cargo");
+      return;
+    }
+    setMsg(role === "admin" ? `${data.email} agora é admin.` : `${data.email} não é mais admin.`);
+    setRoleEmail("");
+    load();
+  }
+
   if (forbidden) {
     return (
       <div className="mf-panel p-8 text-center text-[var(--text-muted)]">
@@ -230,17 +254,56 @@ export default function AdminPage() {
           <div className="border-b border-white/[0.06] px-4 py-3 text-sm font-semibold">
             Usuários
           </div>
+          {isOwner && (
+            <div className="flex flex-col gap-2 border-b border-white/[0.06] px-4 py-3 sm:flex-row sm:items-center">
+              <input
+                className="mf-input sm:max-w-sm"
+                placeholder="e-mail do sócio (ele precisa ter conta)"
+                value={roleEmail}
+                onChange={(e) => setRoleEmail(e.target.value)}
+              />
+              <button
+                type="button"
+                className="mf-btn mf-btn-primary h-10 rounded-xl px-4 text-sm"
+                disabled={!roleEmail.trim()}
+                onClick={() => setRole(roleEmail.trim(), "admin")}
+              >
+                Tornar admin
+              </button>
+            </div>
+          )}
           <div className="divide-y divide-white/[0.06]">
             {users.map((user) => (
               <div
                 key={user.id}
-                className="grid gap-1 px-4 py-3 md:grid-cols-[1.3fr_0.7fr_0.6fr_0.6fr_0.8fr] md:items-center"
+                className="grid gap-1 px-4 py-3 md:grid-cols-[1.3fr_0.9fr_0.6fr_0.6fr_0.8fr] md:items-center"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-white">{user.name}</p>
                   <p className="truncate text-xs text-zinc-500">{user.email}</p>
                 </div>
-                <p className="text-xs text-zinc-400">{user.role}</p>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                      user.role === "owner"
+                        ? "border-amber-400/40 bg-amber-500/10 text-amber-300"
+                        : user.role === "admin"
+                          ? "border-violet-400/40 bg-violet-500/10 text-violet-300"
+                          : "border-white/10 bg-white/[0.04] text-zinc-400"
+                    }`}
+                  >
+                    {ROLE_LABEL[user.role] || user.role}
+                  </span>
+                  {isOwner && user.role !== "owner" && (
+                    <button
+                      type="button"
+                      className="text-[11px] text-zinc-400 underline-offset-2 hover:text-white hover:underline"
+                      onClick={() => setRole(user.email, user.role === "admin" ? "user" : "admin")}
+                    >
+                      {user.role === "admin" ? "Remover admin" : "Tornar admin"}
+                    </button>
+                  )}
+                </div>
                 <p className="text-sm font-semibold text-white">{formatBRL(user.balance)}</p>
                 <p className="text-xs text-zinc-400">{user.orders} compras</p>
                 <p className="text-xs text-zinc-500 md:text-right">

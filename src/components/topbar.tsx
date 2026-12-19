@@ -6,6 +6,7 @@ import { signOut, useSession } from "next-auth/react";
 import { formatBRL } from "@/lib/format";
 import { MailFlowStar } from "./mailflow-logo";
 import { NotificationsBell } from "./notifications-bell";
+import { TopbarSearch } from "./topbar-search";
 
 export function Topbar({
   balance,
@@ -31,26 +32,7 @@ export function Topbar({
         <Link href="/app" className="flex shrink-0 items-center lg:hidden" aria-label="Início">
           <MailFlowStar size={28} />
         </Link>
-      <div className="relative hidden w-full min-w-0 max-w-[340px] md:block">
-        <svg
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden
-        >
-          <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
-          <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-        <input
-          className="h-10 w-full rounded-xl border border-white/10 bg-white/[0.04] pr-3 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-white/25"
-          style={{ paddingLeft: 38 }}
-          placeholder="Buscar Gmail, pedido ou código..."
-          readOnly
-          aria-label="Buscar Gmail, pedido ou código"
-        />
-      </div>
+        <TopbarSearch />
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">

@@ -7,6 +7,11 @@ async function main() {
   const users = await prisma.user.count();
   if (users > 0) {
     console.log(`[zayonotp] seed pulado — ${users} usuário(s) já existem`);
+    const ownerEmail = process.env.ADMIN_EMAIL?.toLowerCase();
+    if (ownerEmail) {
+      const { count } = await prisma.user.updateMany({ where: { email: ownerEmail }, data: { role: "owner" } });
+      if (count) console.log("[zayonotp] conta do ADMIN_EMAIL marcada como dono (owner)");
+    }
     return;
   }
 

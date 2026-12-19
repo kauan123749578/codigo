@@ -49,6 +49,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.id = user.id;
         token.role = (user as { role?: string }).role || "user";
         token.level = (user as { level?: number }).level || 0;
+        token.roleAt = Date.now();
+      } else if (token.id && Date.now() - ((token.roleAt as number) || 0) > 60_000) {
+        try {
+          const fresh = await prisma.user.findUnique({ where: { id: token.id as string }, select: { role: true } });
+          if (fresh) token.role = fresh.role;
+          token.roleAt = Date.now();
+        } catch {}
       }
       return token;
     },
