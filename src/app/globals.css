@@ -531,28 +531,12 @@ textarea {
 }
 
 .mf-tagline {
-  animation:
-    mfTaglineShine 5s ease-in-out infinite,
-    mfTaglineFloat 6s ease-in-out infinite;
-}
-
-.mf-tagline-outline {
-  animation: mfTaglineSway 7s ease-in-out infinite;
+  animation: mfTaglineShine 5s ease-in-out infinite;
 }
 
 @keyframes mfTaglineShine {
   0% { background-position: 0 0, 120% 0; }
   60%, 100% { background-position: 0 0, -20% 0; }
-}
-
-@keyframes mfTaglineFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
-@keyframes mfTaglineSway {
-  0%, 100% { transform: translateX(-2.5%); opacity: 0.5; }
-  50% { transform: translateX(2.5%); opacity: 1; }
 }
 
 .mf-login-blob {
@@ -918,7 +902,6 @@ textarea {
   .mf-price-pop,
   .mf-login-fade,
   .mf-tagline,
-  .mf-tagline-outline,
   .mf-login-blob,
   .mf-login-blob-delay,
   .mf-login-ring,

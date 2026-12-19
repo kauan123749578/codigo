@@ -99,16 +99,9 @@ export function AuthShell({
         <AuthFloatingBrands />
 
         <div
-          className="relative z-10 mf-login-fade self-center whitespace-nowrap text-center text-[min(calc((100vw-48px)/20.5),1.8rem)] font-extrabold leading-[0.98] tracking-tight lg:mb-[7vh] lg:text-[clamp(1rem,calc(2.6vw-6px),3.1rem)]"
+          className="relative z-10 mf-login-fade self-center whitespace-nowrap text-center text-[min(calc((100vw-48px)/18),2rem)] font-extrabold leading-[0.98] tracking-tight lg:mb-[9vh] lg:text-[clamp(1rem,calc(2.9vw-6px),3.4rem)]"
           style={{ fontFamily: "var(--font-syne), sans-serif", letterSpacing: "-0.045em" }}
         >
-          <span
-            aria-hidden
-            className="mf-tagline-outline pointer-events-none mb-[0.12em] block text-[1.12em]"
-            style={{ color: "transparent", WebkitTextStroke: "1px rgba(255,255,255,0.28)" }}
-          >
-            {tagline}
-          </span>
           <h1
             className="mf-tagline relative"
             style={{
