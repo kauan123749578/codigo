@@ -126,6 +126,17 @@ export default function RegisterPage() {
             </>
           )}
         </AuthPrimaryButton>
+        <p className="text-center text-xs leading-relaxed text-zinc-500">
+          Ao continuar, você concorda com os{" "}
+          <a href="/politicas#termos" target="_blank" className="text-[#111] underline underline-offset-2">
+            Termos de uso
+          </a>{" "}
+          e a{" "}
+          <a href="/politicas#privacidade" target="_blank" className="text-[#111] underline underline-offset-2">
+            Política de privacidade
+          </a>
+          .
+        </p>
       </form>
     </AuthShell>
   );
