@@ -77,7 +77,7 @@ export default async function OverviewPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/app/comprar"
+            href="/app/alugar"
             className="mf-btn mf-btn-primary h-11 rounded-full px-5 text-sm"
           >
             Novo pedido
@@ -100,7 +100,7 @@ export default async function OverviewPage() {
         ))}
       </div>
 
-      <DashboardMonitor balance={balance} />
+      <DashboardMonitor />
     </div>
   );
 }

@@ -1,13 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatBRL } from "@/lib/format";
 import { ServiceIcon } from "@/lib/service-icons";
 import { featuredRank } from "@/lib/featured-services";
-import { IconCopyButton } from "@/components/icon-copy-button";
 import { Picker } from "@/components/picker";
-import type { MonitorOrder } from "@/components/order-monitor";
 import { WarehousePicker, type PickerWarehouse } from "@/components/warehouse-picker";
 import { warehousePrice, warehouseStock, type SelectableWarehouse } from "@/lib/warehouses";
 
@@ -23,8 +21,6 @@ type CatalogService = {
   warehouses: PickerWarehouse[];
 };
 
-type Order = MonitorOrder;
-
 const MAX_QTY = 20;
 
 export default function AlugarCaixaPage() {
@@ -32,17 +28,9 @@ export default function AlugarCaixaPage() {
   const [domain, setDomain] = useState<Domain>("gmail.com");
   const [code, setCode] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const [orders, setOrders] = useState<Order[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
-  const loadOrders = useCallback(
-    () =>
-      fetch("/api/orders")
-        .then((r) => r.json())
-        .then((d) => setOrders((d.orders || []).slice(0, 12))),
-    []
-  );
 
   useEffect(() => {
     fetch("/api/services")
@@ -54,15 +42,7 @@ export default function AlugarCaixaPage() {
           )
         )
       );
-    loadOrders();
-  }, [loadOrders]);
-
-  const hasWaiting = orders.some((o) => o.status === "waiting_code");
-  useEffect(() => {
-    if (!hasWaiting) return;
-    const timer = setInterval(loadOrders, 5000);
-    return () => clearInterval(timer);
-  }, [hasWaiting, loadOrders]);
+  }, []);
 
   const available = services.filter((s) => (domain === "icloud.com" ? s.icloud : s.gmail));
   const service = available.find((s) => s.code === code) ||
@@ -93,8 +73,8 @@ export default function AlugarCaixaPage() {
         setErr(data.error || "Falha no aluguel");
         return;
       }
-      const n = data.orders?.length || 0;      setMsg(n === 1 ? "Caixa alugada! O código aparece aqui quando chegar." : `${n} caixas alugadas!`);
-      loadOrders();
+      const n = data.orders?.length || 0;
+      setMsg(n === 1 ? "Caixa alugada!" : `${n} caixas alugadas!`);
     } catch {
       setErr("Erro de conexão");
     } finally {
@@ -116,7 +96,7 @@ export default function AlugarCaixaPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+      <div className="max-w-md">
         <aside className="mf-panel space-y-4 p-4">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
             <MailIcon /> Detalhes do aluguel
@@ -213,83 +193,23 @@ export default function AlugarCaixaPage() {
           >
             {busy ? "Alugando…" : offer && !offer.available ? "Sem estoque" : "⚡ Alugar agora"}
           </button>
-          {msg && <p className="text-xs text-emerald-300">{msg}</p>}
+          {msg && (
+            <p className="text-xs text-emerald-300">
+              {msg}{" "}
+              <Link href="/app" className="font-semibold underline underline-offset-2">
+                Ver código no painel →
+              </Link>
+            </p>
+          )}
           {err && <p className="text-xs text-red-300">{err}</p>}
 
           <p className="rounded-lg border border-violet-400/20 bg-violet-500/[0.07] px-3 py-2.5 text-xs leading-relaxed text-violet-200/90">
             Sem código em 25 minutos? Cancelamento automático com reembolso de 100%.
           </p>
         </aside>
-
-        <section className="mf-panel overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3.5">
-            <h2 className="text-sm font-semibold text-white">Pedidos recentes</h2>
-            <Link href="/app/inbox" className="text-xs text-zinc-500 hover:text-white">
-              Caixa de entrada →
-            </Link>
-          </div>
-          {orders.length === 0 ? (
-            <div className="px-4 pb-14 pt-8 text-center text-sm text-zinc-500">
-              <InboxIcon />
-              Nenhum pedido ainda. Escolha um serviço e clique em Alugar agora!
-            </div>
-          ) : (
-            <ul className="divide-y divide-white/[0.05] border-t border-white/[0.06]">
-              {orders.map((o) => {
-                const last = o.otp[o.otp.length - 1];
-                return (
-                  <li key={o.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <ServiceIcon code={o.serviceCode} name={o.serviceName} size={14} className="h-8 w-8 rounded-lg" />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 text-sm text-white">
-                        {o.serviceName}
-                        <span
-                          className={`rounded border px-1.5 py-px text-[10px] ${
-                            o.domain === "icloud.com"
-                              ? "border-violet-400/30 bg-violet-500/10 text-violet-300"
-                              : "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
-                          }`}
-                        >
-                          {o.domain === "icloud.com" ? "iCloud" : "Gmail"}
-                        </span>
-                      </p>
-                      <div className="flex items-center gap-1">
-                        <span className="truncate font-mono text-xs text-zinc-400">{o.email || "—"}</span>
-                        {o.email && <IconCopyButton value={o.email} title="Copiar e-mail" />}
-                      </div>
-                    </div>
-                    {last ? (
-                      <div className="flex items-center gap-1">
-                        <span className="rounded-md border border-violet-400/25 bg-violet-500/10 px-2 py-1 font-mono text-sm text-violet-200">
-                          {last.code}
-                        </span>
-                        <IconCopyButton value={last.code} title="Copiar código" />
-                      </div>
-                    ) : o.status === "waiting_code" ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" /> Aguardando código
-                      </span>
-                    ) : (
-                      <span className="text-xs text-zinc-500">{statusLabel(o.status)}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
       </div>
     </div>
   );
-}
-
-function statusLabel(status: string) {
-  const labels: Record<string, string> = {
-    completed: "Concluído",
-    cancelled: "Cancelado · reembolsado",
-    expired: "Expirado · reembolsado",
-  };
-  return labels[status] || status;
 }
 
 function MailIcon() {
@@ -297,15 +217,6 @@ function MailIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-violet-300" aria-hidden>
       <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
       <path d="m4 7 8 6 8-6" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
-}
-
-function InboxIcon() {
-  return (
-    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" className="mx-auto mb-2 text-zinc-700" aria-hidden>
-      <path d="M4 13h4l2 3h4l2-3h4v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="M4 13 6.5 5h11L20 13" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
     </svg>
   );
 }
