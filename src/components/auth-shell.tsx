@@ -98,24 +98,22 @@ export function AuthShell({
         {/* acima da estrela pra aparecer no mobile também */}
         <AuthFloatingBrands />
 
-        <div
-          className="relative z-10 mf-login-fade self-center whitespace-nowrap text-center text-[min(calc((100vw-48px)/18),2rem)] font-extrabold leading-[0.98] tracking-tight lg:mb-[9vh] lg:text-[clamp(1rem,calc(2.9vw-6px),3.4rem)]"
-          style={{ fontFamily: "var(--font-syne), sans-serif", letterSpacing: "-0.045em" }}
+        <h1
+          className="relative z-10 mf-login-fade max-w-[12ch] text-[clamp(1.65rem,7vw,2.15rem)] font-extrabold leading-[0.98] tracking-tight lg:max-w-[12ch] lg:text-[clamp(2.35rem,4.8vw,3.9rem)]"
+          style={{
+            fontFamily: "var(--font-syne), sans-serif",
+            letterSpacing: "-0.045em",
+            color: "transparent",
+            backgroundImage:
+              "radial-gradient(circle, #f2f2f2 0.85px, transparent 0.95px)",
+            backgroundSize: "3px 3px",
+            backgroundColor: "#6e6e6e",
+            WebkitBackgroundClip: "text",
+            backgroundClip: "text",
+          }}
         >
-          <h1
-            className="mf-tagline relative"
-            style={{
-              color: "transparent",
-              backgroundImage:
-                "radial-gradient(circle, #f2f2f2 0.85px, transparent 0.95px), linear-gradient(100deg, #5e5e5e 0%, #5e5e5e 38%, #e6e6e6 50%, #5e5e5e 62%, #5e5e5e 100%)",
-              backgroundSize: "3px 3px, 260% 100%",
-              WebkitBackgroundClip: "text",
-              backgroundClip: "text",
-            }}
-          >
-            {tagline}
-          </h1>
-        </div>
+          {tagline}
+        </h1>
       </section>
 
       {/* Formulário — sheet branco embaixo no mobile */}

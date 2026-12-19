@@ -530,15 +530,6 @@ textarea {
   animation: loginFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.mf-tagline {
-  animation: mfTaglineShine 5s ease-in-out infinite;
-}
-
-@keyframes mfTaglineShine {
-  0% { background-position: 0 0, 120% 0; }
-  60%, 100% { background-position: 0 0, -20% 0; }
-}
-
 .mf-login-blob {
   animation: loginBlob 10s ease-in-out infinite;
 }
@@ -901,7 +892,6 @@ textarea {
   .mf-buy-arrow,
   .mf-price-pop,
   .mf-login-fade,
-  .mf-tagline,
   .mf-login-blob,
   .mf-login-blob-delay,
   .mf-login-ring,
