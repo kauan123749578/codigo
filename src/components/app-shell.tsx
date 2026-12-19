@@ -61,7 +61,8 @@ function ShellInner({
             <img
               src="/zayon-logo.png"
               alt=""
-              className="absolute left-1/2 top-[22%] h-[min(70vh,640px)] w-auto -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.08]"
+              className="fixed left-1/2 top-[calc(50%+32px)] h-[min(86vh,820px)] w-auto -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.16] lg:left-[calc(50%+var(--sb-w)/2)]"
+              style={{ "--sb-w": collapsed ? "60px" : "260px" } as React.CSSProperties}
             />
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_28%,rgba(5,5,5,0.55)_78%)]" />
             <div className="absolute -right-20 -top-10 h-[280px] w-[280px] rounded-full bg-white/[0.035] blur-[100px] sm:h-[420px] sm:w-[420px]" />
