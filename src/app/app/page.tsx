@@ -10,25 +10,33 @@ export default async function OverviewPage() {
   const session = await auth();
   const userId = session!.user.id;
 
-  const [wallet, otpOrders, orderCount, waitingCount] = await Promise.all([
+  const [wallet, otpOrders, mailCount, shopCount, mailWaiting, phoneWaiting, phoneWithCode] = await Promise.all([
     prisma.wallet.findUnique({
       where: { userId },
       select: { balance: true, reserved: true },
     }),
     prisma.order.findMany({
       where: { userId, NOT: { otpJson: "[]" } },
-      orderBy: { createdAt: "desc" },
-      take: 24,
       select: { otpJson: true },
     }),
     prisma.order.count({ where: { userId } }),
+    prisma.shopOrder.count({ where: { userId } }),
     prisma.order.count({ where: { userId, status: "waiting_code" } }),
+    prisma.shopOrder.count({ where: { userId, kind: "phone", status: { in: ["pending", "waiting"] } } }),
+    prisma.shopOrder.findMany({
+      where: { userId, kind: "phone", status: { in: ["received", "completed"] } },
+      select: { payloadJson: true },
+    }),
   ]);
 
   const balance = wallet?.balance ?? 0;
   const reserved = wallet?.reserved ?? 0;
+  const orderCount = mailCount + shopCount;
+  const waitingCount = mailWaiting + phoneWaiting;
 
-  const codeCount = otpOrders.reduce((n, order) => n + safeOtp(order.otpJson).length, 0);
+  const codeCount =
+    otpOrders.reduce((n, order) => n + safeOtp(order.otpJson).length, 0) +
+    phoneWithCode.reduce((n, order) => n + phoneCodeCount(order.payloadJson), 0);
   const now = new Date();
   const dateLabel = new Intl.DateTimeFormat("pt-BR", {
     day: "numeric",
@@ -46,7 +54,7 @@ export default async function OverviewPage() {
 
   return (
     <div className="flex w-full flex-col gap-3 lg:h-[calc(100dvh-7rem)]">
-      <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <div key={stat.label} className="mf-panel px-4 py-3 sm:px-5">
             <div className="flex items-center justify-between">
@@ -93,5 +101,14 @@ function safeOtp(json: string): Otp[] {
     return JSON.parse(json || "[]");
   } catch {
     return [];
+  }
+}
+
+function phoneCodeCount(json: string | null): number {
+  try {
+    const p = JSON.parse(json || "{}") as { code?: string | null; codes?: string[] };
+    return p.codes?.length || (p.code ? 1 : 0);
+  } catch {
+    return 0;
   }
 }

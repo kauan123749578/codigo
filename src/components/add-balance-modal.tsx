@@ -15,7 +15,7 @@ type Deposit = {
   mock?: boolean;
 };
 
-const QUICK = [20, 50, 100, 200, 500];
+const QUICK = [20, 50, 100];
 
 export function AddBalanceModal({
   open,
@@ -165,7 +165,7 @@ export function AddBalanceModal({
               inputMode="decimal"
             />
 
-            <div className="mb-6 grid grid-cols-5 gap-1.5 sm:gap-2">
+            <div className="mb-6 grid grid-cols-3 gap-1.5 sm:gap-2">
               {QUICK.map((v) => {
                 const active = selectedQuick === v;
                 return (
