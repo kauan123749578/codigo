@@ -47,6 +47,19 @@ def _pix_configured() -> bool:
     return wiinpay.configured() or tichupay.configured()
 
 
+def _whatsapp_checkout(text: str) -> RedirectResponse | None:
+    if not settings.checkout_via_whatsapp:
+        return None
+    phone = "".join(ch for ch in settings.support_whatsapp if ch.isdigit())
+    return RedirectResponse(f"https://wa.me/{phone}?text={quote(text, safe='')}", status_code=303)
+
+
+def _whatsapp_plan_text(plan_obj, cycle: str, amount: float) -> str:
+    ciclo = "anual" if cycle == "a" else "mensal"
+    valor = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"Oi! Quero assinar o plano {plan_obj.name} ({ciclo}) do ZayonFlow - R$ {valor}. Como faço o pagamento?"
+
+
 def _active_gateway() -> str:
     if wiinpay.configured():
         return "wiinpay"
@@ -640,6 +653,15 @@ def checkout_page(
     if not requested_plan:
         return RedirectResponse("/planos" if user is not None else "/#planos", status_code=303)
 
+    wa_plan = get_plan(requested_plan)
+    if wa_plan is not None:
+        wa_cycle = normalize_cycle(cycle)
+        wa_amount = charge_amount(wa_plan, wa_cycle)
+        if wa_amount > 0:
+            wa = _whatsapp_checkout(_whatsapp_plan_text(wa_plan, wa_cycle, wa_amount))
+            if wa is not None:
+                return wa
+
     guest_payment = _guest_session_payment(request, db)
     if guest_payment is not None and extra_qty_from_plan_id(guest_payment.plan_id) is None:
         guest_payment = _confirm_pending_payment(request, db, guest_payment)
@@ -774,6 +796,10 @@ async def checkout_create(
         return RedirectResponse("/billing/checkout?plan=master&cycle=m", status_code=303)
 
     amount = charge_amount(plan_obj, cycle)
+    if amount > 0:
+        wa = _whatsapp_checkout(_whatsapp_plan_text(plan_obj, cycle, amount))
+        if wa is not None:
+            return wa
     guest_name = str(form.get("guest_name") or "").strip()[:120]
     guest_email = str(form.get("guest_email") or "").strip()
 
@@ -1095,6 +1121,12 @@ async def extras_create(
         return RedirectResponse("/billing/contas-extras?error=plan", status_code=303)
     amount = round(float(unit) * qty, 2)
     plan_id = f"extra-{qty}"
+    valor = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    wa = _whatsapp_checkout(
+        f"Oi! Quero comprar {qty} conta(s) extra(s) no ZayonFlow - R$ {valor}. Como faço o pagamento?"
+    )
+    if wa is not None:
+        return wa
     if not _pix_configured():
         return RedirectResponse(
             f"/billing/checkout?ext=demo-extra-{qty}",

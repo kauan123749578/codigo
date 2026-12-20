@@ -145,6 +145,10 @@ class Settings(BaseSettings):
     tichupay_webhook_secret: str = ""
     tichupay_base_url: str = "https://tichupay.com"
 
+    # Sem gateway que aceite valores altos: planos pagos e contas extras vão para o WhatsApp.
+    checkout_via_whatsapp: bool = True
+    support_whatsapp: str = "5511960453298"
+
     @field_validator("app_env", mode="before")
     @classmethod
     def _strip_app_env(cls, v: object) -> object:

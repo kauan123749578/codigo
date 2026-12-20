@@ -29,6 +29,20 @@ def client():
         yield test_client
 
 
+@pytest.fixture(autouse=True)
+def _pix_checkout(monkeypatch):
+    monkeypatch.setattr(settings, "checkout_via_whatsapp", False)
+
+
+def test_paid_plan_redirects_to_whatsapp_while_gateway_is_off(client, monkeypatch):
+    monkeypatch.setattr(settings, "checkout_via_whatsapp", True)
+    client.cookies.clear()
+    r = client.get("/billing/checkout?plan=pro&cycle=m", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"].startswith(f"https://wa.me/{settings.support_whatsapp}?text=")
+    assert "Pro" in r.headers["location"]
+
+
 def _csrf_token(html: str) -> str:
     marker = 'name="csrf_token" value="'
     start = html.find(marker)
