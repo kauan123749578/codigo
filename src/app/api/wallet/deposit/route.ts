@@ -15,6 +15,7 @@ import { serializeDeposit } from "@/lib/deposits";
 import { fromCentavos, toCentavos } from "@/lib/format";
 import { hit, tooMany } from "@/lib/rate-limit";
 import { isProduction } from "@/lib/env";
+import { MAX_DEPOSIT_BRL } from "@/lib/wallet-limits";
 
 const schema = z.object({
   amount: z.number().positive().max(100000), // reais
@@ -42,6 +43,12 @@ export async function POST(req: Request) {
         {
           error: `Valor mínimo é R$ ${(config.minDepositBrl / 100).toFixed(2).replace(".", ",")}`,
         },
+        { status: 400 }
+      );
+    }
+    if (centavos > MAX_DEPOSIT_BRL) {
+      return NextResponse.json(
+        { error: `Valor máximo é R$ ${(MAX_DEPOSIT_BRL / 100).toFixed(2).replace(".", ",")}` },
         { status: 400 }
       );
     }

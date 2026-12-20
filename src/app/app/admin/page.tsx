@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { formatBRL } from "@/lib/format";
 import { AdminNotifications } from "@/components/admin-notifications";
+import { PushToggle } from "@/components/push-toggle";
 import { emailPriceCentavos, smsPriceCentavos } from "@/lib/pricing";
 
 const PRICE_EXAMPLES = [
@@ -190,6 +191,8 @@ export default function AdminPage() {
       </div>
 
       {isOwner && <ProviderBalanceCard vnd={providerBalance} onRefresh={load} />}
+
+      <PushToggle />
 
       <div className="flex flex-wrap gap-2">
         {(

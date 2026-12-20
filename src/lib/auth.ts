@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { createHash } from "crypto";
 import { prisma } from "./prisma";
 import { clientIp, hit, isLimited, reset } from "./rate-limit";
+import { reportFailedLogin, reportStaffLogin } from "./security-alerts";
 
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const MAX_FAILS_PER_EMAIL = 5;
@@ -42,9 +43,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const password = String(credentials?.password || "").slice(0, 200);
         if (!email || !password) return null;
 
-        const ipKey = `login:ip:${clientIp(request)}`;
+        const ip = clientIp(request);
+        const userAgent = request.headers.get("user-agent") || "";
+        const ipKey = `login:ip:${ip}`;
         const emailKey = `login:email:${email}`;
         if (isLimited(ipKey, MAX_FAILS_PER_IP) || isLimited(emailKey, MAX_FAILS_PER_EMAIL)) {
+          void reportFailedLogin({ ip, email, userAgent });
           throw new RateLimited();
         }
 
@@ -53,10 +57,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!user || !ok) {
           hit(ipKey, MAX_FAILS_PER_IP, LOGIN_WINDOW_MS);
           hit(emailKey, MAX_FAILS_PER_EMAIL, LOGIN_WINDOW_MS);
+          void reportFailedLogin({ ip, email, userAgent, targetRole: user?.role });
           return null;
         }
 
         reset(emailKey);
+        void reportStaffLogin({ userId: user.id, email: user.email, role: user.role, ip, userAgent });
         return {
           id: user.id,
           email: user.email,

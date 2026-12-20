@@ -23,6 +23,25 @@ self.addEventListener("message", (event) => {
   );
 });
 
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "ZayonOTP", {
+      body: data.body || "",
+      tag: data.tag || undefined,
+      icon: "/zayon-logo.png",
+      badge: "/zayon-logo.png",
+      data: { url: data.url || "/app" },
+      renotify: Boolean(data.tag),
+    })
+  );
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || "/app/comprar";

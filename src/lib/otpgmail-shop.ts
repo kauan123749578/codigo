@@ -1,5 +1,7 @@
 import {
+  cachedProviderRead,
   hasProviderApiKey,
+  invalidateProviderRead,
   providerRequest,
   OtpGmailError,
 } from "./otpgmail";
@@ -399,14 +401,17 @@ export type ProviderPhoneOrder = {
 
 export async function getPhoneOrder(id: string): Promise<ProviderPhoneOrder | null> {
   if (!hasProviderApiKey() || id.startsWith("ph-demo-")) return null;
-  const json = await providerRequest<{ data: ProviderPhoneOrder }>(
-    `/v1/phone/orders/${encodeURIComponent(id)}`
-  );
-  return json.data;
+  return cachedProviderRead(`phone:${id}`, async () => {
+    const json = await providerRequest<{ data: ProviderPhoneOrder }>(
+      `/v1/phone/orders/${encodeURIComponent(id)}`
+    );
+    return json.data;
+  });
 }
 
 export async function cancelPhoneOrder(id: string): Promise<ProviderPhoneOrder | null> {
   if (!hasProviderApiKey() || id.startsWith("ph-demo-")) return null;
+  invalidateProviderRead(`phone:${id}`);
   const json = await providerRequest<{ data: ProviderPhoneOrder }>(
     `/v1/phone/orders/${encodeURIComponent(id)}/cancel`,
     { method: "POST" }
@@ -416,6 +421,7 @@ export async function cancelPhoneOrder(id: string): Promise<ProviderPhoneOrder |
 
 export async function nextPhoneCode(id: string): Promise<ProviderPhoneOrder | null> {
   if (!hasProviderApiKey() || id.startsWith("ph-demo-")) return null;
+  invalidateProviderRead(`phone:${id}`);
   const json = await providerRequest<{ data: ProviderPhoneOrder }>(
     `/v1/phone/orders/${encodeURIComponent(id)}/next`,
     { method: "POST" }

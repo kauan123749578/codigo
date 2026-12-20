@@ -108,18 +108,53 @@ export async function providerRequest<T>(
   };
   if (options.body) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
+  // leituras (e POSTs com Idempotency-Key) podem ser repetidas sem efeito duplicado
+  const retriable = !options.method || options.method === "GET" || Boolean(options.idempotencyKey) || path === "/v1/orders/status";
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-    cache: "no-store",
-  });
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers,
+      cache: "no-store",
+    });
 
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.success === false) {
-    throw new OtpGmailError(res.status, json.error || { message: res.statusText });
+    const json = await res.json().catch(() => ({}));
+    if (res.status === 429 && retriable && attempt < 2) {
+      const wait = Math.min(Number(res.headers.get("retry-after")) || json.error?.retryAfterSec || 1, 3);
+      await new Promise((r) => setTimeout(r, wait * 1000));
+      continue;
+    }
+    if (!res.ok || json.success === false) {
+      throw new OtpGmailError(res.status, json.error || { message: res.statusText });
+    }
+    return json as T;
   }
-  return json as T;
+}
+
+const READ_TTL_MS = 3000;
+type CachedRead = { at: number; promise: Promise<unknown> };
+const globalReads = globalThis as unknown as { __providerReads?: Map<string, CachedRead> };
+const reads = (globalReads.__providerReads ??= new Map<string, CachedRead>());
+
+/**
+ * Junta leituras repetidas do mesmo pedido (vários polls ao mesmo tempo) numa única chamada
+ * ao fornecedor por alguns segundos, para não estourar o limite por minuto da chave.
+ */
+export function cachedProviderRead<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const now = Date.now();
+  const hit = reads.get(key);
+  if (hit && now - hit.at < READ_TTL_MS) return hit.promise as Promise<T>;
+  if (reads.size > 5000) {
+    for (const [k, v] of reads) if (now - v.at >= READ_TTL_MS) reads.delete(k);
+  }
+  const promise = fn();
+  reads.set(key, { at: now, promise });
+  promise.catch(() => reads.delete(key));
+  return promise;
+}
+
+export function invalidateProviderRead(key: string) {
+  reads.delete(key);
 }
 
 export async function getProviderBalance(): Promise<number> {
@@ -156,8 +191,10 @@ export async function createProviderOrders(input: {
 }
 
 export async function getProviderOrder(orderId: string): Promise<ProviderOrder> {
-  const json = await providerRequest<{ data: ProviderOrder }>(`/v1/orders/${orderId}`);
-  return json.data;
+  return cachedProviderRead(`mail:${orderId}`, async () => {
+    const json = await providerRequest<{ data: ProviderOrder }>(`/v1/orders/${orderId}`);
+    return json.data;
+  });
 }
 
 export async function getProviderOrdersStatus(
@@ -176,10 +213,12 @@ export async function requestProviderNextCode(orderId: string): Promise<Provider
     `/v1/orders/${orderId}/next-code`,
     { method: "POST", body: JSON.stringify({}) }
   );
+  invalidateProviderRead(`mail:${orderId}`);
   return json.data.order;
 }
 
 export async function cancelProviderOrder(orderId: string): Promise<ProviderOrder> {
+  invalidateProviderRead(`mail:${orderId}`);
   const json = await providerRequest<{ data: ProviderOrder }>(
     `/v1/orders/${orderId}/cancel`,
     { method: "POST" }

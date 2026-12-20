@@ -25,6 +25,7 @@ model User {
   apiKeys       ApiKey[]
   transactions  WalletTransaction[]
   notifications Notification[]
+  pushSubscriptions PushSubscription[]
 }
 
 model Notification {
@@ -80,6 +81,7 @@ model Deposit {
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([status])
 }
 
 model Order {
@@ -108,6 +110,7 @@ model Order {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([userId, status])
   @@index([status])
 }
 
@@ -145,6 +148,8 @@ model ShopOrder {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, kind, createdAt])
+  @@index([userId, kind, status])
+  @@index([kind, status])
   @@index([status])
 }
 
@@ -158,4 +163,17 @@ model AppConfig {
   smsMarkupPercent   Float @default(200)
   smsMinBrl          Int   @default(100) // centavos
   updatedAt      DateTime @updatedAt
+}
+
+/** Aparelhos que recebem notificação push (web-push / VAPID) */
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

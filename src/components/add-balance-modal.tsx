@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatBRL, toCentavos } from "@/lib/format";
-import { MIN_DEPOSIT_BRL } from "@/lib/wallet-limits";
+import { MAX_DEPOSIT_BRL, MIN_DEPOSIT_BRL } from "@/lib/wallet-limits";
 import { CopyButton } from "./copy-button";
 
 type Deposit = {
@@ -94,6 +94,10 @@ export function AddBalanceModal({
         setError(`Valor mínimo é ${formatBRL(minDeposit)}`);
         return;
       }
+      if (toCentavos(reais) > MAX_DEPOSIT_BRL) {
+        setError(`Valor máximo é ${formatBRL(MAX_DEPOSIT_BRL)}`);
+        return;
+      }
       const res = await fetch("/api/wallet/deposit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -156,7 +160,7 @@ export function AddBalanceModal({
         {!deposit || deposit.status === "paid" ? (
           <>
             <label className="mb-2 block text-xs text-zinc-400">
-              Valor da recarga (R$) · mínimo {formatBRL(minDeposit)}
+              Valor da recarga (R$) · de {formatBRL(minDeposit)} a {formatBRL(MAX_DEPOSIT_BRL)}
             </label>
             <input
               className="mb-3 w-full rounded-xl border border-white/10 bg-[#0a0a0a] px-4 py-3 font-medium text-white outline-none transition-all focus:border-white/30 focus:ring-1 focus:ring-white/20"
