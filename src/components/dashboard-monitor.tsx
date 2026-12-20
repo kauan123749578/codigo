@@ -236,7 +236,7 @@ export function DashboardMonitor({ actions }: { actions?: React.ReactNode }) {
           {err && <p className="mt-3 text-xs text-red-300">{err}</p>}
         </section>
 
-        <section className="mf-panel flex flex-col p-4 lg:min-h-0">
+        <section className="mf-panel flex flex-col p-4 max-lg:!bg-[#0E0E12] max-lg:!backdrop-blur-none lg:min-h-0">
           <h2 className="text-base font-semibold text-white">Monitor de OTP em Tempo Real</h2>
 
           <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-400">
