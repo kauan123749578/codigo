@@ -6,6 +6,7 @@ import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { BalanceModalProvider, useBalanceModal } from "./balance-modal-context";
 import { StockWatcher } from "./stock-watcher";
+import { BottomNav } from "./bottom-nav";
 
 const Starfield = dynamic(
   () => import("./starfield").then((m) => m.Starfield),
@@ -54,7 +55,7 @@ function ShellInner({
           onMenu={() => setMobileOpen(true)}
           onAddBalance={openBalanceModal}
         />
-        <main className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-5 lg:p-6">
+        <main className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-24 sm:p-4 sm:pb-24 md:p-5 md:pb-24 lg:p-6">
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
             <Starfield />
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -70,6 +71,7 @@ function ShellInner({
           </div>
           <div className="relative z-10 min-w-0">{children}</div>
         </main>
+        <BottomNav />
       </div>
     </div>
   );

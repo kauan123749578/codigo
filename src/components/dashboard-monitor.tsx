@@ -17,6 +17,7 @@ type GmailOrder = {
   createdAt: string;
   otp: Array<{ code: string; receivedAt: number }>;
   acceptsMoreCodes?: boolean;
+  codeDeadlineAt?: string | null;
   rentExpiresAt?: string | null;
   blockReason?: string | null;
 };
@@ -36,6 +37,7 @@ type PhoneOrder = {
     waitingNextCode?: boolean;
     service?: { code?: string; name?: string };
     country?: { iso?: string; name?: string; callingCode?: string };
+    expiresAt?: number | null;
   };
 };
 
@@ -165,7 +167,7 @@ export function DashboardMonitor({ actions }: { actions?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-      <div className="flex w-full max-w-sm rounded-xl border border-white/10 bg-white/[0.03] p-1">
+      <div className="flex w-full rounded-2xl border border-[#1E1E26] bg-[#0E0E12] p-1 sm:max-w-md sm:rounded-xl">
         {(
           [
             ["gmail", "Gmail Real"],
@@ -179,21 +181,41 @@ export function DashboardMonitor({ actions }: { actions?: React.ReactNode }) {
               setTab(key);
               setErr("");
             }}
-            className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition ${
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1.5 py-2.5 text-[12.5px] font-medium transition sm:rounded-lg sm:px-3 sm:py-2 sm:text-sm ${
               tab === key
-                ? "border border-white/15 bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                : "border border-transparent text-zinc-500 hover:text-zinc-300"
+                ? "border border-white/20 bg-white/[0.08] text-white shadow-[0_0_18px_rgba(255,255,255,0.08),inset_0_1px_0_rgba(255,255,255,0.1)]"
+                : "border border-transparent text-[#62626B] hover:text-zinc-300"
             }`}
           >
+            {key === "gmail" ? <MailGlyph /> : <MobileGlyph />}
             {label}
           </button>
         ))}
       </div>
-        {actions}
+        <div className="hidden sm:block">{actions}</div>
+        <Link
+          href={tab === "gmail" ? "/app/alugar" : "/app/sms"}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[15px] font-semibold text-black shadow-[0_8px_30px_rgba(255,255,255,0.12)] transition active:scale-[0.99] sm:hidden"
+        >
+          <span className="text-lg leading-none">+</span> Novo pedido
+        </Link>
       </div>
 
       <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2">
-        <section className="mf-panel flex flex-col p-4 lg:min-h-0 lg:overflow-y-auto">
+        <MobileActive
+          tab={tab}
+          gmail={gmail}
+          phone={phone}
+          busy={busy}
+          err={err}
+          onCancelGmail={() => gmail && run(() => fetch(`/api/orders/${gmail.id}/cancel`, { method: "POST" }))}
+          onNextGmail={() => gmail && run(() => fetch(`/api/orders/${gmail.id}/next-code`, { method: "POST" }))}
+          onCancelPhone={() => phone && run(() => fetch(`/api/phone/${phone.id}/cancel`, { method: "POST" }))}
+          onNextPhone={() => phone && run(() => fetch(`/api/phone/${phone.id}/next`, { method: "POST" }))}
+        />
+        <QuickRent />
+
+        <section className="mf-panel hidden flex-col p-4 lg:flex lg:min-h-0 lg:overflow-y-auto">
           {tab === "gmail" ? (
             <GmailActive
               order={gmail}
@@ -472,6 +494,229 @@ function PhoneActive({
         </div>
       )}
     </>
+  );
+}
+
+function MobileActive({
+  tab,
+  gmail,
+  phone,
+  busy,
+  err,
+  onCancelGmail,
+  onNextGmail,
+  onCancelPhone,
+  onNextPhone,
+}: {
+  tab: Tab;
+  gmail: GmailOrder | null;
+  phone: PhoneOrder | null;
+  busy: boolean;
+  err: string;
+  onCancelGmail: () => void;
+  onNextGmail: () => void;
+  onCancelPhone: () => void;
+  onNextPhone: () => void;
+}) {
+  const isGmail = tab === "gmail";
+  const p = phone?.payload || {};
+  const order = isGmail ? gmail : phone;
+  const kind = gmail?.domain === "icloud.com" ? "iCloud" : "Gmail";
+
+  const code = isGmail ? (gmail?.otp.length ? gmail.otp[gmail.otp.length - 1].code : null) : p.code || null;
+  const codeCount = isGmail ? gmail?.otp.length || 0 : p.codes?.length || (p.code ? 1 : 0);
+  const target = isGmail ? gmail?.email || null : p.phone || null;
+
+  const gmailWaitingFirst = !!gmail && gmail.status === "waiting_code" && gmail.otp.length === 0;
+  const phoneOpen = !!phone && PHONE_OPEN.includes(phone.status);
+  const waitingFirst = isGmail ? gmailWaitingFirst : phoneOpen && !p.code;
+  const receiving = isGmail ? !!gmail?.acceptsMoreCodes : phoneOpen && !!p.waitingNextCode;
+
+  const deadline = isGmail
+    ? gmailWaitingFirst
+      ? gmail?.codeDeadlineAt
+      : gmail?.acceptsMoreCodes
+        ? gmail?.rentExpiresAt
+        : null
+    : phoneOpen && p.expiresAt
+      ? new Date(p.expiresAt * 1000).toISOString()
+      : null;
+
+  const status = !order
+    ? null
+    : waitingFirst
+      ? { label: "Aguardando código OTP", tone: "emerald" as Tone, dot: true }
+      : receiving
+        ? { label: `${codeCount} código${codeCount > 1 ? "s" : ""} · recebendo`, tone: "violet" as Tone, dot: true }
+        : code
+          ? { label: "Código recebido", tone: "emerald" as Tone, dot: false }
+          : isGmail
+            ? { ...(GMAIL_STATUS[gmail!.status] || { label: gmail!.status, tone: "zinc" as Tone }), dot: false }
+            : { ...(PHONE_STATUS[phone!.status] || { label: phone!.status, tone: "zinc" as Tone }), dot: false };
+
+  return (
+    <section className="flex flex-col rounded-[20px] border border-[#1E1E26] bg-[#0E0E12] p-4 lg:hidden">
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold text-white">
+        {isGmail ? <MailGlyph /> : <MobileGlyph />}
+        <span className="truncate">
+          Pedido Ativo · {isGmail ? `${kind} Alugado` : "Número Alugado"}
+        </span>
+      </h2>
+
+      {!order ? (
+        <div className="mt-4 flex flex-col items-center rounded-2xl border border-dashed border-[#1E1E26] px-4 py-6 text-center">
+          <p className="text-sm font-semibold text-white">
+            {isGmail ? "Nenhum Gmail alugado ainda." : "Nenhum número alugado ainda."}
+          </p>
+          <Link
+            href={isGmail ? "/app/alugar" : "/app/sms"}
+            className="mf-btn mf-btn-secondary mt-3 h-9 rounded-xl px-4 text-xs"
+          >
+            {isGmail ? "Alugar Gmail" : "Alugar número"} →
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            {status && (
+              <Badge tone={status.tone} dot={status.dot}>
+                {status.label}
+              </Badge>
+            )}
+            {deadline && <Countdown to={deadline} />}
+          </div>
+
+          <div className="mt-4">
+            <p className="text-xs text-[#9A9AA3]">{isGmail ? "Rentado Conta:" : "Número Rentado:"}</p>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate text-[15px] font-semibold text-white">
+                {target || (isGmail ? "Gerando e-mail…" : "Buscando número…")}
+              </span>
+              <CopyButton value={target} label={isGmail ? "Copiar e-mail" : "Copiar número"} />
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <p className="text-xs text-[#9A9AA3]">
+              Código OTP Recebido:{codeCount > 1 ? <span className="text-[#62626B]"> ({codeCount} no total)</span> : null}
+            </p>
+            <div className="mt-1.5 flex items-center justify-between gap-3">
+              <span
+                className={`rounded-xl border px-3.5 py-2 font-mono text-2xl font-bold tabular-nums tracking-[0.12em] ${
+                  code
+                    ? "border-emerald-400/30 bg-emerald-500/[0.06] text-white shadow-[0_0_20px_rgba(34,197,94,0.12)]"
+                    : "border-[#1E1E26] bg-black/40 text-[#62626B]"
+                }`}
+              >
+                {code ? formatOtp(code) : "––– –––"}
+              </span>
+              <CopyButton value={code} label="Copiar OTP" />
+            </div>
+          </div>
+
+          {isGmail ? (
+            <>
+              {gmail!.acceptsMoreCodes && (
+                <button type="button" onClick={onNextGmail} disabled={busy} className="mf-btn mf-btn-secondary mt-4 h-10 w-full rounded-xl text-sm">
+                  Receber outro código
+                </button>
+              )}
+              {gmailWaitingFirst && (
+                <button type="button" onClick={onCancelGmail} disabled={busy} className="mf-btn mf-btn-secondary mt-4 h-10 w-full rounded-xl text-sm">
+                  Cancelar e reembolsar
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {phone!.status === "received" && p.canRequestNextCode && !p.waitingNextCode && (
+                <button type="button" onClick={onNextPhone} disabled={busy} className="mf-btn mf-btn-secondary mt-4 h-10 w-full rounded-xl text-sm">
+                  Pedir outro código (grátis)
+                </button>
+              )}
+              {(phone!.status === "waiting" || phone!.status === "pending") && p.canCancel !== false && (
+                <button type="button" onClick={onCancelPhone} disabled={busy} className="mf-btn mf-btn-secondary mt-4 h-10 w-full rounded-xl text-sm">
+                  Cancelar e reembolsar
+                </button>
+              )}
+            </>
+          )}
+
+          <p className="mt-4 border-t border-[#1E1E26] pt-3 text-[11px] leading-relaxed text-[#62626B]">
+            {waitingFirst
+              ? `${deadline ? "Expira quando o cronômetro zerar" : `Expira em ${isGmail ? 25 : 20} minutos`} · Reembolso automático se não chegar código.`
+              : receiving
+                ? "Novos códigos aparecem aqui sozinhos enquanto o aluguel estiver ativo."
+                : code
+                  ? "Código entregue. Copie e cole no app."
+                  : "Pedido encerrado."}
+          </p>
+        </>
+      )}
+      {err && <p className="mt-3 text-xs text-red-300">{err}</p>}
+    </section>
+  );
+}
+
+function QuickRent() {
+  return (
+    <section className="rounded-[20px] border border-[#1E1E26] bg-[#0E0E12] p-4 lg:hidden">
+      <h2 className="text-[15px] font-semibold text-white">Novo Aluguel Rápido</h2>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Link
+          href="/app/alugar"
+          className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#1E1E26] bg-[#111116] text-[13px] font-medium text-white transition hover:border-white/20"
+        >
+          Alugar Gmail <span aria-hidden>→</span>
+        </Link>
+        <Link
+          href="/app/sms"
+          className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#1E1E26] bg-[#111116] text-[13px] font-medium text-white transition hover:border-white/20"
+        >
+          Alugar Número <span aria-hidden>→</span>
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function Countdown({ to }: { to: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, Math.floor((new Date(to).getTime() - now) / 1000));
+  const h = Math.floor(left / 3600);
+  const m = Math.floor((left % 3600) / 60);
+  const s = left % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <span className="font-mono text-xl font-semibold tabular-nums text-white">
+      {h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`}
+    </span>
+  );
+}
+
+function formatOtp(code: string) {
+  return /^\d{6}$/.test(code) ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+}
+
+function MailGlyph() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <path d="m4 7 8 6 8-6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function MobileGlyph() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M11 18h2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
   );
 }
 
