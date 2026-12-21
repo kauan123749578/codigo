@@ -1605,6 +1605,10 @@ def dashboard_page(
         ctx = _dashboard_shell_context(chart_days)
     ctx["request"] = request
     ctx["user"] = user
+    show_promo = bool(request.session.pop("promo_zayonotp", None))
+    if request.query_params.get("otp_promo") == "1":
+        show_promo = True
+    ctx["show_otp_promo"] = show_promo and not viewing
     response = templates.TemplateResponse("dashboard.html", ctx)
     _remember_chart_days(response, chart_days)
     return response

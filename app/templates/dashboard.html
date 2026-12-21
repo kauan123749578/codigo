@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=84" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=85" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -334,6 +334,64 @@
   </dialog>
 
 </div>
+{% if show_otp_promo|default(false) %}
+<dialog class="zo-promo" id="zo-promo" aria-labelledby="zo-promo-title">
+  <div class="zo-promo__glow" aria-hidden="true"></div>
+  <button type="button" class="zo-promo__x" data-zo-close aria-label="Fechar">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="zo-promo__logo" aria-hidden="true">
+    <svg viewBox="0 0 64 64" width="44" height="44">
+      <defs>
+        <linearGradient id="zoStar" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffffff"/>
+          <stop offset=".55" stop-color="#b9bcc4"/>
+          <stop offset="1" stop-color="#6b6f78"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#zoStar)" d="M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z"/>
+    </svg>
+  </div>
+  <p class="zo-promo__kicker">NOVO · DA FAMÍLIA ZAYON</p>
+  <h2 class="zo-promo__title" id="zo-promo-title">Conheça a <span>ZayonOTP</span></h2>
+  <p class="zo-promo__sub">Gmail, iCloud e número para receber o código de verificação na hora. Crie contas no Instagram, TikTok, Facebook e mais sem dor de cabeça.</p>
+  <ul class="zo-promo__list">
+    <li>
+      <span class="zo-promo__ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg></span>
+      <div><strong>Gmail e iCloud OTP</strong><small>E-mail pronto para receber o código</small></div>
+    </li>
+    <li>
+      <span class="zo-promo__ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg></span>
+      <div><strong>Número OTP</strong><small>SMS de vários países</small></div>
+    </li>
+    <li>
+      <span class="zo-promo__ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+      <div><strong>Código na hora</strong><small>Chega em segundos, direto no painel</small></div>
+    </li>
+  </ul>
+  <a class="zo-promo__cta" href="https://zayonotp.com/" target="_blank" rel="noopener" data-zo-close>
+    Conhecer a ZayonOTP
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </a>
+  <button type="button" class="zo-promo__later" data-zo-close>Agora não</button>
+</dialog>
+<script>
+(function () {
+  var dlg = document.getElementById("zo-promo");
+  if (!dlg || typeof dlg.showModal !== "function") return;
+  function close() {
+    dlg.classList.add("is-leaving");
+    setTimeout(function () { try { dlg.close(); } catch (_) {} dlg.remove(); }, 220);
+  }
+  dlg.querySelectorAll("[data-zo-close]").forEach(function (el) {
+    el.addEventListener("click", close);
+  });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) close(); });
+  dlg.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
+  setTimeout(function () { if (document.body.contains(dlg)) dlg.showModal(); }, 700);
+})();
+</script>
+{% endif %}
 <script>
 (function () {
   function bindPeriodFade() {

@@ -2223,3 +2223,167 @@ body:has(.ib2) #privacy-blur-btn {
   }
 }
 
+
+/* Popup ZayonOTP (1x por login) */
+.zo-promo {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 34px 30px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.09), transparent 60%),
+    linear-gradient(180deg, #121316 0%, #0a0a0c 100%);
+  color: #f4f4f6;
+  text-align: center;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font-family: var(--font-body, Inter), system-ui, sans-serif;
+  animation: zoIn 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+.zo-promo::backdrop {
+  background: rgba(4, 4, 6, 0.72);
+  backdrop-filter: blur(6px);
+  animation: zoFade 0.3s ease both;
+}
+.zo-promo *, .zo-promo *::before, .zo-promo *::after { box-sizing: border-box; }
+.zo-promo.is-leaving { animation: zoOut 0.22s ease both; }
+.zo-promo.is-leaving::backdrop { animation: zoFade 0.22s ease reverse both; }
+.zo-promo__glow {
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  width: 280px;
+  height: 280px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(220, 224, 235, 0.22), transparent 65%);
+  pointer-events: none;
+}
+.zo-promo__x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.zo-promo__x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.zo-promo__logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 18px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #1c1d21, #050506);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 40px rgba(210, 215, 230, 0.12);
+}
+.zo-promo__logo svg { animation: zoSpin 7s ease-in-out infinite; filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35)); }
+.zo-promo__kicker {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.45);
+}
+.zo-promo__title {
+  margin: 0 0 10px;
+  font-family: var(--font-display), Syne, sans-serif;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.zo-promo__title span {
+  background: linear-gradient(90deg, #ffffff, #a9adb7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.zo-promo__sub {
+  margin: 0 auto 20px;
+  max-width: 350px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.62);
+}
+.zo-promo__list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.zo-promo__list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.zo-promo__list strong { display: block; font-size: 13.5px; font-weight: 600; color: #fff; }
+.zo-promo__list small { display: block; margin-top: 2px; font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.zo-promo__ico {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+  color: #e9eaee;
+}
+.zo-promo__cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff, #d9dbe1);
+  color: #0a0a0c;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 10px 26px rgba(255, 255, 255, 0.12);
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.zo-promo__cta:hover { transform: translateY(-1px); box-shadow: 0 14px 34px rgba(255, 255, 255, 0.2); }
+.zo-promo__later {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 13px;
+  cursor: pointer;
+}
+.zo-promo__later:hover { color: rgba(255, 255, 255, 0.8); }
+@keyframes zoIn { from { opacity: 0; transform: translateY(14px) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes zoOut { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@keyframes zoFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zoSpin { 0%, 100% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(45deg) scale(1.06); } }
+@media (max-width: 480px) {
+  .zo-promo { padding: 28px 20px 18px; border-radius: 20px; }
+  .zo-promo__title { font-size: 23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zo-promo, .zo-promo::backdrop, .zo-promo__logo svg { animation: none; }
+}

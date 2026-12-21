@@ -360,6 +360,7 @@ async def login(
 
     form_next = (await _form_str(request, "next")).strip()
     _issue_exclusive_session(request, db, user, remember=remember)
+    request.session["promo_zayonotp"] = 1
     nxt = _billing_next_from_request(request, form_next=form_next)
     return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -407,6 +408,7 @@ async def login_2fa(
     remember = pop_pending_remember(request)
     _clear_pending_login(request)
     _issue_exclusive_session(request, db, user, remember=remember)
+    request.session["promo_zayonotp"] = 1
     nxt = _billing_next_from_request(request, form_next=form_next)
     return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
