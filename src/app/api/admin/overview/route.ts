@@ -25,11 +25,13 @@ export async function GET() {
     }),
     prisma.order.findMany({
       orderBy: { createdAt: "desc" },
-      take: 150,
+      take: 400,
       select: {
         id: true,
+        serviceCode: true,
         serviceName: true,
         domain: true,
+        email: true,
         status: true,
         priceBrl: true,
         createdAt: true,
@@ -38,7 +40,7 @@ export async function GET() {
     }),
     prisma.shopOrder.findMany({
       orderBy: { createdAt: "desc" },
-      take: 80,
+      take: 200,
       select: {
         id: true,
         kind: true,
@@ -46,6 +48,7 @@ export async function GET() {
         status: true,
         quantity: true,
         priceBrl: true,
+        payloadJson: true,
         createdAt: true,
         user: { select: { name: true, email: true } },
       },
@@ -62,24 +65,32 @@ export async function GET() {
       id: order.id,
       kind: "otp",
       title: order.serviceName,
+      serviceCode: order.serviceCode,
       detail: `@${order.domain}`,
+      account: order.email,
       status: order.status,
       priceBrl: order.priceBrl,
       createdAt: order.createdAt.toISOString(),
       userName: order.user.name,
       userEmail: order.user.email,
     })),
-    ...shopOrders.map((order) => ({
-      id: order.id,
-      kind: order.kind,
-      title: order.title,
-      detail: `${order.quantity} un.`,
-      status: order.status,
-      priceBrl: order.priceBrl,
-      createdAt: order.createdAt.toISOString(),
-      userName: order.user.name,
-      userEmail: order.user.email,
-    })),
+    ...shopOrders.map((order) => {
+      // só o número/serviço do SMS; o payload de lote pode ter senhas e não sai daqui
+      const phone = order.kind === "phone" ? phoneInfo(order.payloadJson) : null;
+      return {
+        id: order.id,
+        kind: order.kind,
+        title: phone?.serviceName || order.title,
+        serviceCode: phone?.serviceCode || "",
+        detail: order.kind === "phone" ? phone?.country || "SMS" : `${order.quantity} un.`,
+        account: phone?.phone || null,
+        status: order.status,
+        priceBrl: order.priceBrl,
+        createdAt: order.createdAt.toISOString(),
+        userName: order.user.name,
+        userEmail: order.user.email,
+      };
+    }),
   ].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
 
   const salesTotal = sales
@@ -107,4 +118,35 @@ export async function GET() {
     })),
     sales,
   });
+}
+
+const PHONE_SERVICE_NAMES: Record<string, string> = {
+  tg: "Telegram",
+  wa: "WhatsApp",
+  dr: "OpenAI / ChatGPT",
+  ig: "Instagram",
+  fb: "Facebook",
+  tt: "TikTok",
+  go: "Google",
+  dc: "Discord",
+};
+
+function phoneInfo(json: string) {
+  try {
+    const p = JSON.parse(json || "{}") as {
+      phone?: string | null;
+      service?: { code?: string; name?: string };
+      country?: { name?: string; callingCode?: string };
+    };
+    const code = p.service?.code || "";
+    const name = p.service?.name || "";
+    return {
+      phone: p.phone || null,
+      serviceCode: code,
+      serviceName: !name || name === code ? PHONE_SERVICE_NAMES[code] || name || code : name,
+      country: p.country?.name ? `${p.country.name}${p.country.callingCode ? ` (+${p.country.callingCode})` : ""}` : "",
+    };
+  } catch {
+    return null;
+  }
 }

@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { formatBRL } from "@/lib/format";
 import { AdminNotifications } from "@/components/admin-notifications";
 import { PushToggle } from "@/components/push-toggle";
+import { AdminSales, type AdminSale } from "@/components/admin-sales";
 import { emailPriceCentavos, smsPriceCentavos } from "@/lib/pricing";
 
 const PRICE_EXAMPLES = [
@@ -24,18 +25,6 @@ type AdminUser = {
   reserved: number;
   orders: number;
   deposits: number;
-};
-
-type AdminSale = {
-  id: string;
-  kind: string;
-  title: string;
-  detail: string;
-  status: string;
-  priceBrl: number;
-  createdAt: string;
-  userName: string;
-  userEmail: string;
 };
 
 const ROLE_LABEL: Record<string, string> = { owner: "Dono", admin: "Admin", user: "Usuário" };
@@ -171,88 +160,44 @@ export default function AdminPage() {
     );
   }
 
+  const TAB_LABEL = { vendas: "Vendas", usuarios: "Usuários", notificacoes: "Notificações", config: "Configuração" } as const;
+  const TAB_SUBTITLE = {
+    vendas: "Histórico de vendas, gerenciamento de pedidos e métricas do sistema",
+    usuarios: "Contas, saldos e cargos da equipe",
+    notificacoes: "Avisos enviados para os clientes",
+    config: "Preços, câmbio e depósito mínimo",
+  } as const;
+
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full space-y-5 overflow-x-hidden">
       <div className="animate-fade-up">
-        <h1
-          className="text-3xl font-semibold tracking-tight"
-          style={{ fontFamily: "var(--font-syne), sans-serif" }}
-        >
-          Painel admin
-        </h1>
-        <p className="mt-1 text-zinc-400">Vendas, usuários e ajustes da loja.</p>
+        <p className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#62626B]">
+          ZayonOTP / Admin / {TAB_LABEL[tab]}
+        </p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-[26px]">Painel de Administração</h1>
+        <p className="mt-1 text-sm text-[#9A9AA3]">{TAB_SUBTITLE[tab]}</p>
       </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Usuários" value={String(stats.users)} />
-        <StatCard label="Vendas listadas" value={String(stats.sales)} />
-        <StatCard label="Valor das vendas" value={formatBRL(stats.salesTotal)} />
-        <StatCard label="Depósitos pagos" value={formatBRL(stats.depositsTotal)} />
-      </div>
-
-      {isOwner && <ProviderBalanceCard vnd={providerBalance} onRefresh={load} />}
-
-      <PushToggle />
 
       <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ["vendas", "Vendas"],
-            ["usuarios", "Usuários"],
-            ["notificacoes", "Notificações"],
-            ["config", "Configuração"],
-          ] as const
-        ).map(([id, label]) => (
+        {(Object.keys(TAB_LABEL) as Array<keyof typeof TAB_LABEL>).map((id) => (
           <button
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`rounded-full border px-4 py-1.5 text-sm transition ${
+            className={`h-9 rounded-full border px-4 text-sm font-medium transition ${
               tab === id
-                ? "border-white/30 bg-white text-black"
-                : "border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white"
+                ? "border-white bg-white text-black"
+                : "border-[#1E1E26] bg-[#0F0F13] text-[#9A9AA3] hover:text-white"
             }`}
           >
-            {label}
+            {TAB_LABEL[id]}
           </button>
         ))}
       </div>
 
       {loading ? <p className="text-zinc-500">Carregando...</p> : null}
 
-      {!loading && tab === "vendas" ? (
-        <div className="mf-panel overflow-hidden">
-          <div className="border-b border-white/[0.06] px-4 py-3 text-sm font-semibold">
-            Vendas recentes
-          </div>
-          {sales.length === 0 ? (
-            <p className="px-4 py-8 text-sm text-zinc-500">Nenhuma venda ainda.</p>
-          ) : (
-            <div className="divide-y divide-white/[0.06]">
-              {sales.map((sale) => (
-                <div
-                  key={`${sale.kind}-${sale.id}`}
-                  className="grid gap-1 px-4 py-3 md:grid-cols-[1.2fr_1.2fr_0.7fr_0.6fr_0.9fr] md:items-center"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-white">{sale.title}</p>
-                    <p className="truncate text-xs text-zinc-500">{sale.detail}</p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm text-zinc-200">{sale.userName}</p>
-                    <p className="truncate text-xs text-zinc-500">{sale.userEmail}</p>
-                  </div>
-                  <p className="text-xs text-zinc-400">{statusLabel(sale.status)}</p>
-                  <p className="text-sm font-semibold text-white">{formatBRL(sale.priceBrl)}</p>
-                  <p className="text-xs text-zinc-500 md:text-right">
-                    {new Date(sale.createdAt).toLocaleString("pt-BR")}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : null}
+      {!loading && tab === "vendas" ? <AdminSales sales={sales} onRefresh={load} /> : null}
 
       {!loading && tab === "usuarios" ? (
         <div className="mf-panel overflow-hidden">
@@ -412,22 +357,20 @@ export default function AdminPage() {
 
       {msg && <p className="text-sm text-[var(--success)]">{msg}</p>}
       {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
+
+      <div className="space-y-3 border-t border-[#1E1E26] pt-5">
+        <p className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#62626B]">Visão geral da loja</p>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="Usuários" value={String(stats.users)} />
+          <StatCard label="Vendas listadas" value={String(stats.sales)} />
+          <StatCard label="Valor das vendas" value={formatBRL(stats.salesTotal)} />
+          <StatCard label="Depósitos pagos" value={formatBRL(stats.depositsTotal)} />
+        </div>
+        {isOwner && <ProviderBalanceCard vnd={providerBalance} onRefresh={load} />}
+        <PushToggle />
+      </div>
     </div>
   );
-}
-
-function statusLabel(status: string) {
-  const labels: Record<string, string> = {
-    waiting_code: "Aguardando",
-    waiting: "Aguardando",
-    completed: "Recebido",
-    cancelled: "Cancelado",
-    expired: "Expirado",
-    pending: "Pendente",
-    done: "Concluído",
-    failed: "Falhou",
-  };
-  return labels[status] || status;
 }
 
 const VND_PER_USD = 26195;

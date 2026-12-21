@@ -2,26 +2,26 @@
 
 /* ZayonOTP — tema preto + branco */
 :root {
-  --bg: #050505;
-  --sidebar: #050505;
-  --panel: #0a0a0a;
-  --card: #0d0d0f;
-  --card-selected: #141416;
-  --border: rgba(255, 255, 255, 0.08);
+  --bg: #060608;
+  --sidebar: #060608;
+  --panel: #0e0e12;
+  --card: #111116;
+  --card-selected: #16161c;
+  --border: #1e1e26;
   --border-strong: rgba(255, 255, 255, 0.14);
   --border-selected: rgba(255, 255, 255, 0.28);
 
   --btn-primary-text: #0a0a0a;
-  --btn-secondary: #141414;
-  --btn-secondary-border: rgba(255, 255, 255, 0.1);
+  --btn-secondary: #111116;
+  --btn-secondary-border: #2a2a33;
   --btn-secondary-text: #e4e4e7;
 
   --control-active: #f0f0f0;
   --track: #2a2a2a;
 
   --text: #f4f4f4;
-  --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
+  --text-secondary: #9a9aa3;
+  --text-muted: #62626b;
 
   --success: #22c55e;
   --warning: #a3a3a3;
@@ -113,10 +113,10 @@ textarea {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(14, 14, 18, 0.94);
   backdrop-filter: blur(28px) saturate(140%);
   -webkit-backdrop-filter: blur(28px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid #1e1e26;
   border-radius: 1.25rem;
   box-shadow:
     0 16px 40px rgba(0, 0, 0, 0.4),
@@ -149,9 +149,9 @@ textarea {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: rgba(10, 10, 10, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 1.15rem;
+  background: rgba(14, 14, 18, 0.94);
+  border: 1px solid #1e1e26;
+  border-radius: 1.25rem;
   backdrop-filter: blur(22px) saturate(130%);
   -webkit-backdrop-filter: blur(22px) saturate(130%);
   box-shadow:
@@ -320,8 +320,8 @@ textarea {
 
 .mf-input {
   width: 100%;
-  background: #0a0a0a;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #111116;
+  border: 1px solid #1e1e26;
   border-radius: 0.75rem;
   padding: 0.75rem 0.95rem;
   color: var(--text);
