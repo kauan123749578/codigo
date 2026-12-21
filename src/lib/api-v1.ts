@@ -27,6 +27,10 @@ export type PublicOrder = {
   codeDeadlineAt: number | null;
   rentExpiresAt: number | null;
   createdAt: number;
+  listening: boolean;
+  listenUntil: number | null;
+  nextCodeBlocked: boolean;
+  nextCodeBlockReason: string | null;
 };
 
 export function apiOk<T>(data: T, init?: { status?: number; partial?: unknown }) {
@@ -84,6 +88,10 @@ export function serializeOrder(order: Order): PublicOrder {
       ? Math.floor(order.rentExpiresAt.getTime() / 1000)
       : null,
     createdAt: Math.floor(order.createdAt.getTime() / 1000),
+    listening: order.listening,
+    listenUntil: order.listenUntil ? Math.floor(order.listenUntil.getTime() / 1000) : null,
+    nextCodeBlocked: order.nextCodeBlocked,
+    nextCodeBlockReason: order.nextCodeBlockReason ?? null,
   };
 }
 
