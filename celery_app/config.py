@@ -194,9 +194,10 @@ celery_app.conf.beat_schedule = {
         "task": "celery_app.tasks.health.check_all_accounts",
         "schedule": schedule(run_every=900),
     },
-    "reel-views-every-15-min": {
+    # Curtidas + seguidores (views saíram do produto).
+    "likes-followers-every-15-min": {
         "task": "celery_app.tasks.insights.sync_all_views",
-        "schedule": schedule(run_every=300),
+        "schedule": schedule(run_every=900),
     },
     "purge-publish-logs-daily": {
         "task": "celery_app.tasks.health.purge_old_publish_logs",
