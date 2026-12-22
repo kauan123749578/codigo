@@ -221,9 +221,19 @@
 </div>
 
 <div class="og-glass-card" style="margin-bottom:16px;padding:18px" id="admin-demo-marketing">
-  <h3 style="margin:0 0 4px;font-size:15px">
-    <i data-lucide="sparkles" class="inline-icon"></i> Marketing — usuários demo no Top do Dia
-  </h3>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <h3 style="margin:0;font-size:15px">
+      <i data-lucide="sparkles" class="inline-icon"></i> Marketing — usuários demo no Top do Dia
+      <span class="og-badge" style="margin-left:6px">{{ demo_count }}</span>
+    </h3>
+    {% if show_demos %}
+    <a class="btn btn-sm" href="/admin">Ocultar demos</a>
+    {% else %}
+    <a class="btn btn-sm" href="/admin?demos=1#admin-demo-marketing">Mostrar demos</a>
+    {% endif %}
+  </div>
+  {% if show_demos %}
+  <div style="margin-top:12px"></div>
   <p class="muted" style="margin:0 0 14px;font-size:12px;line-height:1.5">
     Cria contas fictícias com publicações de sucesso <strong>hoje (BRT)</strong> para aparecerem no ranking.
     Coloque uma <strong>foto de perfil</strong> para parecer usuário real no Top do Dia.
@@ -348,36 +358,53 @@
   {% else %}
   <p class="muted" style="margin:0;font-size:12px">Nenhum demo ainda — gere alguns acima e abra o Dashboard → Top do Dia.</p>
   {% endif %}
+  {% endif %}
 </div>
 
-<div class="og-glass-card" style="margin-bottom:16px;padding:18px">
-  <h3 style="margin:0 0 4px;font-size:15px">
-    <i data-lucide="megaphone" class="inline-icon"></i> Notificação para todos
-  </h3>
-  <p class="muted" style="margin:0 0 12px;font-size:12px">
-    Envia para o sino e o push de todos os usuários ativos. Ex.: "Novas atualizações hoje".
-  </p>
+<dialog id="admin-broadcast" class="admin-broadcast">
   <form method="post" action="/admin/broadcast" class="form-grid"
         onsubmit="return confirm('Enviar esta notificação para TODOS os usuários?');">
+    <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <h3 style="margin:0;font-size:15px"><i data-lucide="megaphone" class="inline-icon"></i> Notificar todos</h3>
+      <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Fechar</button>
+    </div>
+    <p class="muted" style="margin:0;font-size:12px">Vai para o sino e o push de todos os usuários ativos.</p>
     <label>Título (opcional)
       <input type="text" name="title" maxlength="120" placeholder="Aviso da plataforma">
     </label>
     <label>Mensagem
-      <textarea name="message" rows="3" required maxlength="1000" placeholder="Ex.: Novas atualizações hoje — confira o painel!"></textarea>
+      <textarea name="message" rows="4" required maxlength="1000" placeholder="Ex.: Novas atualizações hoje — confira o painel!"></textarea>
     </label>
     <button type="submit" class="btn btn-primary" style="align-self:flex-start">
       <i data-lucide="send"></i> Enviar para todos
     </button>
   </form>
+</dialog>
+
+<div class="admin-users-bar">
+  <nav class="admin-tabs" aria-label="Filtrar usuários">
+    {% set tab_labels = {'todos': 'Todos', 'pagantes': 'Pagantes', 'free': 'Free', 'banidos': 'Banidos'} %}
+    {% for t in ['todos', 'pagantes', 'free', 'banidos'] %}
+    <a class="admin-tab{% if tab == t %} is-active{% endif %}"
+       href="/admin?tab={{ t }}{% if q %}&q={{ q|urlencode }}{% endif %}">
+      {{ tab_labels[t] }} <span>{{ tab_counts[t] }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+  <button type="button" class="btn btn-sm" onclick="document.getElementById('admin-broadcast').showModal()">
+    <i data-lucide="megaphone"></i> Notificar todos
+  </button>
 </div>
 
 <form class="admin-user-search" method="get" action="/admin" role="search">
+  <input type="hidden" name="tab" value="{{ tab }}">
   <label for="admin-user-search">Buscar usuário ou Gmail</label>
   <div class="admin-user-search__row">
     <input id="admin-user-search" name="q" type="search" value="{{ q or '' }}"
-           placeholder="usuário ou e-mail" autocomplete="off"
-           oninput="(function(el){var q=(el.value||'').toLowerCase().trim();document.querySelectorAll('#admin-user-rows tr[data-user-search]').forEach(function(tr){tr.hidden=!!q && (tr.getAttribute('data-user-search')||'').indexOf(q)===-1;});})(this)">
+           placeholder="usuário ou e-mail" autocomplete="off">
     <button type="submit" class="btn btn-sm">Buscar</button>
+    {% if q %}<a class="btn btn-sm" href="/admin?tab={{ tab }}">Limpar</a>{% endif %}
   </div>
 </form>
 
@@ -572,5 +599,20 @@
       </tbody>
     </table>
   </div>
+  {% if pages > 1 %}
+  {% set base_qs = 'tab=' ~ tab ~ ('&q=' ~ (q|urlencode) if q else '') %}
+  <nav class="admin-pager" aria-label="Páginas">
+    {% if page > 1 %}<a class="btn btn-sm" href="/admin?{{ base_qs }}&page={{ page - 1 }}">‹ Anterior</a>{% endif %}
+    {% for p in range(1, pages + 1) %}
+      {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
+      <a class="admin-pager__n{% if p == page %} is-active{% endif %}" href="/admin?{{ base_qs }}&page={{ p }}">{{ p }}</a>
+      {% elif (p - page)|abs == 3 %}
+      <span class="admin-pager__gap">…</span>
+      {% endif %}
+    {% endfor %}
+    {% if page < pages %}<a class="btn btn-sm" href="/admin?{{ base_qs }}&page={{ page + 1 }}">Próxima ›</a>{% endif %}
+    <span class="muted admin-pager__info">{{ filtered_total }} usuário(s)</span>
+  </nav>
+  {% endif %}
 </div>
 {% endblock %}

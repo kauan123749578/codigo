@@ -91,81 +91,133 @@ def _require_visible(viewer: User, target: User | None) -> User:
     return target
 
 
+ADMIN_PAGE_SIZE = 25
+ADMIN_TABS = ("todos", "pagantes", "free", "banidos")
+PAID_PLAN_IDS = ("pro", "master", "creator")
+
+
+def _admin_tab_match(tab: str, u: User) -> bool:
+    if tab == "banidos":
+        return not u.is_active
+    if tab == "pagantes":
+        return u.is_active and (u.plan_id or "free") in PAID_PLAN_IDS
+    if tab == "free":
+        return u.is_active and (u.plan_id or "free") not in PAID_PLAN_IDS
+    return True
+
+
+def _count_by_user(db: Session, column, user_col, *where) -> dict[int, int]:
+    stmt = select(user_col, func.count(column)).group_by(user_col)
+    if where:
+        stmt = stmt.where(*where)
+    return {int(uid): int(n) for uid, n in db.execute(stmt).all() if uid is not None}
+
+
 @router.get("")
 def admin_dashboard(
     request: Request,
     q: str = "",
+    tab: str = "todos",
+    page: int = 1,
+    demos: int = 0,
     db: Session = Depends(get_db),
     admin: User = Depends(get_admin_user),
 ):
     is_owner = _is_owner(admin)
     query = (q or "").strip().lower()
-    users = db.scalars(select(User).order_by(User.created_at.desc())).all()
-    rows = []
-    users_total = 0
+    tab = tab if tab in ADMIN_TABS else "todos"
+
+    users = [
+        u
+        for u in db.scalars(
+            select(User).where(User.is_demo.is_not(True)).order_by(User.created_at.desc())
+        ).all()
+        if _admin_can_see(admin, u)
+    ]
+
+    # Uma consulta por métrica para todos os usuários (antes eram 4 por usuário).
+    ig_counts = _count_by_user(
+        db,
+        InstagramAccount.id,
+        InstagramAccount.user_id,
+        InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+    )
+    auto_counts = _count_by_user(db, Automation.id, Automation.user_id)
+
+    tab_counts = {t: 0 for t in ADMIN_TABS}
     users_active = 0
     users_banned = 0
     ig_total = 0
     auto_total = 0
+    filtered: list[User] = []
     for u in users:
-        if not _admin_can_see(admin, u):
-            continue
-        # Demos ficam na seção Marketing, não poluem a lista principal
-        if getattr(u, "is_demo", False):
-            continue
-        ig_count = db.scalar(
-            select(func.count(InstagramAccount.id)).where(
-                InstagramAccount.user_id == u.id,
-                InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
-            )
-        ) or 0
-        auto_count = db.scalar(
-            select(func.count(Automation.id)).where(Automation.user_id == u.id)
-        ) or 0
-        users_total += 1
         if u.is_active:
             users_active += 1
         else:
             users_banned += 1
-        ig_total += ig_count
-        auto_total += auto_count
-        last_pay = db.scalar(
-            select(PlanPayment)
-            .where(PlanPayment.user_id == u.id)
-            .order_by(PlanPayment.created_at.desc())
-            .limit(1)
-        )
-        email_fail = db.scalar(
-            select(func.count(EmailDeliveryLog.id)).where(
-                EmailDeliveryLog.user_id == u.id,
-                EmailDeliveryLog.status == "failed",
-            )
-        ) or 0
+        ig_total += ig_counts.get(u.id, 0)
+        auto_total += auto_counts.get(u.id, 0)
         if query:
-            hay = " ".join(
-                part
-                for part in (
-                    u.username or "",
-                    u.email or "",
-                    u.display_name or "",
-                )
-                if part
-            ).lower()
+            hay = " ".join(p for p in (u.username or "", u.email or "", u.display_name or "") if p).lower()
             if query not in hay:
                 continue
-        rows.append({
-            "user": u,
-            "ig_count": ig_count,
-            "auto_count": auto_count,
-            "limit_label": account_limit_label(resolve_account_limit(u)),
-            "last_payment": last_pay,
-            "email_fail_count": int(email_fail),
-        })
+        for t in ADMIN_TABS:
+            if _admin_tab_match(t, u):
+                tab_counts[t] += 1
+        if _admin_tab_match(tab, u):
+            filtered.append(u)
 
-    demo_rows = list_demo_users_with_posts(db)
-    awaiting_activation = sum(
-        1 for r in rows if bool(getattr(r["user"], "must_set_password", False))
+    pages = max(1, (len(filtered) + ADMIN_PAGE_SIZE - 1) // ADMIN_PAGE_SIZE)
+    page = min(max(1, int(page or 1)), pages)
+    page_users = filtered[(page - 1) * ADMIN_PAGE_SIZE : page * ADMIN_PAGE_SIZE]
+    page_ids = [u.id for u in page_users]
+
+    last_pay_by_user: dict[int, PlanPayment] = {}
+    email_fail_by_user: dict[int, int] = {}
+    if page_ids:
+        latest = (
+            select(PlanPayment.user_id, func.max(PlanPayment.created_at).label("mx"))
+            .where(PlanPayment.user_id.in_(page_ids))
+            .group_by(PlanPayment.user_id)
+            .subquery()
+        )
+        for pay in db.scalars(
+            select(PlanPayment).join(
+                latest,
+                (PlanPayment.user_id == latest.c.user_id) & (PlanPayment.created_at == latest.c.mx),
+            )
+        ).all():
+            last_pay_by_user[int(pay.user_id)] = pay
+        email_fail_by_user = _count_by_user(
+            db,
+            EmailDeliveryLog.id,
+            EmailDeliveryLog.user_id,
+            EmailDeliveryLog.user_id.in_(page_ids),
+            EmailDeliveryLog.status == "failed",
+        )
+
+    rows = [
+        {
+            "user": u,
+            "ig_count": ig_counts.get(u.id, 0),
+            "auto_count": auto_counts.get(u.id, 0),
+            "limit_label": account_limit_label(resolve_account_limit(u)),
+            "last_payment": last_pay_by_user.get(u.id),
+            "email_fail_count": email_fail_by_user.get(u.id, 0),
+        }
+        for u in page_users
+    ]
+
+    ok_param = request.query_params.get("ok") or ""
+    err_param = request.query_params.get("error") or ""
+    show_demos = bool(demos) or ok_param.startswith("demo") or err_param.startswith("demo")
+    demo_rows = list_demo_users_with_posts(db) if show_demos else []
+    demo_count = (
+        len(demo_rows)
+        if show_demos
+        else int(db.scalar(select(func.count(User.id)).where(User.is_demo.is_(True))) or 0)
     )
+    awaiting_activation = sum(1 for u in users if bool(getattr(u, "must_set_password", False)))
 
     return templates.TemplateResponse(
         "admin.html",
@@ -175,9 +227,16 @@ def admin_dashboard(
             "is_owner": is_owner,
             "rows": rows,
             "q": (q or "").strip(),
+            "tab": tab,
+            "tab_counts": tab_counts,
+            "page": page,
+            "pages": pages,
+            "filtered_total": len(filtered),
+            "show_demos": show_demos,
+            "demo_count": demo_count,
             "demo_rows": demo_rows,
             "demo_posts_max": MAX_DEMO_POSTS_TODAY,
-            "users_total": users_total,
+            "users_total": len(users),
             "users_active": users_active,
             "users_banned": users_banned,
             "awaiting_activation": awaiting_activation,

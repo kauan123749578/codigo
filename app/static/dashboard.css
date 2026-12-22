@@ -662,6 +662,76 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   outline: none;
   border-color: rgba(255, 255, 255, 0.35);
 }
+.admin-users-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+.admin-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+.admin-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9px;
+  color: var(--text-sec, #9ca3af);
+  font-size: 13px;
+  text-decoration: none;
+}
+.admin-tab span {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.admin-tab:hover { color: #fff; }
+.admin-tab.is-active { background: #fff; color: #000; }
+.admin-tab.is-active span { background: rgba(0, 0, 0, 0.12); }
+.admin-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.admin-pager__n {
+  min-width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--text-sec, #9ca3af);
+  font-size: 13px;
+  text-decoration: none;
+}
+.admin-pager__n:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.admin-pager__n.is-active { background: #fff; color: #000; }
+.admin-pager__gap { color: var(--text-sec, #9ca3af); padding: 0 2px; }
+.admin-pager__info { margin-left: auto; font-size: 12px; }
+.admin-broadcast {
+  width: min(520px, calc(100vw - 32px));
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d0d0f;
+  color: #fff;
+}
+.admin-broadcast::backdrop { background: rgba(0, 0, 0, 0.6); }
+.admin-broadcast input,
+.admin-broadcast textarea { width: 100%; }
 .og-table-panel { padding: 0; overflow: visible; }
 .og-table-wrap {
   overflow-x: auto;
