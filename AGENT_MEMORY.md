@@ -191,6 +191,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-22 | gateway SyncPay | SyncPay substitui a WiinPay quando `SYNCPAY_CLIENT_ID`/`SYNCPAY_CLIENT_SECRET` estão no Railway (WiinPay vira reserva). Cash-in + webhook assinado `/webhooks/syncpay` (`SYNCPAY_WEBHOOK_SECRET`). Consultas de status limitadas (máx. 5 por transação na SyncPay). Checkout pelo WhatsApp desliga sozinho com SyncPay. Ver §3.7. Redeploy **web**. |
 | 2026-12-22 | admin rápido, abas e demos recolhidos | `/admin` travava: 4 consultas por usuário (contas, automações, último pagamento, e-mails com falha). Agora contas e automações vêm em `GROUP BY` único; pagamento e e-mail só dos 25 da página. Abas `tab=todos|pagantes|free|banidos` (pagante = `plan_id` pro/master/creator) + `page=`. Demos só carregam com `?demos=1` ou quando `ok`/`error` começa com `demo` (redirects das ações de demo continuam abertos). Notificar todos virou botão + `<dialog id="admin-broadcast">` dentro do `content`. `dashboard.css?v=74`. Redeploy **web**. |
 | 2026-12-22 | views removidas do servidor + tick isolado | **Nenhuma automação disparava desde ~16:15** (Próxima parada, 0 publicados). O worker-misc ficou lotado com `sync_all_views`: cada Reel publicado agendava uma sync (`publish.py`, sem trava no caminho async), o dashboard chamava outra quando views=0, e o beat rodava a cada 5 min. Cada post fazia ~8 chamadas de insights que a Meta recusava com `code=10`. O tick (fila `beat`, `expires=120`) ficava atrás e vencia. Views saíram do produto: sem gatilho no publish nem no dashboard. `sync_all_views` (nome mantido) só busca curtidas (`fields=like_count`) e permalink de contas Meta, com lock Redis `insights:sync_lock`, 120 posts, 7 dias, reconsulta a cada 6 h, e marca `insights_fetched_at` mesmo se a Meta recusar. Beat a cada 15 min. `railway-worker-misc.sh` sobe um worker só para `-Q beat` (tick) e outro para `health,default`. **Não religar sync de views.** Redeploy **worker-misc + worker-publish + web**. |
 | 2026-12-21 | popup ZayonOTP no login | Login e `/login/2fa` gravam `session["promo_zayonotp"]`; `GET /dashboard` faz `pop` e renderiza `<dialog id="zo-promo">` dentro do bloco `content` (SPA) com `showModal()` após 700 ms. Aparece 1x por login, nunca no Ver como. `?otp_promo=1` força para conferir. CTA abre `https://zayonotp.com/`. Estilos `.zo-promo` em `dash-v2.css?v=85`. Redeploy **web**. |
@@ -371,9 +372,13 @@ Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 
 ---
 
-### 3.7) PIX planos — WiinPay (2026-12-15; TichuPay legado)
+### 3.7) PIX planos — SyncPay (2026-12-22; WiinPay e TichuPay como reserva)
 
-- **Ativo:** WiinPay se `WIINPAY_API_KEY` setada; senão TichuPay se `TICHUPAY_API_KEY`.
+- **Ativo:** SyncPay se `SYNCPAY_CLIENT_ID` + `SYNCPAY_CLIENT_SECRET`; senão WiinPay se `WIINPAY_API_KEY`; senão TichuPay.
+- SyncPay (`app/billing/syncpay.py`): token `POST /api/partner/v1/auth-token` (1 h, cache em memória + Redis `syncpay:access_token`); `POST /cash-in` → `pix_code` + `identifier` (= `PlanPayment.provider_tx_id`; QR gerado localmente). Sem idempotência: não recriar a cada refresh.
+- Webhook `POST /webhooks/syncpay` (cadastrado na SyncPay com evento `transaction`; botão owner "Webhook SyncPay" no `/admin` chama `/billing/syncpay/webhook-setup` e mostra o token uma vez). Com `SYNCPAY_WEBHOOK_SECRET`: valida `X-SyncPay-Signature` (`t=…,v1=` HMAC-SHA256 de `{t}.{corpo}`, janela 300 s) e libera só com `status=completed` + valor ≥ `amount`. Sem segredo: reconsulta a API antes de liberar.
+- **Armadilha:** a SyncPay permite **no máximo 5 consultas de status por transação** (a 6ª é 429). O poll de `/billing/status` não consulta a cada request: até 3 consultas (PIX com 90 s+, 120 s entre elas) e o webhook sem segredo até 2. Não voltar a reconsultar em todo poll.
+- Com SyncPay configurada, `CHECKOUT_VIA_WHATSAPP` é ignorado (checkout PIX direto).
 - WiinPay: `POST https://api-v2.wiinpay.com.br/payment/create` (api_key no body) → webhook `POST /webhooks/wiinpay?wh=<segredo do PIX>`. O JSON do webhook não libera plano: o servidor reconsulta `GET /payment/list/{paymentId}` com Bearer. `WIINPAY_WEBHOOK_TOKEN` é opcional e, vazio, não autoriza nada. Sem cadastro de webhook no painel WiinPay.
 - TichuPay legado: `/webhooks/tichupay` + HMAC. Conta TichuPay tinha teto ~R$100 — Master/Creator quebravam.
 - Fluxo: checkout → PIX → webhook → libera plano + e-mail ativação se `must_set_password`.

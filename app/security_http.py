@@ -31,6 +31,7 @@ _CSRF_EXEMPT_PREFIXES = (
     "/api/extension/",
     "/webhooks/tichupay",
     "/webhooks/wiinpay",
+    "/webhooks/syncpay",
 )
 
 # Logout e formulários de auth/checkout exigem o token CSRF já emitido na página.

@@ -82,6 +82,12 @@ async def lifespan(app: FastAPI):
                 "WIINPAY_WEBHOOK_TOKEN vazio em produção. "
                 "Isso não autoriza webhook: cada PIX novo exige segredo próprio e reconsulta."
             )
+    if settings.is_production and (settings.syncpay_client_id or "").strip():
+        if not (settings.syncpay_webhook_secret or "").strip():
+            log.error(
+                "SYNCPAY_WEBHOOK_SECRET vazio em produção. "
+                "O webhook vai reconsultar a API (limite de 5 por transação)."
+            )
     yield
 
 

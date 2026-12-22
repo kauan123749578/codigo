@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from app.billing import tichupay, wiinpay
+from app.billing import syncpay, tichupay, wiinpay
 from app.billing.plans import (
     charge_amount,
     extra_account_unit_price,
@@ -43,12 +43,15 @@ _sqlite_payment_lock = threading.Lock()
 _POST_LOGIN_NEXT = "post_login_next"
 
 
+_GATEWAY_ERRORS = (syncpay.SyncPayError, wiinpay.WiinPayError, tichupay.TichuPayError)
+
+
 def _pix_configured() -> bool:
-    return wiinpay.configured() or tichupay.configured()
+    return syncpay.configured() or wiinpay.configured() or tichupay.configured()
 
 
 def _whatsapp_checkout(text: str) -> RedirectResponse | None:
-    if not settings.checkout_via_whatsapp:
+    if not settings.checkout_via_whatsapp or syncpay.configured():
         return None
     phone = "".join(ch for ch in settings.support_whatsapp if ch.isdigit())
     return RedirectResponse(f"https://wa.me/{phone}?text={quote(text, safe='')}", status_code=303)
@@ -61,6 +64,8 @@ def _whatsapp_plan_text(plan_obj, cycle: str, amount: float) -> str:
 
 
 def _active_gateway() -> str:
+    if syncpay.configured():
+        return "syncpay"
     if wiinpay.configured():
         return "wiinpay"
     if tichupay.configured():
@@ -403,14 +408,37 @@ def guest_checkout_destination(request: Request) -> str | None:
     return f"/billing/paid?ext={quote(ext, safe='')}"
 
 
+def _payment_age_sec(payment: PlanPayment) -> float:
+    created = payment.created_at
+    if created is None:
+        return 0.0
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=dt.timezone.utc)
+    return (dt.datetime.now(dt.timezone.utc) - created).total_seconds()
+
+
+def _maybe_consult_gateway(request: Request, db: Session, payment: PlanPayment) -> None:
+    """Contingência quando o webhook atrasa. SyncPay: até 3 consultas espaçadas por PIX."""
+    if payment.paid or not (payment.provider_tx_id or "").strip():
+        return
+    if _active_gateway() == "syncpay":
+        if _payment_age_sec(payment) < 90:
+            return
+        if not syncpay.consult_allowed(payment.id, bucket="poll", limit=3, gap_sec=120):
+            return
+        _confirm_syncpay_payment(request, db, payment)
+    elif wiinpay.configured():
+        _confirm_wiinpay_payment(request, db, payment)
+
+
 def _confirm_pending_payment(request: Request, db: Session, payment: PlanPayment) -> PlanPayment:
-    if payment.paid or not wiinpay.configured() or not (payment.provider_tx_id or "").strip():
+    if payment.paid or not (payment.provider_tx_id or "").strip():
         return payment
     try:
-        _confirm_wiinpay_payment(request, db, payment)
+        _maybe_consult_gateway(request, db, payment)
         db.refresh(payment)
     except Exception:
-        log.exception("wiinpay checkout confirm failed payment=%s", payment.id)
+        log.exception("checkout confirm failed payment=%s", payment.id)
         try:
             db.rollback()
         except Exception:
@@ -512,7 +540,16 @@ def _create_plan_pix(
     cust_email = (guest_email or user.email or "").strip() or f"user{user.id}@zayonflow.local"
     gw = _active_gateway()
 
-    if gw == "wiinpay":
+    if gw == "syncpay":
+        tx = syncpay.create_pix(
+            amount=amount,
+            external_id=external_id,
+            description=desc,
+            customer_name=cust_name,
+            customer_email=cust_email,
+        )
+        dump = syncpay.dumps_safe(tx)
+    elif gw == "wiinpay":
         tx = wiinpay.create_pix(
             amount=amount,
             external_id=external_id,
@@ -743,7 +780,7 @@ def checkout_page(
                     cycle=cycle_n,
                     amount=amount,
                 )
-            except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
+            except _GATEWAY_ERRORS as exc:
                 log.warning("checkout GET create failed user=%s: %s", user.id, exc)
                 error = f"Não foi possível gerar o PIX: {exc}"
         payment = _ensure_payment_qr(db, payment)
@@ -983,7 +1020,7 @@ async def checkout_create(
                 guest_email=guest_email or user.email,
                 guest_name=guest_name or user.display_name,
             )
-        except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
+        except _GATEWAY_ERRORS as exc:
             log.warning("checkout create failed user=%s: %s", user.id, exc)
             error = f"Não foi possível gerar o PIX: {exc}"
 
@@ -1143,7 +1180,7 @@ async def extras_create(
                 cycle=EXTRA_CYCLE,
                 amount=amount,
             )
-        except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
+        except _GATEWAY_ERRORS as exc:
             log.warning("extras PIX failed user=%s: %s", user.id, exc)
             return RedirectResponse("/billing/contas-extras?error=pix", status_code=303)
     if payment and payment.external_id:
@@ -1172,7 +1209,15 @@ def billing_test_pix(
     external_id = f"zf-test-{user.id}-{secrets.token_hex(4)}"
     gw = _active_gateway()
     try:
-        if gw == "wiinpay":
+        if gw == "syncpay":
+            tx = syncpay.create_pix(
+                amount=amt,
+                external_id=external_id,
+                description=f"ZayonFlow teste PIX R${amt:.2f}",
+                customer_name=user.display_name or user.username or "Owner",
+                customer_email=(user.email or "owner@zayonflow.com"),
+            )
+        elif gw == "wiinpay":
             tx = wiinpay.create_pix(
                 amount=amt,
                 external_id=external_id,
@@ -1192,7 +1237,7 @@ def billing_test_pix(
                 product_id="test-pix",
                 product_name="Teste API",
             )
-    except (wiinpay.WiinPayError, tichupay.TichuPayError) as exc:
+    except _GATEWAY_ERRORS as exc:
         return JSONResponse(
             {"ok": False, "error": str(exc), "code": getattr(exc, "code", None), "gateway": gw},
             status_code=502,
@@ -1230,12 +1275,12 @@ def checkout_status(
     if not allowed:
         return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
 
-    if not payment.paid and wiinpay.configured() and (payment.provider_tx_id or "").strip():
+    if not payment.paid and (payment.provider_tx_id or "").strip():
         try:
-            _confirm_wiinpay_payment(request, db, payment)
+            _maybe_consult_gateway(request, db, payment)
             db.refresh(payment)
         except Exception:
-            log.exception("wiinpay status confirm failed payment=%s", payment.id)
+            log.exception("status confirm failed payment=%s", payment.id)
             try:
                 db.rollback()
             except Exception:
@@ -1492,6 +1537,154 @@ async def wiinpay_webhook(request: Request, db: Session = Depends(get_db)):
     if result == "amount_missing":
         return _reject_webhook(request, gateway="wiinpay", reason="consult_amount_missing", status=503)
     return JSONResponse({"ok": True})
+
+
+_SYNCPAY_DEAD_STATUSES = frozenset({"failed", "refused", "med", "refunded"})
+
+
+def _confirm_syncpay_payment(request: Request, db: Session, payment: PlanPayment) -> str:
+    """Consulta GET /transaction e ativa só com status completed e valor cheio."""
+    if payment.paid:
+        return "already"
+    ident = (payment.provider_tx_id or "").strip()
+    if not ident:
+        return "unavailable"
+    try:
+        snap = syncpay.fetch_transaction(ident)
+    except syncpay.SyncPayError as exc:
+        log.warning("syncpay consult failed payment=%s http=%s", payment.id, getattr(exc, "status", None))
+        return "unavailable"
+    return _apply_syncpay_status(
+        request, db, payment, status=snap["status"], amount=snap["amount"], currency=snap["currency"]
+    )
+
+
+def _apply_syncpay_status(
+    request: Request,
+    db: Session,
+    payment: PlanPayment,
+    *,
+    status: str,
+    amount: object,
+    currency: str,
+) -> str:
+    if payment.paid:
+        return "already"
+    if status in _SYNCPAY_DEAD_STATUSES:
+        _mark_payment_status(db, payment, status)
+        return "unpaid"
+    if not syncpay.is_paid(status):
+        return "unpaid"
+    confirmed = _as_money(amount)
+    expected = _as_money(payment.amount)
+    if confirmed is None or expected is None:
+        return "amount_missing"
+    if not _order_matches(payment, external_id="", currency=currency, product=""):
+        _mark_payment_status(db, payment, "order_mismatch")
+        log.warning("syncpay order mismatch payment=%s", payment.id)
+        return "mismatch"
+    if confirmed < expected:
+        _mark_payment_status(db, payment, "amount_mismatch")
+        log.warning("syncpay amount mismatch payment=%s", payment.id)
+        return "mismatch"
+    _finalize_paid_payment(request, db, payment, tx_id=payment.provider_tx_id, source="syncpay")
+    return "activated"
+
+
+def _syncpay_event_seen(event_id: str) -> bool:
+    client = syncpay._redis()
+    if client is None or not event_id:
+        return False
+    try:
+        return bool(client.exists(f"syncpay:evt:{event_id}"))
+    except Exception:
+        return False
+
+
+def _syncpay_event_done(event_id: str) -> None:
+    client = syncpay._redis()
+    if client is None or not event_id:
+        return
+    try:
+        client.set(f"syncpay:evt:{event_id}", "1", ex=3 * 86400)
+    except Exception:
+        pass
+
+
+@router.post("/webhooks/syncpay")
+async def syncpay_webhook(request: Request, db: Session = Depends(get_db)):
+    raw = await request.body()
+    secret = (settings.syncpay_webhook_secret or "").strip()
+    signed = False
+    if secret:
+        if not syncpay.verify_signature(raw, request.headers.get("x-syncpay-signature"), secret):
+            return _reject_webhook(request, gateway="syncpay", reason="bad_signature", status=401)
+        signed = True
+
+    try:
+        body = json.loads(raw.decode("utf-8") or "{}")
+    except Exception:
+        return _reject_webhook(request, gateway="syncpay", reason="bad_json", status=400)
+    if not isinstance(body, dict):
+        return _reject_webhook(request, gateway="syncpay", reason="bad_payload", status=400)
+
+    evt = syncpay.parse_transaction_event(body)
+    if evt["event_id"] and _syncpay_event_seen(evt["event_id"]):
+        return JSONResponse({"ok": True})
+    if not evt["reference_id"]:
+        return JSONResponse({"ok": True})
+
+    payment = db.scalar(select(PlanPayment).where(PlanPayment.provider_tx_id == evt["reference_id"]))
+    if payment is None:
+        log.info("syncpay webhook ignored ip=%s reason=unknown_payment", client_ip(request) or "-")
+        _syncpay_event_done(evt["event_id"])
+        return JSONResponse({"ok": True})
+    if payment.paid:
+        _syncpay_event_done(evt["event_id"])
+        return JSONResponse({"ok": True})
+
+    if signed:
+        result = _apply_syncpay_status(
+            request, db, payment, status=evt["status"], amount=evt["amount"], currency=evt["currency"]
+        )
+    elif syncpay.is_paid(evt["status"]):
+        # Sem segredo cadastrado o corpo não é confiável: confirma na API antes de liberar.
+        if not syncpay.consult_allowed(payment.id, bucket="hook", limit=2, gap_sec=20):
+            return JSONResponse({"ok": False}, status_code=503)
+        result = _confirm_syncpay_payment(request, db, payment)
+    else:
+        result = "unpaid"
+
+    if result in ("unavailable", "amount_missing"):
+        return _reject_webhook(request, gateway="syncpay", reason=result, status=503)
+    _syncpay_event_done(evt["event_id"])
+    return JSONResponse({"ok": True})
+
+
+@router.post("/billing/syncpay/webhook-setup")
+def syncpay_webhook_setup(
+    request: Request,
+    user: User = Depends(get_auth_user),
+):
+    """Owner: cadastra o webhook `transaction` na SyncPay e devolve o segredo (só aparece agora)."""
+    if not bool(getattr(user, "is_owner", False)):
+        return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
+    if not syncpay.configured():
+        return JSONResponse({"ok": False, "error": "syncpay_not_configured"}, status_code=503)
+    url = f"{_public_base(request)}/webhooks/syncpay"
+    try:
+        data = syncpay.create_webhook(url)
+    except syncpay.SyncPayError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
+    return JSONResponse(
+        {
+            "ok": True,
+            "url": url,
+            "token": data.get("token"),
+            "note": "Coloque o token na variável SYNCPAY_WEBHOOK_SECRET do Railway.",
+        },
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def _tichu_signed_amount(body: dict) -> object:

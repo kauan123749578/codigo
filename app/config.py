@@ -130,6 +130,13 @@ class Settings(BaseSettings):
     email_from: str = ""  # ex.: ZayonFlow <onboarding@seu-dominio.com>
     app_base_url: str = ""  # ex.: https://zayonflow.com (links nos e-mails)
 
+    # SyncPay (PIX planos, prioridade sobre WiinPay) — https://docs.syncpayments.com.br
+    syncpay_client_id: str = ""
+    syncpay_client_secret: str = ""
+    syncpay_base_url: str = "https://api.syncpayments.com.br"
+    # Token do webhook `transaction` (HMAC). Mostrado uma vez ao cadastrar o webhook.
+    syncpay_webhook_secret: str = ""
+
     # WiinPay (PIX planos) — https://api-v2.wiinpay.com.br
     wiinpay_api_key: str = ""
     wiinpay_base_url: str = "https://api-v2.wiinpay.com.br"
@@ -146,6 +153,7 @@ class Settings(BaseSettings):
     tichupay_base_url: str = "https://tichupay.com"
 
     # Sem gateway que aceite valores altos: planos pagos e contas extras vão para o WhatsApp.
+    # Ignorado quando a SyncPay está configurada.
     checkout_via_whatsapp: bool = True
     support_whatsapp: str = "5511960453298"
 
