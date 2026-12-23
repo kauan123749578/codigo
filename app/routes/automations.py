@@ -1803,10 +1803,13 @@ async def upload_reel_batch(
         }
 
     # Lock na linha: vários uploads ao mesmo tempo não sobrescrevem a playlist.
+    # populate_existing: `a` já está no identity map com a playlist de antes do
+    # lock; sem isso cada upload paralelo grava por cima dos outros.
     locked = db.execute(
         select(Automation)
         .where(Automation.id == automation_id, Automation.user_id == user.id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one()
     existing = parse_videos_json(locked.videos_json)
     existing.extend(new_entries)
@@ -1947,6 +1950,7 @@ async def register_direct_uploads(
         select(Automation)
         .where(Automation.id == automation_id, Automation.user_id == user.id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one()
     existing = parse_videos_json(locked.videos_json)
     # O navegador repete o registro se a resposta se perder: não duplicar.

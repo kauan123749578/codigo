@@ -1,0 +1,74 @@
+"""Upload paralelo de Reels não pode apagar vídeos gravados por outro request."""
+from __future__ import annotations
+
+import secrets
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.routes import automations as automations_routes
+from app.security import hash_password
+from app.utils.automation_videos import parse_videos_json, videos_to_json
+from core.database import SessionLocal, init_db
+from models.models import Automation, User
+
+
+def _csrf(client) -> str:
+    html = client.get("/login").text
+    marker = 'name="csrf_token" value="'
+    start = html.find(marker) + len(marker)
+    return html[start:html.find('"', start)]
+
+
+def test_parallel_upload_keeps_video_saved_by_other_request(monkeypatch):
+    init_db()
+    db = SessionLocal()
+    try:
+        user = User(username=f"race_{secrets.token_hex(3)}", password_hash=hash_password("x"), plan_id="pro", is_active=True)
+        db.add(user)
+        db.commit()
+        auto = Automation(
+            user_id=user.id,
+            name="race",
+            content_type="reel",
+            video_key="",
+            video_original_name="0 vídeos",
+            videos_json=videos_to_json([]),
+            status="paused",
+        )
+        db.add(auto)
+        db.commit()
+        auto_id = auto.id
+        db.expunge(user)
+    finally:
+        db.close()
+
+    def _save(storage, files, **kw):
+        other = SessionLocal()
+        try:
+            row = other.get(Automation, auto_id)
+            row.videos_json = videos_to_json([{"video_key": "videos/outro.mp4", "video_original_name": "outro.mp4"}])
+            other.commit()
+        finally:
+            other.close()
+        return [{"video_key": "videos/este.mp4", "video_original_name": "este.mp4"}], []
+
+    monkeypatch.setattr(automations_routes, "_save_uploaded_videos", _save)
+    app.dependency_overrides[automations_routes.get_current_user] = lambda: user
+    try:
+        with TestClient(app) as client:
+            r = client.post(
+                f"/automations/{auto_id}/upload-batch",
+                files={"videos": ("este.mp4", b"x" * 10, "video/mp4")},
+                headers={"X-CSRF-Token": _csrf(client)},
+            )
+    finally:
+        app.dependency_overrides.pop(automations_routes.get_current_user, None)
+    assert r.status_code == 200, r.text
+
+    db = SessionLocal()
+    try:
+        keys = [e["video_key"] for e in parse_videos_json(db.get(Automation, auto_id).videos_json)]
+    finally:
+        db.close()
+    assert keys == ["videos/outro.mp4", "videos/este.mp4"]
