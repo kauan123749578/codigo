@@ -1943,7 +1943,13 @@ async def register_direct_uploads(
         .with_for_update()
     ).scalar_one()
     existing = parse_videos_json(locked.videos_json)
+    # O navegador repete o registro se a resposta se perder: não duplicar.
+    known = {e.get("video_key") for e in existing}
+    new_entries = [e for e in new_entries if e["video_key"] not in known]
     existing.extend(new_entries)
+    if not existing:
+        db.commit()
+        return {"ok": True, "saved": 0, "total": 0}
     locked.videos_json = videos_to_json(existing)
     locked.video_key = existing[0]["video_key"]
     locked.video_original_name = (

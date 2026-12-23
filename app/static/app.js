@@ -3591,102 +3591,158 @@
     }
   }
 
-  async function uploadDirectToR2(automationId, files, onProgress, serverFallback) {
+  const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function postVideoViaServer(automationId, file) {
+    let lastError;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const data = new FormData();
+      data.append("videos", file);
+      let res;
+      try {
+        res = await fetch(`/automations/${automationId}/upload-batch`, {
+          method: "POST",
+          body: data,
+          headers: { "X-Requested-With": "fetch" },
+        });
+      } catch (err) {
+        lastError = new Error("Conexão caiu");
+        if (attempt < 3) await sleepMs(attempt * 1500);
+        continue;
+      }
+      const payload = await res.json().catch(() => ({}));
+      if (res.ok && !payload.error) return payload;
+      lastError = new Error(payload.error || `Servidor respondeu HTTP ${res.status}`);
+      // 4xx (limite de mídias, arquivo inválido) não melhora tentando de novo.
+      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+        lastError.fatal = true;
+        throw lastError;
+      }
+      if (attempt < 3) await sleepMs(attempt * 1500);
+    }
+    throw lastError || new Error("Falha ao enviar pelo servidor");
+  }
+
+  /** Envia todos os vídeos; um que falha não derruba os outros. */
+  async function uploadReelFiles(automationId, files, onProgress) {
+    const failed = [];
+    let total = 0;
+    let done = 0;
+    const tick = () => { done += 1; if (onProgress) onProgress(done, files.length); };
+
+    async function viaServer(list) {
+      let next = 0;
+      let fatal = null;
+      const workers = Array.from({ length: Math.min(3, list.length) }, async () => {
+        while (next < list.length && !fatal) {
+          const file = list[next];
+          next += 1;
+          try {
+            const result = await postVideoViaServer(automationId, file);
+            total = result.total || total;
+          } catch (err) {
+            failed.push({ name: file.name, error: err.message });
+            if (err.fatal) fatal = err;
+          }
+          tick();
+        }
+      });
+      await Promise.all(workers);
+      if (fatal) {
+        list.slice(next).forEach((f) => failed.push({ name: f.name, error: fatal.message }));
+      }
+    }
+
     const presignResponse = await fetchStep("preparar envio dos vídeos", `/automations/${automationId}/direct-upload-urls`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Requested-With": "fetch",
-      },
+      headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
       body: JSON.stringify({
-        files: files.map((file) => ({
-          name: file.name,
-          size: file.size,
-          type: file.type,
-        })),
+        files: files.map((file) => ({ name: file.name, size: file.size, type: file.type })),
       }),
     });
     const presign = await presignResponse.json().catch(() => ({}));
-    if (presignResponse.status === 409 && presign.fallback && serverFallback) {
-      return serverFallback();
+    if (presignResponse.status === 409 && presign.fallback) {
+      await viaServer(files);
+      return { total, failed, saved: files.length - failed.length };
     }
     if (!presignResponse.ok || presign.error || !Array.isArray(presign.uploads)) {
-      throw new Error(presign.error || "Não foi possível preparar o upload direto ao R2.");
+      throw new Error(presign.error || "Não foi possível preparar o upload dos vídeos.");
     }
 
-    let nextIndex = 0;
-    let done = 0;
-    async function putWithRetry(upload, file) {
-      let lastError;
-      for (let attempt = 1; attempt <= 3; attempt += 1) {
-        try {
-          const response = await fetch(upload.url, {
-            method: "PUT",
-            headers: { "Content-Type": upload.content_type },
-            body: file,
-          });
-          if (response.ok) return;
-          lastError = new Error(`R2 respondeu HTTP ${response.status}`);
-        } catch (err) {
-          lastError = err;
-          lastError.network = true;
-        }
-        if (attempt < 3) {
-          await new Promise((resolve) => setTimeout(resolve, attempt * 700));
-        }
-      }
-      throw lastError || new Error(`Falha ao enviar ${file.name} ao R2.`);
-    }
-
-    let aborted = false;
-    const workers = Array.from(
-      { length: Math.min(directUploadConcurrency, files.length) },
-      async () => {
-        while (nextIndex < files.length && !aborted) {
-          const index = nextIndex;
-          nextIndex += 1;
+    const okIndexes = [];
+    const retryList = [];
+    let next = 0;
+    const workers = Array.from({ length: Math.min(directUploadConcurrency, files.length) }, async () => {
+      while (next < files.length) {
+        const index = next;
+        next += 1;
+        const upload = presign.uploads[index];
+        let ok = false;
+        for (let attempt = 1; attempt <= 4 && !ok; attempt += 1) {
           try {
-            await putWithRetry(presign.uploads[index], files[index]);
-          } catch (err) {
-            aborted = true;
-            throw err;
+            const response = await fetch(upload.url, {
+              method: "PUT",
+              headers: { "Content-Type": upload.content_type },
+              body: files[index],
+            });
+            ok = response.ok;
+          } catch (_) {
+            ok = false;
           }
-          done += 1;
-          if (onProgress) onProgress(done, files.length);
+          if (!ok && attempt < 4) await sleepMs(attempt * 1000);
+        }
+        if (ok) {
+          okIndexes.push(index);
+          tick();
+        } else {
+          retryList.push(files[index]);
         }
       }
-    );
-    try {
-      await Promise.all(workers);
-    } catch (err) {
-      if (err && err.network && serverFallback) {
-        return serverFallback();
+    });
+    await Promise.all(workers);
+
+    okIndexes.sort((a, b) => a - b);
+    if (okIndexes.length) {
+      const body = JSON.stringify({
+        uploads: okIndexes.map((i) => ({ key: presign.uploads[i].key, name: presign.uploads[i].name })),
+      });
+      let registered = null;
+      for (let attempt = 1; attempt <= 3 && !registered; attempt += 1) {
+        let res = null;
+        try {
+          res = await fetch(`/automations/${automationId}/register-direct-uploads`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
+            body,
+          });
+        } catch (_) {
+          res = null;
+        }
+        if (res) {
+          const j = await res.json().catch(() => ({}));
+          if (res.ok && !j.error) {
+            registered = j;
+            break;
+          }
+          if (res.status >= 400 && res.status < 500) {
+            throw new Error(j.error || "Não foi possível registrar os vídeos.");
+          }
+        }
+        if (attempt < 3) await sleepMs(attempt * 1500);
       }
-      throw new Error(
-        err && err.network
-          ? "Conexão caiu enviando os vídeos ao armazenamento. Tente de novo."
-          : (err && err.message) || "Falha ao enviar vídeos."
-      );
+      if (!registered) throw new Error("Os vídeos subiram, mas a conexão caiu ao registrar a playlist. Tente de novo.");
+      total = registered.total || total;
     }
 
-    const registerResponse = await fetchStep("registrar vídeos na playlist", `/automations/${automationId}/register-direct-uploads`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Requested-With": "fetch",
-      },
-      body: JSON.stringify({
-        uploads: presign.uploads.map((upload) => ({
-          key: upload.key,
-          name: upload.name,
-        })),
-      }),
-    });
-    const registered = await registerResponse.json().catch(() => ({}));
-    if (!registerResponse.ok || registered.error) {
-      throw new Error(registered.error || "Vídeos chegaram ao R2, mas não foi possível registrar a playlist.");
-    }
-    return registered.total || files.length;
+    if (retryList.length) await viaServer(retryList);
+    return { total, failed, saved: files.length - failed.length };
+  }
+
+  function uploadFailureText(result, totalFiles) {
+    const names = result.failed.slice(0, 8).map((f) => "• " + f.name).join("\n");
+    const more = result.failed.length > 8 ? `\n… e mais ${result.failed.length - 8}` : "";
+    const reason = result.failed[0] ? `\n\nMotivo: ${result.failed[0].error}` : "";
+    return `Subiram ${result.saved} de ${totalFiles} vídeos. Estes não subiram:\n${names}${more}${reason}\n\nAdicione os que faltaram pela tela Editar da automação.`;
   }
 
   function initAutomationForm() {
@@ -3710,8 +3766,6 @@
       parseInt(form.dataset.reelVideosLimit || "150", 10) || 150
     );
     const maxReelFiles = Math.min(150, reelVideosRemaining || 0);
-    // Fallback local: no R2, o navegador envia direto sem passar pela Railway.
-    const reelUploadConcurrency = 4;
 
     function filesTotalMb(files) {
       return Math.round(files.reduce((s, f) => s + f.size, 0) / 1024 / 1024 * 10) / 10;
@@ -3734,29 +3788,6 @@
         throw new Error(payload.error || "Falha no envio. Tente novamente.");
       }
       return payload;
-    }
-
-    async function uploadFilesInParallel(automationId, files, onProgress) {
-      let nextIndex = 0;
-      let done = 0;
-      let total = 0;
-      const workers = Array.from(
-        { length: Math.min(reelUploadConcurrency, files.length) },
-        async () => {
-          while (nextIndex < files.length) {
-            const i = nextIndex;
-            nextIndex += 1;
-            const data = new FormData();
-            data.append("videos", files[i]);
-            const result = await postForm(`/automations/${automationId}/upload-batch`, data, "enviar vídeo pelo servidor");
-            done += 1;
-            total = result.total || total + 1;
-            if (onProgress) onProgress(done, files.length, total);
-          }
-        }
-      );
-      await Promise.all(workers);
-      return total;
     }
 
     function draftFormData() {
@@ -3808,15 +3839,19 @@
       setSubmitState(true, "Criando rascunho…");
       const draft = await postForm("/automations/new/reel-draft", draftFormData(), "criar rascunho da automação");
       const automationId = draft.automation_id;
-      await uploadDirectToR2(automationId, files, (done, totalFiles) => {
+      const result = await uploadReelFiles(automationId, files, (done, totalFiles) => {
         setSubmitState(true, `Enviando vídeos: ${done}/${totalFiles}…`);
         if (videoName) {
           videoName.textContent = `Enviando vídeos: ${done}/${totalFiles}`;
           videoName.style.color = "var(--green, #22c55e)";
         }
-      }, () => uploadFilesInParallel(automationId, files, (done, totalFiles) => {
-        setSubmitState(true, `Enviando ${done}/${totalFiles} pelo servidor…`);
-      }));
+      });
+      if (!result.saved) {
+        throw new Error(uploadFailureText(result, files.length));
+      }
+      if (result.failed.length) {
+        alert(uploadFailureText(result, files.length));
+      }
       setSubmitState(true, "Finalizando rascunho…");
       let finished;
       try {
@@ -4036,19 +4071,6 @@
 
     const videoExt = /\.(mp4|mov|webm|m4v|mkv)$/i;
 
-    async function postForm(url, data, label) {
-      const res = await fetchStep(label || "enviar formulário", url, {
-        method: "POST",
-        body: data,
-        headers: { "X-Requested-With": "fetch" },
-      });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok || payload.error) {
-        throw new Error(payload.error || "Falha no envio. Tente novamente.");
-      }
-      return payload;
-    }
-
     forms.forEach((form) => {
       const input = form.querySelector("[data-playlist-upload-input]");
       const button = form.querySelector("[data-playlist-upload-button]");
@@ -4094,39 +4116,16 @@
           button.textContent = "Enviando…";
         }
         try {
-          const serverFallback = async () => {
-            let nextIndex = 0;
-            let done = 0;
-            let fallbackTotal = 0;
-            const workers = Array.from(
-              { length: Math.min(4, files.length) },
-              async () => {
-                while (nextIndex < files.length) {
-                  const i = nextIndex;
-                  nextIndex += 1;
-                  const data = new FormData();
-                  data.append("videos", files[i]);
-                  const result = await postForm(`/automations/${automationId}/upload-batch`, data, "enviar vídeo pelo servidor");
-                  done += 1;
-                  fallbackTotal = result.total || fallbackTotal + 1;
-                  if (statusEl) statusEl.textContent = `Enviando ${done}/${files.length} pelo servidor…`;
-                  if (button) button.textContent = `Enviando ${done}/${files.length}…`;
-                }
-              }
-            );
-            await Promise.all(workers);
-            return fallbackTotal;
-          };
-          const total = await uploadDirectToR2(
-            automationId,
-            files,
-            (done, count) => {
-              if (statusEl) statusEl.textContent = `Direto ao R2: ${done}/${count}…`;
-              if (button) button.textContent = `Enviando ${done}/${count}…`;
-            },
-            serverFallback
-          );
-          if (statusEl) statusEl.textContent = `${files.length} vídeo(s) adicionados. Total na playlist: ${total}.`;
+          const result = await uploadReelFiles(automationId, files, (done, count) => {
+            if (statusEl) statusEl.textContent = `Enviando ${done}/${count}…`;
+            if (button) button.textContent = `Enviando ${done}/${count}…`;
+          });
+          if (result.failed.length) {
+            alert(uploadFailureText(result, files.length));
+          }
+          if (!result.saved) throw new Error("Nenhum vídeo foi adicionado.");
+          const total = result.total;
+          if (statusEl) statusEl.textContent = `${result.saved} vídeo(s) adicionados. Total na playlist: ${total}.`;
           window.location.href = `/automations?ok=videos_added&n=${total}`;
         } catch (err) {
           alert(err?.message || "Falha ao adicionar vídeos.");
