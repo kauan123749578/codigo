@@ -154,6 +154,7 @@
       font-size: 15px;
     }
     .ck-login input:focus { outline: 1px solid rgba(255,255,255,0.35); }
+    [hidden] { display: none !important; }
     .pay-tabs { display: flex; gap: 6px; margin-bottom: 16px; padding: 4px; border: 1px solid var(--bd); border-radius: 12px; }
     .pay-tab {
       flex: 1; padding: 10px; border: 0; border-radius: 9px; background: transparent;
@@ -321,6 +322,8 @@
             const panes = { pix: document.getElementById("pay-pix"), card: document.getElementById("pay-card") };
             let pendingToken = "";
             let busy = false;
+            let embedReady = false;
+            let readyTimer = 0;
 
             function setMsg(text, cls) {
               cardMsg.className = "card-msg" + (cls ? " " + cls : "");
@@ -337,7 +340,15 @@
                 document.querySelectorAll("[data-pay-tab]").forEach((b) => b.classList.toggle("is-active", b === btn));
                 panes.pix.hidden = tab !== "pix";
                 panes.card.hidden = tab !== "card";
-                if (tab === "card" && !embed.src) embed.src = embed.dataset.src;
+                if (wait) wait.hidden = tab !== "pix";
+                if (tab === "card" && !embed.src) {
+                  embed.src = embed.dataset.src;
+                  readyTimer = setTimeout(() => {
+                    if (embedReady) return;
+                    embed.hidden = true;
+                    setMsg("Pagamento no cartão indisponível no momento. Use o PIX.", "is-err");
+                  }, 10000);
+                }
               });
             });
             cpfIn.addEventListener("input", () => {
@@ -413,6 +424,11 @@
               if (event.source !== embed.contentWindow) return;
               const data = event.data;
               if (!data || data.source !== "syncpay-embed") return;
+              if (data.type === "ready") {
+                embedReady = true;
+                clearTimeout(readyTimer);
+                embed.hidden = false;
+              }
               if (data.type === "resize" && data.height) embed.style.height = data.height + "px";
               if (data.type === "token" && data.token) { pendingToken = String(data.token); submitCard(); }
               if (data.type === "error") {

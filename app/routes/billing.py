@@ -338,7 +338,10 @@ def _checkout_ctx(
         and syncpay.card_configured()
         and amount >= 1
     ):
-        card_embed = syncpay.card_embed_url(amount, _public_base(request))
+        origin = _public_base(request)
+        if origin.startswith("http://") and settings.is_production:
+            origin = "https://" + origin[len("http://"):]
+        card_embed = syncpay.card_embed_url(amount, origin)
     return {
         "request": request,
         "csrf_token": request.session.get("csrf_token", ""),
