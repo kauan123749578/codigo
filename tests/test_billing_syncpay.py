@@ -141,6 +141,92 @@ def test_syncpay_skips_whatsapp_checkout(client):
     assert not r.headers.get("location", "").startswith("https://wa.me/")
 
 
+def test_valid_cpf():
+    assert syncpay.valid_cpf("529.982.247-25") == "52998224725"
+    assert syncpay.valid_cpf("111.111.111-11") == ""
+    assert syncpay.valid_cpf("52998224724") == ""
+
+
+def _csrf(client) -> str:
+    html = client.get("/login").text
+    marker = 'name="csrf_token" value="'
+    start = html.find(marker) + len(marker)
+    return html[start:html.find('"', start)]
+
+
+def _as_owner_of(payment_id: int):
+    from app.deps import maybe_auth_user
+
+    db = SessionLocal()
+    try:
+        p = db.get(PlanPayment, payment_id)
+        p.pix_copia_cola = "000201pix-pytest"
+        db.commit()
+        u = db.get(User, p.user_id)
+        db.expunge(u)
+        ext = p.external_id
+    finally:
+        db.close()
+    app.dependency_overrides[maybe_auth_user] = lambda: u
+    return ext
+
+
+def test_card_charge_uses_saved_amount_and_webhook_activates(client, monkeypatch):
+    from app.deps import maybe_auth_user
+
+    monkeypatch.setattr(settings, "syncpay_public_key", "pk_live_pytest")
+    seen = {}
+
+    def _charge(**kw):
+        seen.update(kw)
+        return "card-tx-" + secrets.token_hex(4)
+
+    monkeypatch.setattr(syncpay, "charge_card", _charge)
+    pid, _ident = _payment("10.00")
+    ext = _as_owner_of(pid)
+    try:
+        r = client.post(
+            "/billing/card",
+            json={"ext": ext, "token": "card_token.x", "cpf": "529.982.247-25", "installments": 3, "amount": 0.01},
+            headers={"X-CSRF-Token": _csrf(client)},
+        )
+    finally:
+        app.dependency_overrides.pop(maybe_auth_user, None)
+    assert r.status_code == 200, r.text
+    card_ext = r.json()["ext"]
+    assert seen["amount"] == 10.0 and seen["cpf"] == "52998224725" and seen["installments"] == 3
+
+    db = SessionLocal()
+    try:
+        card = db.scalar(__import__("sqlalchemy").select(PlanPayment).where(PlanPayment.external_id == card_ext))
+        card_id, tx = card.id, card.provider_tx_id
+    finally:
+        db.close()
+    assert _post(client, _event(tx, amount=10.9)).status_code == 200
+    assert _state(card_id)[0] is True
+
+
+def test_card_rejects_bad_cpf(client, monkeypatch):
+    from app.deps import maybe_auth_user
+
+    monkeypatch.setattr(settings, "syncpay_public_key", "pk_live_pytest")
+    monkeypatch.setattr(syncpay, "charge_card", lambda **kw: pytest.fail("não deveria cobrar"))
+    pid, _ident = _payment()
+    ext = _as_owner_of(pid)
+    try:
+        page = client.get(f"/billing/checkout?ext={ext}")
+        assert page.status_code == 200
+        assert "https://app.syncpayments.com.br/embed/pk_live_pytest?amount=1000&amp;parent_origin=" in page.text
+        r = client.post(
+            "/billing/card",
+            json={"ext": ext, "token": "card_token.x", "cpf": "123"},
+            headers={"X-CSRF-Token": _csrf(client)},
+        )
+    finally:
+        app.dependency_overrides.pop(maybe_auth_user, None)
+    assert r.status_code == 400
+
+
 def test_verify_signature_rejects_missing_parts():
     assert not syncpay.verify_signature(b"{}", None, FAKE_SECRET)
     assert not syncpay.verify_signature(b"{}", "t=abc,v1=00", FAKE_SECRET)

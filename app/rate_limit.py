@@ -16,6 +16,8 @@ _TWOFA_MAX = 5
 _TWOFA_WINDOW_SEC = 600
 _CHECKOUT_MAX = 8
 _CHECKOUT_WINDOW_SEC = 3600
+_CARD_MAX = 6
+_CARD_WINDOW_SEC = 3600
 
 
 def _redis() -> Any | None:
@@ -74,6 +76,9 @@ def check_auth_rate_limit(
     elif action == "checkout":
         key = f"auth:rl:checkout:{ip}"
         limit, window = _CHECKOUT_MAX, _CHECKOUT_WINDOW_SEC
+    elif action == "card":
+        key = f"auth:rl:card:{ip}"
+        limit, window = _CARD_MAX, _CARD_WINDOW_SEC
     else:
         key = f"auth:rl:register:{ip}"
         limit, window = _REGISTER_MAX, _REGISTER_WINDOW_SEC

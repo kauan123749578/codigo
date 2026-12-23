@@ -186,6 +186,95 @@ def create_pix(
     }
 
 
+EMBED_ORIGIN = "https://app.syncpayments.com.br"
+
+
+def card_configured() -> bool:
+    return configured() and bool((settings.syncpay_public_key or "").strip())
+
+
+def card_embed_url(amount: float, parent_origin: str) -> str:
+    cents = int(round(float(amount) * 100))
+    pk = quote((settings.syncpay_public_key or "").strip(), safe="")
+    return f"{EMBED_ORIGIN}/embed/{pk}?amount={cents}&parent_origin={quote(parent_origin, safe=':/')}"
+
+
+def valid_cpf(raw: str) -> str:
+    """Só dígitos se o CPF for válido; senão string vazia."""
+    digits = "".join(ch for ch in str(raw or "") if ch.isdigit())
+    if len(digits) != 11 or digits == digits[0] * 11:
+        return ""
+    for size in (9, 10):
+        total = sum(int(digits[i]) * (size + 1 - i) for i in range(size))
+        check = (total * 10) % 11 % 10
+        if check != int(digits[size]):
+            return ""
+    return digits
+
+
+_CARD_ERRORS = {
+    403: "Cartão recusado pela análise antifraude. Tente outro cartão ou pague no PIX.",
+    409: "Este cartão já foi usado nesta tentativa. Preencha o cartão de novo.",
+    422: "Pagamento recusado. Confira os dados do cartão ou tente outro.",
+    429: "Muitas tentativas. Aguarde um minuto e tente de novo.",
+}
+
+
+def charge_card(
+    *,
+    amount: float,
+    installments: int,
+    card_token: str,
+    customer_name: str,
+    customer_email: str,
+    cpf: str,
+    ip: str,
+    user_agent: str,
+    page_url: str,
+    metadata: dict[str, Any],
+) -> Optional[str]:
+    """POST /credit-card. Devolve `transaction_id` (pode ser None: aguardar o webhook).
+
+    `200` só quer dizer cobrança submetida. Nunca retentar depois de um `200` ou `500`.
+    """
+    token = (card_token or "").strip()
+    if not token.startswith(("card_token.", "apple_pay_token.")):
+        raise SyncPayError("Token de cartão inválido", code="BAD_TOKEN")
+    inst = 1 if token.startswith("apple_pay_token.") else max(1, min(12, int(installments or 1)))
+    payload: dict[str, Any] = {
+        "amount": round(float(amount), 2),
+        "installments": inst,
+        "description": "ZayonFlow",
+        "card": {"token": token},
+        "client": {
+            "name": ((customer_name or "").strip() or "Cliente ZayonFlow")[:120],
+            "email": ((customer_email or "").strip() or "cliente@zayonflow.com")[:180],
+            "document": {"type": "cpf", "number": cpf},
+        },
+        "device": {
+            "ip": ip,
+            "user_agent": (user_agent or "unknown")[:500],
+            "page_url": page_url,
+            "metadata": metadata or {"source": "zayonflow"},
+        },
+    }
+    resp = _request("POST", "/credit-card", json_body=payload)
+    data = _json(resp)
+    if resp.status_code == 200:
+        inner = data.get("data") if isinstance(data.get("data"), dict) else data
+        tx = str(inner.get("transaction_id") or "").strip()
+        return tx or None
+    log.warning("syncpay credit-card failed status=%s", resp.status_code)
+    if resp.status_code >= 500:
+        raise SyncPayError(
+            "A SyncPay não respondeu a tempo. Não pague de novo: aguarde alguns minutos.",
+            code="CARD_UNKNOWN",
+            status=resp.status_code,
+        )
+    msg = _CARD_ERRORS.get(resp.status_code) or "Não foi possível cobrar no cartão."
+    raise SyncPayError(msg, code="CARD_FAILED", status=resp.status_code)
+
+
 def fetch_transaction(identifier: str) -> dict[str, Any]:
     """GET /transaction/{identifier} → {status, amount, currency, reference_id}.
 

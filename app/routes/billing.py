@@ -328,9 +328,22 @@ def _checkout_ctx(
     await_activation: bool = False,
     plans_url: str = "/#planos",
 ) -> dict:
+    card_embed = ""
+    ext = str(getattr(payment, "external_id", "") or "")
+    if (
+        payment is not None
+        and not demo_mode
+        and ext
+        and not ext.startswith("demo-")
+        and syncpay.card_configured()
+        and amount >= 1
+    ):
+        card_embed = syncpay.card_embed_url(amount, _public_base(request))
     return {
         "request": request,
         "csrf_token": request.session.get("csrf_token", ""),
+        "card_embed": card_embed,
+        "card_origin": syncpay.EMBED_ORIGIN,
         "plan": plan_obj,
         "cycle": cycle,
         "amount": amount,
@@ -392,7 +405,7 @@ def _guest_session_payment(request: Request, db: Session) -> PlanPayment | None:
         if not ext or ext.startswith("demo-"):
             continue
         payment = db.scalar(select(PlanPayment).where(PlanPayment.external_id == ext))
-        if payment is not None:
+        if payment is not None and (payment.paid or payment.pix_copia_cola):
             return payment
     return None
 
@@ -1255,6 +1268,100 @@ def billing_test_pix(
             "note": "PIX de teste — pagamento NÃO libera plano automaticamente",
         }
     )
+
+
+@router.post("/billing/card")
+async def checkout_card(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(maybe_auth_user),
+):
+    """Cobra no cartão com o token do iFrame SyncPay. Valor sempre do PIX salvo, nunca do navegador."""
+    if not syncpay.card_configured():
+        return JSONResponse({"ok": False, "error": "Cartão indisponível."}, status_code=503)
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return JSONResponse({"ok": False, "error": "Pedido inválido."}, status_code=400)
+
+    external_id = str(body.get("ext") or "").strip()
+    base = db.scalar(select(PlanPayment).where(PlanPayment.external_id == external_id)) if external_id else None
+    if base is None:
+        return JSONResponse({"ok": False, "error": "Pagamento não encontrado."}, status_code=404)
+    owns = (user is not None and base.user_id == user.id) or _guest_owns_payment(request, external_id)
+    if not owns:
+        return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
+    if base.paid:
+        return JSONResponse({"ok": True, "ext": base.external_id, "paid": True})
+
+    cpf = syncpay.valid_cpf(str(body.get("cpf") or ""))
+    if not cpf:
+        return JSONResponse({"ok": False, "error": "CPF inválido."}, status_code=400)
+    try:
+        installments = int(body.get("installments") or 1)
+    except (TypeError, ValueError):
+        installments = 1
+
+    allowed, retry_after = check_auth_rate_limit(request, action="card")
+    if not allowed:
+        return JSONResponse(
+            {"ok": False, "error": f"Muitas tentativas no cartão. Aguarde {retry_after}s ou pague no PIX."},
+            status_code=429,
+        )
+
+    try:
+        amount = float(base.amount)
+    except (TypeError, ValueError):
+        return JSONResponse({"ok": False, "error": "Valor inválido."}, status_code=400)
+
+    pay_user = db.get(User, base.user_id)
+    name = (base.guest_name or (pay_user.display_name if pay_user else "") or (pay_user.username if pay_user else "") or "").strip()
+    email = (base.guest_email or (pay_user.email if pay_user else "") or "").strip()
+    page_url = f"{_public_base(request)}/billing/checkout"
+    if not page_url.startswith("https://"):
+        page_url = "https://zayonflow.com/billing/checkout"
+    try:
+        tx_id = syncpay.charge_card(
+            amount=amount,
+            installments=installments,
+            card_token=str(body.get("token") or ""),
+            customer_name=name,
+            customer_email=email or f"user{base.user_id}@zayonflow.local",
+            cpf=cpf,
+            ip=client_ip(request) or "0.0.0.0",
+            user_agent=request.headers.get("user-agent") or "",
+            page_url=page_url,
+            metadata={
+                "customer_id": str(base.user_id),
+                "order": base.external_id,
+                "product": base.plan_id,
+                "logged_in": user is not None,
+            },
+        )
+    except syncpay.SyncPayError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=402)
+
+    card_payment = PlanPayment(
+        user_id=base.user_id,
+        external_id=f"{base.external_id}-card-{secrets.token_hex(3)}",
+        provider_tx_id=tx_id,
+        plan_id=base.plan_id,
+        cycle=base.cycle,
+        amount=base.amount,
+        status="card_pending",
+        paid=False,
+        response_json=syncpay.dumps_safe({"method": "card", "installments": installments, "transaction_id": tx_id}),
+        guest_email=base.guest_email,
+        guest_name=base.guest_name,
+    )
+    db.add(card_payment)
+    db.commit()
+    if not tx_id:
+        log.warning("syncpay card without transaction_id payment=%s", card_payment.id)
+    _remember_guest_payment(request, card_payment.external_id)
+    return JSONResponse({"ok": True, "ext": card_payment.external_id})
 
 
 @router.get("/billing/status/{external_id}")

@@ -136,6 +136,8 @@ class Settings(BaseSettings):
     syncpay_base_url: str = "https://api.syncpayments.com.br"
     # Token do webhook `transaction` (HMAC). Mostrado uma vez ao cadastrar o webhook.
     syncpay_webhook_secret: str = ""
+    # Chave pública (pk_live_…) do iFrame de cartão. Vazia = só PIX.
+    syncpay_public_key: str = ""
 
     # WiinPay (PIX planos) — https://api-v2.wiinpay.com.br
     wiinpay_api_key: str = ""

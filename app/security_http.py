@@ -88,7 +88,7 @@ def security_headers_for(response: Response, *, production: bool) -> None:
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault(
         "Permissions-Policy",
-        "camera=(), microphone=(), geolocation=(), payment=()",
+        'camera=(), microphone=(), geolocation=(), payment=(self "https://app.syncpayments.com.br")',
     )
     if production:
         response.headers.setdefault(

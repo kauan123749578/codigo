@@ -154,20 +154,37 @@
       font-size: 15px;
     }
     .ck-login input:focus { outline: 1px solid rgba(255,255,255,0.35); }
+    .pay-tabs { display: flex; gap: 6px; margin-bottom: 16px; padding: 4px; border: 1px solid var(--bd); border-radius: 12px; }
+    .pay-tab {
+      flex: 1; padding: 10px; border: 0; border-radius: 9px; background: transparent;
+      color: var(--mut); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+    }
+    .pay-tab.is-active { background: #fff; color: #000; }
+    .card-fields { display: flex; gap: 10px; margin-bottom: 12px; }
+    .card-fields label { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--mut); }
+    .card-fields input, .card-fields select {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--bd);
+      background: rgba(0,0,0,0.35); color: #fff; font: inherit; font-size: 15px;
+    }
+    .card-fields select option { color: #000; }
+    #syncpay-embed { width: 100%; height: 440px; border: 0; display: block; }
+    .card-msg { font-size: 13px; text-align: center; margin: 10px 0 0; color: var(--mut); }
+    .card-msg.is-err { color: #fecaca; }
+    .card-msg.is-ok { color: #a3e635; font-weight: 600; }
   </style>
 </head>
 <body>
   <div id="ck-sky" aria-hidden="true"></div>
   <div class="card">
     <h1>{% if cycle == 'x' %}{{ plan.name }}{% else %}Plano {{ plan.name }}{% endif %}</h1>
-    <p class="sub">{{ plan.tagline }} · pagamento via PIX</p>
+    <p class="sub">{{ plan.tagline }} · pagamento via PIX{% if card_embed %} ou cartão{% endif %}</p>
     <div class="price">
       R$ {{ "%.2f"|format(amount) }}
       <small>{% if cycle == 'x' %}único{% elif cycle == 'a' %}/ano{% else %}/mês{% endif %}</small>
     </div>
 
     {% if demo_mode %}
-    <div class="demo">Prévia do checkout — QR e código fake. Quando o WiinPay estiver ativo (WIINPAY_API_KEY), o PIX real aparece aqui.</div>
+    <div class="demo">Prévia do checkout — QR e código fake. Quando a SyncPay estiver ativa (SYNCPAY_CLIENT_ID), o PIX real aparece aqui.</div>
     {% endif %}
 
     {% if error %}
@@ -197,6 +214,31 @@
       <a class="btn btn-ghost" href="{{ login_url }}">Já tenho conta — entrar</a>
       <a class="btn btn-ghost" href="{{ plans_url or '/#planos' }}">Voltar aos planos</a>
     {% elif payment and payment.pix_copia_cola %}
+      {% if card_embed %}
+      <div class="pay-tabs" role="tablist">
+        <button type="button" class="pay-tab is-active" data-pay-tab="pix">PIX</button>
+        <button type="button" class="pay-tab" data-pay-tab="card">Cartão</button>
+      </div>
+      <div id="pay-card" hidden>
+        <div class="card-fields">
+          <label>CPF do titular
+            <input type="text" id="card-cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00">
+          </label>
+          <label style="flex:0 0 120px">Parcelas
+            <select id="card-inst">
+              {% for n in range(1, 13) %}
+              <option value="{{ n }}">{{ n }}x{% if n == 1 %} à vista{% endif %}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <iframe id="syncpay-embed" data-src="{{ card_embed }}" allow="payment" title="Pagamento com cartão"></iframe>
+        <p class="meta" style="margin:8px 0 0">Parcelado tem acréscimo da operadora a partir de 2x.</p>
+        <button type="button" class="btn" id="card-retry" hidden style="margin-top:10px">Confirmar pagamento</button>
+        <p class="card-msg" id="card-msg"></p>
+      </div>
+      {% endif %}
+      <div id="pay-pix">
       {% if payment.qr_code_base64 %}
       <img class="qr" src="{{ payment.qr_code_base64 }}" alt="QR Code PIX" width="220" height="220" />
       {% else %}
@@ -205,6 +247,7 @@
       <p class="meta">Escaneie o QR ou copie o código abaixo no app do banco.</p>
       <div class="pix-box" id="pix-code">{{ payment.pix_copia_cola }}</div>
       <button type="button" class="btn" id="copy-pix">Copiar código PIX</button>
+      </div>
       {% if demo_mode %}
       <p class="wait">Modo demonstração — este PIX não processa pagamento.</p>
       {% else %}
@@ -236,32 +279,149 @@
           const externalId = {{ payment.external_id|tojson }};
           const awaitActivation = {{ (await_activation or false)|tojson }};
           const wait = document.getElementById("pay-wait");
+          const csrf = {{ (csrf_token or request.session.get('csrf_token', ''))|tojson }};
+          const CARD_DEAD = ["failed", "refused", "med", "refunded", "amount_mismatch", "order_mismatch"];
+          let cardExt = "";
+          let cardTries = 0;
+
+          function paidDone(ext, msgEl, awaitAct) {
+            msgEl.classList.add("is-ok");
+            msgEl.textContent = (awaitAct || awaitActivation)
+              ? "Pagamento confirmado! Enviamos o e-mail para você criar a senha."
+              : "Pagamento confirmado!";
+            setTimeout(() => { location.href = "/billing/paid?ext=" + encodeURIComponent(ext); }, 1000);
+          }
+
+          async function fetchStatus(ext) {
+            const r = await fetch("/billing/status/" + encodeURIComponent(ext), {
+              headers: { "Accept": "application/json" },
+              credentials: "same-origin",
+            });
+            return r.json();
+          }
+
           let tries = 0;
           async function poll() {
             tries += 1;
             try {
-              const r = await fetch("/billing/status/" + encodeURIComponent(externalId), {
-                headers: { "Accept": "application/json" },
-                credentials: "same-origin",
-              });
-              const j = await r.json();
-              if (j && j.paid) {
-                wait.classList.add("is-ok");
-                if (j.await_activation || awaitActivation) {
-                  wait.textContent = "Pagamento confirmado! Enviamos o e-mail para você criar a senha.";
-                } else {
-                  wait.textContent = "Pagamento confirmado!";
-                }
-                setTimeout(() => {
-                  location.href = "/billing/paid?ext=" + encodeURIComponent(externalId);
-                }, 1000);
-                return;
-              }
+              const j = await fetchStatus(externalId);
+              if (j && j.paid) { paidDone(externalId, wait, j.await_activation); return; }
             } catch (_) {}
             if (tries < 90) setTimeout(poll, 3000);
             else wait.textContent = "Ainda não detectamos o pagamento. Atualize a página em instantes.";
           }
           setTimeout(poll, 2500);
+
+          const embed = document.getElementById("syncpay-embed");
+          if (embed) {
+            const cardMsg = document.getElementById("card-msg");
+            const cpfIn = document.getElementById("card-cpf");
+            const instIn = document.getElementById("card-inst");
+            const retryBtn = document.getElementById("card-retry");
+            const panes = { pix: document.getElementById("pay-pix"), card: document.getElementById("pay-card") };
+            let pendingToken = "";
+            let busy = false;
+
+            function setMsg(text, cls) {
+              cardMsg.className = "card-msg" + (cls ? " " + cls : "");
+              cardMsg.textContent = text || "";
+            }
+            function reloadEmbed() {
+              pendingToken = "";
+              retryBtn.hidden = true;
+              embed.src = embed.dataset.src;
+            }
+            document.querySelectorAll("[data-pay-tab]").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const tab = btn.dataset.payTab;
+                document.querySelectorAll("[data-pay-tab]").forEach((b) => b.classList.toggle("is-active", b === btn));
+                panes.pix.hidden = tab !== "pix";
+                panes.card.hidden = tab !== "card";
+                if (tab === "card" && !embed.src) embed.src = embed.dataset.src;
+              });
+            });
+            cpfIn.addEventListener("input", () => {
+              const d = cpfIn.value.replace(/\D/g, "").slice(0, 11);
+              cpfIn.value = d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+            });
+
+            async function pollCard() {
+              cardTries += 1;
+              try {
+                const j = await fetchStatus(cardExt);
+                if (j && j.paid) { paidDone(cardExt, cardMsg, j.await_activation); return; }
+                if (j && CARD_DEAD.includes(String(j.status || ""))) {
+                  setMsg("Pagamento recusado. Confira os dados ou tente outro cartão.", "is-err");
+                  busy = false;
+                  reloadEmbed();
+                  return;
+                }
+              } catch (_) {}
+              if (cardTries < 60) setTimeout(pollCard, 3000);
+              else setMsg("O cartão ainda está em análise. Não pague de novo: atualize a página em alguns minutos.");
+            }
+
+            async function submitCard() {
+              if (!pendingToken || busy) return;
+              const cpf = cpfIn.value.replace(/\D/g, "");
+              if (cpf.length !== 11) {
+                setMsg("Informe o CPF do titular e clique em Confirmar pagamento.", "is-err");
+                retryBtn.hidden = false;
+                cpfIn.focus();
+                return;
+              }
+              busy = true;
+              retryBtn.hidden = true;
+              setMsg("Processando pagamento no cartão…");
+              const token = pendingToken;
+              pendingToken = "";
+              try {
+                const r = await fetch("/billing/card", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": csrf },
+                  body: JSON.stringify({ ext: externalId, token, cpf, installments: Number(instIn.value || 1) }),
+                });
+                const j = await r.json().catch(() => ({}));
+                if (r.ok && j.ok) {
+                  cardExt = j.ext;
+                  if (j.paid) { paidDone(cardExt, cardMsg, false); return; }
+                  setMsg("Pagamento enviado. Aguardando aprovação do cartão…");
+                  cardTries = 0;
+                  setTimeout(pollCard, 3000);
+                  return;
+                }
+                if (r.status === 400 && j.error === "CPF inválido.") {
+                  pendingToken = token;
+                  busy = false;
+                  retryBtn.hidden = false;
+                  setMsg("CPF inválido. Corrija e clique em Confirmar pagamento.", "is-err");
+                  return;
+                }
+                setMsg(j.error || "Não foi possível cobrar no cartão.", "is-err");
+              } catch (_) {
+                setMsg("Falha de conexão. Não pague de novo: atualize a página em instantes.", "is-err");
+                return;
+              }
+              busy = false;
+              reloadEmbed();
+            }
+            retryBtn.addEventListener("click", submitCard);
+
+            window.addEventListener("message", (event) => {
+              if (event.origin !== {{ card_origin|tojson }}) return;
+              if (event.source !== embed.contentWindow) return;
+              const data = event.data;
+              if (!data || data.source !== "syncpay-embed") return;
+              if (data.type === "resize" && data.height) embed.style.height = data.height + "px";
+              if (data.type === "token" && data.token) { pendingToken = String(data.token); submitCard(); }
+              if (data.type === "error") {
+                if (data.code === "config_unavailable") setMsg("Cartão indisponível no momento. Use o PIX.", "is-err");
+                else if (data.code === "apple_pay_unavailable") setMsg("Apple Pay não abriu. Use os dados do cartão.", "is-err");
+                else setMsg("Não deu para validar o cartão. Tente de novo.", "is-err");
+              }
+            });
+          }
           {% endif %}
         })();
       </script>
