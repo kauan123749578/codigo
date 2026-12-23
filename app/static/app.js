@@ -3897,8 +3897,11 @@
           videoName.style.color = "var(--green, #22c55e)";
         }
         if (videoList) {
-          videoList.innerHTML = files.map((f) => "<li>" + escapeHtml(f.name) + "</li>").join("");
-          videoList.style.display = files.length > 1 ? "block" : "none";
+          videoList.innerHTML = files.map((f, i) =>
+            "<li>" + escapeHtml(f.name) +
+            ' <button type="button" class="btn btn-sm" data-remove-picked="' + i + '" title="Remover este vídeo">×</button></li>'
+          ).join("");
+          videoList.style.display = "block";
         }
       } else {
         const isPhoto = contentType?.value === "photo";
@@ -3939,7 +3942,52 @@
       }
     }
 
-    videoInput?.addEventListener("change", updateVideoLabel);
+    // O input nativo troca a seleção a cada abertura; para Reels/fotos as escolhas somam.
+    let pickedFiles = [];
+    const pickedKey = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+    const accumulates = () => contentType?.value === "reel" || contentType?.value === "photo";
+
+    function applyPicked() {
+      const dt = new DataTransfer();
+      pickedFiles.forEach((f) => dt.items.add(f));
+      videoInput.files = dt.files;
+    }
+
+    videoInput?.addEventListener("change", () => {
+      const fresh = Array.from(videoInput.files || []);
+      if (accumulates() && typeof DataTransfer !== "undefined") {
+        const seen = new Set(pickedFiles.map(pickedKey));
+        fresh.forEach((f) => {
+          if (!seen.has(pickedKey(f))) {
+            pickedFiles.push(f);
+            seen.add(pickedKey(f));
+          }
+        });
+        try {
+          applyPicked();
+        } catch (_) {
+          pickedFiles = fresh;
+        }
+      } else {
+        pickedFiles = fresh;
+      }
+      updateVideoLabel();
+    });
+
+    videoList?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-remove-picked]");
+      if (!btn) return;
+      e.preventDefault();
+      const idx = Number(btn.dataset.removePicked);
+      pickedFiles = Array.from(videoInput.files || []);
+      pickedFiles.splice(idx, 1);
+      try {
+        applyPicked();
+      } catch (_) {}
+      updateVideoLabel();
+      document.dispatchEvent(new CustomEvent("automation-media-changed"));
+    });
+
     document.addEventListener("automation-media-changed", updateVideoLabel);
     updateVideoLabel();
 
@@ -4076,6 +4124,27 @@
       const button = form.querySelector("[data-playlist-upload-button]");
       const statusEl = form.querySelector("[data-playlist-upload-status]");
       const automationId = form.dataset.automationId;
+
+      let picked = [];
+      input?.addEventListener("change", () => {
+        if (typeof DataTransfer === "undefined") return;
+        const keyOf = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+        const seen = new Set(picked.map(keyOf));
+        Array.from(input.files || []).forEach((f) => {
+          if (!seen.has(keyOf(f))) {
+            picked.push(f);
+            seen.add(keyOf(f));
+          }
+        });
+        try {
+          const dt = new DataTransfer();
+          picked.forEach((f) => dt.items.add(f));
+          input.files = dt.files;
+        } catch (_) {
+          picked = Array.from(input.files || []);
+        }
+        if (statusEl) statusEl.textContent = `${picked.length} vídeo(s) selecionado(s). Pode escolher mais: eles somam.`;
+      });
 
       form.addEventListener("submit", async (e) => {
         e.preventDefault();

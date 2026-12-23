@@ -1849,7 +1849,13 @@ async def create_direct_upload_urls(
             status_code=400,
         )
     quota = reel_video_quota(db, user, adding=len(files))
+    log.info(
+        "reel-upload pedido user=%s automation=%s videos=%s usado=%s/%s",
+        user.id, a.id, len(files), quota["used"], quota["limit"],
+    )
     if not quota["ok"]:
+        log.warning("reel-upload limite user=%s automation=%s pedido=%s restam=%s",
+                    user.id, a.id, len(files), quota["remaining"])
         return JSONResponse({"error": reel_video_quota_error(quota)}, status_code=400)
 
     storage = get_storage()
@@ -1956,6 +1962,8 @@ async def register_direct_uploads(
         f"{len(existing)} vídeos" if len(existing) > 1 else existing[0]["video_original_name"]
     )
     db.commit()
+    log.info("reel-upload registrado user=%s automation=%s novos=%s total=%s",
+             user.id, automation_id, len(new_entries), len(existing))
     return {"ok": True, "saved": len(new_entries), "total": len(existing)}
 
 
@@ -1967,6 +1975,7 @@ def finish_reel_batch_upload(
 ):
     a = _get_owned(db, automation_id, user)
     entries = parse_videos_json(a.videos_json)
+    log.info("reel-upload finalizado user=%s automation=%s total=%s", user.id, automation_id, len(entries))
     if not entries:
         return JSONResponse({"error": "Nenhum vídeo foi salvo nessa automação."}, status_code=400)
     a.video_key = entries[0]["video_key"]
