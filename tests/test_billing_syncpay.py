@@ -217,6 +217,7 @@ def test_card_rejects_bad_cpf(client, monkeypatch):
         page = client.get(f"/billing/checkout?ext={ext}")
         assert page.status_code == 200
         assert "https://app.syncpayments.com.br/embed/pk_live_pytest?amount=1000&amp;parent_origin=" in page.text
+        assert f'const externalId = "{ext}";' in page.text
         r = client.post(
             "/billing/card",
             json={"ext": ext, "token": "card_token.x", "cpf": "123"},

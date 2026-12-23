@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from starlette.background import BackgroundTask
 from starlette.requests import Request
 
@@ -132,7 +133,19 @@ templates.env.globals["is_panel_blocked"] = is_panel_blocked
 templates.env.globals["plan_label"] = plan_label
 templates.env.globals["user_plan_label"] = user_plan_label
 templates.env.filters["localtime"] = to_brt
-templates.env.filters["tojson"] = lambda v: json.dumps(v)
+def _tojson_script(value) -> Markup:
+    """JSON seguro dentro de <script>: sem escape HTML (&#34;) e sem fechar a tag."""
+    text = (
+        json.dumps(value)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("'", "\\u0027")
+    )
+    return Markup(text)
+
+
+templates.env.filters["tojson"] = _tojson_script
 templates.env.filters["signed_media"] = signed_media_url
 templates.env.filters["comment_reply_messages"] = comment_reply_messages_text
 templates.env.globals["greeting_for_user"] = greeting_for_user
