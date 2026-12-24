@@ -49,7 +49,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=118" />
+  <link rel="stylesheet" href="/static/style.css?v=119" />
   <link rel="stylesheet" href="/static/dashboard.css?v=74" />
   {% block head %}{% endblock %}
 </head>
@@ -133,6 +133,10 @@
             <i data-lucide="refresh-cw" class="nav-icon"></i>
             <span class="nav-text">Automações</span>
           </a>
+          <a href="/automations/new/story" class="nav-link auto-rail-calendar" data-nav="/automations/new/story" title="Agendar Story">
+            <i data-lucide="calendar-days" class="nav-icon"></i>
+            <span class="nav-text">Calendário</span>
+          </a>
           <a href="/automations/media-library" class="nav-link" data-nav="/automations/media-library">
             <i data-lucide="image" class="nav-icon"></i>
             <span class="nav-text">Biblioteca de Mídia</span>
@@ -145,7 +149,7 @@
 
           <div class="nav-section-label">Conta</div>
           <a href="/membros" class="nav-link" data-nav="/membros">
-            <i data-lucide="clapperboard" class="nav-icon"></i>
+            <i data-lucide="library" class="nav-icon"></i>
             <span class="nav-text">Área de membros</span>
           </a>
           <a href="/perfil" class="nav-link" data-nav="/perfil">
@@ -166,6 +170,16 @@
       </div>
 
       <div class="sidebar-bottom">
+        <div class="auto-rail-controls">
+          <label class="auto-rail-theme" title="Alternar tema das automações">
+            <input type="checkbox" class="auto-rail-theme__input" aria-label="Tema claro nas automações">
+            <i data-lucide="sun" aria-hidden="true"></i>
+          </label>
+          <form action="/logout" method="post">
+            <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+            <button class="auto-rail-logout" type="submit" title="Sair" aria-label="Sair"><i data-lucide="log-out"></i></button>
+          </form>
+        </div>
         <button type="button" class="sidebar-pin-btn" id="sidebar-pin-btn" aria-pressed="false" title="Fixar sidebar">
           <i data-lucide="panel-left"></i>
           <span class="sidebar-pin-label">Fixar sidebar</span>
@@ -238,7 +252,7 @@
     <a href="/dashboard" class="bottom-tab" data-nav="/dashboard"><i data-lucide="home"></i><span>Home</span></a>
     <a href="/accounts/connected" class="bottom-tab" data-nav="/accounts/connected"><i data-lucide="instagram"></i><span>Contas</span></a>
     <a href="/automations" class="bottom-tab" data-nav="/automations"><i data-lucide="git-branch"></i><span>Fluxos</span></a>
-    <a href="/membros" class="bottom-tab" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Membros</span></a>
+    <a href="/membros" class="bottom-tab" data-nav="/membros"><i data-lucide="library"></i><span>Membros</span></a>
     <button type="button" class="bottom-tab" id="drawer-open"><i data-lucide="layout-grid"></i><span>Mais</span></button>
   </nav>
 

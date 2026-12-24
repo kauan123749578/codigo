@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from PIL import Image, ImageOps
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.deps import get_current_user, get_effective_user
@@ -53,8 +53,10 @@ from app.utils.automation_videos import (
     media_key_referenced_elsewhere,
     media_keys_for_automation,
     parse_videos_json,
+    video_count,
     videos_to_json,
 )
+from app.utils.timezone import BRT, brt_now
 from app.utils.reel_video_limits import (
     MAX_REEL_VIDEOS_PER_USER,
     reel_video_quota,
@@ -337,6 +339,36 @@ def _page_ctx(db: Session, user, accounts, extra: dict | None = None) -> dict:
     return ctx
 
 
+def _automation_summary(db: Session, user_id: int, automations) -> dict[str, int]:
+    today = brt_now().date()
+    start = dt.datetime.combine(today, dt.time.min, tzinfo=BRT)
+    end = start + dt.timedelta(days=1)
+    confirmed = db.scalar(
+        select(func.count(PublishLog.id))
+        .join(Automation, PublishLog.automation_id == Automation.id)
+        .where(
+            Automation.user_id == user_id,
+            PublishLog.status == "success",
+            PublishLog.created_at >= start.astimezone(dt.timezone.utc),
+            PublishLog.created_at < end.astimezone(dt.timezone.utc),
+        )
+    )
+    active = [automation for automation in automations if automation.status == "active"]
+    pending = 0
+    for automation in active:
+        size = video_count(automation)
+        if size <= 1 or automation.content_type in ("story", "carousel"):
+            pending += size
+        else:
+            pending += max(0, size - max(0, automation.current_index or 0))
+    return {
+        "active": len(active),
+        "confirmed_today": confirmed or 0,
+        "linked_accounts": len({account.id for automation in automations for account in automation.accounts}),
+        "pending": pending,
+    }
+
+
 @router.get("")
 def list_automations(
     request: Request,
@@ -366,6 +398,7 @@ def list_automations(
                 "request": request,
                 "user": user,
                 "automations": automations,
+                "automation_summary": _automation_summary(db, user.id, automations),
                 "all_accounts": all_accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,

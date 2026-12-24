@@ -1,0 +1,22 @@
+{% macro summary_card(label, count, unit, description, icon, active=false) %}
+<div class="auto-summary__card">
+  <dt>{{ label }}
+    {% if active %}
+    <span class="auto-summary__live" aria-hidden="true"></span>
+    {% else %}
+    <i data-lucide="{{ icon }}" aria-hidden="true"></i>
+    {% endif %}
+  </dt>
+  <dd>
+    <strong>{{ count }}</strong> {{ unit }}
+    <span class="auto-summary__description">{{ description }}</span>
+  </dd>
+</div>
+{% endmacro %}
+
+<dl class="auto-summary" aria-label="Resumo das automações">
+  {{ summary_card('Automações ativas', automation_summary.active, 'ativa' if automation_summary.active == 1 else 'ativas', 'Em execução' if automation_summary.active else 'Nenhuma em execução', 'workflow', automation_summary.active > 0) }}
+  {{ summary_card('Publicações hoje', automation_summary.confirmed_today, 'confirmada' if automation_summary.confirmed_today == 1 else 'confirmadas', 'Dia de Brasília', 'send') }}
+  {{ summary_card('Contas vinculadas', automation_summary.linked_accounts, 'conta' if automation_summary.linked_accounts == 1 else 'contas', 'Perfis únicos nas automações', 'users-round') }}
+  {{ summary_card('Fila na playlist', automation_summary.pending, 'item' if automation_summary.pending == 1 else 'itens', 'Restantes no ciclo atual', 'list-ordered') }}
+</dl>

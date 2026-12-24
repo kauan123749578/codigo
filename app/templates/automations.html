@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% block title %}ZayonFlow | Automações{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" />
+<link rel="stylesheet" href="/static/automations.css?v=1" />
+{% endblock %}
 {% block content %}
 <div class="auto-page" data-page-automations="1">
   <div class="auto-page__stars" aria-hidden="true"></div>
-  <div class="auto-page__glow" aria-hidden="true"></div>
 
 <header class="auto-hero">
   <div class="auto-hero__text">
@@ -15,9 +18,9 @@
   </div>
   <nav class="auto-hero__toolbar" aria-label="Ações">
     <a href="/automations/new/story" class="btn auto-hero__btn" data-nav="/automations/new/story">
-      <i data-lucide="circle-dot"></i> Agendar Story
+      <i data-lucide="clock-3"></i> Agendar Story
     </a>
-    <a href="/automations/new" class="btn btn-primary" data-nav="/automations/new">
+    <a href="/automations/new" class="btn btn-primary auto-hero__primary" data-nav="/automations/new">
       <i data-lucide="plus"></i> Nova automação
     </a>
   </nav>
@@ -79,128 +82,12 @@
 <div class="alert alert-ok">Playlist reiniciada no vídeo 1.</div>
 {% endif %}
 
+{% include "partials/automation_summary.html" %}
+
 {% if automations %}
 <div class="auto-list">
   {% for a in automations %}
-  {% set playlist_total = automation_video_count(a) %}
-  {% set playlist_next = (a.current_index or 0) + 1 %}
-  {% set type_icon = 'clapperboard' if a.content_type == 'reel' else ('circle-dot' if a.content_type == 'story' else 'image') %}
-  {% set code = '%03d'|format(a.id) if a.id < 1000 else a.id %}
-  <article class="auto-tile auto-tile--{{ a.status }}">
-    <div class="auto-tile__accent" aria-hidden="true"></div>
-    <div class="auto-tile__body">
-      <header class="auto-tile__head">
-        <div class="auto-tile__identity">
-          <span class="auto-tile__icon"><i data-lucide="{{ type_icon }}"></i></span>
-          <div class="auto-tile__titles">
-            <span class="auto-tile__kicker">{{ a.content_type|default('reel')|upper }}{% if a.schedule_type == 'calendar' %} · CALENDÁRIO{% endif %}</span>
-            <h3>{{ a.name }} <span class="auto-tile__code">#{{ code }}</span></h3>
-          </div>
-        </div>
-        <div class="auto-tile__head-actions">
-          <span class="auto-tile__status auto-tile__status--{{ a.status }}">{% if a.status == 'completed' %}Agenda encerrada{% else %}{{ status_label(a.status) }}{% endif %}</span>
-          <details class="auto-tile__menu">
-            <summary class="auto-tile__menu-btn" aria-label="Mais ações">
-              <i data-lucide="ellipsis"></i>
-            </summary>
-            <div class="auto-tile__menu-panel" role="menu">
-              <a href="/automations/{{ a.id }}/edit" data-nav="/automations/{{ a.id }}/edit" role="menuitem">Editar</a>
-              <a href="/automations/{{ a.id }}/logs" data-nav="/automations/{{ a.id }}/logs" role="menuitem">Logs</a>
-              <form method="post" action="/automations/{{ a.id }}/duplicate" class="inline">
-                <button type="submit" role="menuitem">Duplicar</button>
-              </form>
-            </div>
-          </details>
-        </div>
-      </header>
-
-      <dl class="auto-tile__metrics">
-        <div class="auto-tile__metric">
-          <dt>Publicações confirmadas</dt>
-          <dd>{{ a.total_runs or 0 }}</dd>
-        </div>
-        <div class="auto-tile__metric">
-          <dt>Contas vinculadas</dt>
-          <dd>{{ a.accounts|length }}</dd>
-        </div>
-      </dl>
-
-      <div class="auto-tile__rows">
-        <div class="auto-tile__schedule">
-          <div>
-            <span>Próximo disparo</span>
-            <strong>{% if a.status == 'active' and a.next_run_at %}{{ a.next_run_at | localtime('%d/%m às %H:%M') }}{% else %}Sem horário marcado{% endif %}</strong>
-          </div>
-          <div>
-            <span>Última publicação</span>
-            <strong>{% if a.last_run_at %}{{ a.last_run_at | localtime('%d/%m às %H:%M') }}{% else %}Ainda sem publicações{% endif %}</strong>
-          </div>
-        </div>
-        <p class="auto-tile__row">
-          <i data-lucide="clock-3"></i>
-          {% set start_mode = a.start_mode or ('calendar' if a.schedule_type == 'calendar' else 'recurring') %}
-          {% if start_mode == 'now' %}
-          Postar agora
-          {% elif start_mode == 'calendar' or a.schedule_type == 'calendar' %}
-          Dias {{ a.calendar_days }} às {{ format_calendar_times(a.calendar_time) }}
-          {% if a.stagger_enabled is not defined or a.stagger_enabled %}
-            · espaçamento {{ a.stagger_min_minutes|default(2) }}–{{ a.stagger_max_minutes|default(8) }} min
-          {% endif %}
-          {% else %}
-          A cada {{ a.interval_minutes }} min
-          {% if a.jitter_enabled %} · ±{{ a.jitter_minutes or 10 }} min{% endif %}
-          {% if a.stagger_enabled is not defined or a.stagger_enabled %}
-            · espaçamento {{ a.stagger_min_minutes|default(2) }}–{{ a.stagger_max_minutes|default(8) }} min
-          {% endif %}
-          {% endif %}
-        </p>
-        {% if playlist_total %}
-        <div class="auto-tile__playlist">
-          <span><i data-lucide="list-video"></i> {% if a.content_type == 'carousel' %}{{ playlist_total }} {{ 'mídia' if playlist_total == 1 else 'mídias' }} no carrossel{% else %}{{ playlist_total }} {{ 'item' if playlist_total == 1 else 'itens' }} na playlist{% endif %}</span>
-          {% if a.status == 'active' and playlist_total > 1 and playlist_next <= playlist_total and a.content_type == 'reel' %}
-          <strong>Próximo da lista · {{ playlist_next }} de {{ playlist_total }}</strong>
-          {% endif %}
-        </div>
-        {% else %}
-        <p class="auto-tile__warn"><i data-lucide="alert-circle"></i> Adicione mídia na edição</p>
-        {% endif %}
-        {% if a.accounts %}
-        <details class="auto-tile__accounts">
-          <summary>Ver contas vinculadas</summary>
-          <ul class="auto-tile__account-list">
-            {% for ac in a.accounts %}
-            <li class="auto-acc-chip">@{{ ac.username }}</li>
-            {% endfor %}
-          </ul>
-        </details>
-        {% endif %}
-      </div>
-
-      {% if a.caption and a.content_type != 'story' %}
-      <p class="auto-tile__caption">{{ a.caption[:160] }}{% if a.caption|length > 160 %}…{% endif %}</p>
-      {% endif %}
-    </div>
-
-    <footer class="auto-tile__foot">
-      {% if a.status == 'active' %}
-      <form method="post" action="/automations/{{ a.id }}/pause" class="inline">
-        <button type="submit" class="btn btn-sm auto-tile__btn">Pausar</button>
-      </form>
-      {% else %}
-      <form method="post" action="/automations/{{ a.id }}/resume" class="inline">
-        <button type="submit" class="btn btn-sm btn-primary auto-tile__btn auto-tile__btn--primary">{% if a.status == 'paused' %}Ativar{% else %}Retomar{% endif %}</button>
-      </form>
-      {% endif %}
-      <a href="/automations/{{ a.id }}/logs" class="btn btn-sm auto-tile__btn" data-nav="/automations/{{ a.id }}/logs">Logs</a>
-      <a href="/automations/{{ a.id }}/edit" class="btn btn-sm auto-tile__btn" data-nav="/automations/{{ a.id }}/edit">Editar</a>
-      <form method="post" action="/automations/{{ a.id }}/delete" class="inline auto-tile__delete"
-            onsubmit="return confirm('Excluir definitivamente esta automação?');">
-        <button type="submit" class="btn btn-sm auto-tile__btn auto-tile__btn--icon" title="Excluir" aria-label="Excluir">
-          <i data-lucide="trash-2"></i>
-        </button>
-      </form>
-    </footer>
-  </article>
+  {% include "partials/automation_card.html" %}
   {% endfor %}
 </div>
 {% else %}
@@ -209,7 +96,7 @@
   <h3>Nenhuma automação ainda</h3>
   <p class="muted">Crie uma rotina de Reels ou agende Stories — escolha contas, vídeos e intervalo.</p>
   <div class="auto-empty-panel__actions">
-    <a href="/automations/new" class="btn btn-primary" data-nav="/automations/new">
+    <a href="/automations/new" class="btn btn-primary auto-hero__primary" data-nav="/automations/new">
       <i data-lucide="plus"></i> Nova automação
     </a>
     <a href="/automations/new/story" class="btn auto-hero__btn" data-nav="/automations/new/story">Agendar Story</a>
@@ -217,5 +104,11 @@
 </div>
 {% endif %}
 
+<footer class="auto-operation" aria-label="Estado do agendamento">
+  <span>ZayonFlow</span>
+  <span><span class="auto-operation__dot{% if automation_summary.active %} is-active{% endif %}" aria-hidden="true"></span>
+    {{ "Agendamento ativo" if automation_summary.active else "Sem automações ativas" }}
+  </span>
+</footer>
 </div>
 {% endblock %}
