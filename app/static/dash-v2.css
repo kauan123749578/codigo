@@ -723,13 +723,25 @@ body:has(.ib2) #privacy-blur-btn {
   background: #9a9aa0;
 }
 .ib2-chart-axis {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  min-height: 16px;
   margin-top: 6px;
   font-size: 11px;
   color: #8b8b90;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
+}
+.ib2-chart-axis > span {
+  position: absolute;
+  left: var(--tick-offset);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.ib2-chart-axis > span:first-child { left: 0; transform: none; }
+.ib2-chart-axis > span:last-child:not(:first-child) { left: auto; right: 0; transform: none; }
+@media (max-width: 640px) {
+  .ib2-chart-axis > :nth-child(even):not(:last-child),
+  .ib2-chart-axis > :nth-last-child(2):not(:first-child) { display: none; }
 }
 .ib2-live--inline {
   padding: 0;

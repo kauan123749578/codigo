@@ -39,8 +39,11 @@
       {% endfor %}
     </svg>
     <div class="ib2-chart-axis">
+      {% set axis_step = (((R.chart|length - 1) / 6)|round(0, 'ceil')|int) if R.chart|length > 8 else 1 %}
       {% for pt in R.chart %}
-      <span>{{ pt.label }}</span>
+      {% if loop.first or loop.last or (loop.index0 % axis_step == 0 and loop.revindex > axis_step) %}
+      <span style="--tick-offset: {{ pt.x|float / 7 }}%">{{ pt.label }}</span>
+      {% endif %}
       {% endfor %}
     </div>
     <div class="ib2-chart-tooltip" hidden>

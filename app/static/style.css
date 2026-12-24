@@ -83,6 +83,9 @@ a:hover { color: var(--primary-hover); }
   overflow: hidden;
   height: 100vh;
 }
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+  .sidebar { transition: width 180ms cubic-bezier(0.2, 0.7, 0.3, 1); }
+}
 .sidebar-top { flex-shrink: 0; }
 .sidebar-scroll {
   flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
@@ -410,6 +413,7 @@ a:hover { color: var(--primary-hover); }
   flex-direction: column;
   overflow: hidden;
   overscroll-behavior: contain;
+  transform-origin: left center;
 }
 /* Redimensiona o painel uma vez por estado, sem recalcular o layout a cada quadro. */
 .app.sidebar-expanded .main-wrap,

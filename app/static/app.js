@@ -137,23 +137,40 @@
   let notifPollTimer = null;
 
   const appShell = document.querySelector(".app");
+  const mainWrap = appShell?.querySelector(".main-wrap");
+  const sidebarMotion = window.matchMedia("(min-width: 769px) and (prefers-reduced-motion: no-preference)");
   let sidebarCloseTimer = 0;
+  let sidebarLayoutAnimation = null;
 
-  function syncSidebarExpanded() {
+  function syncSidebarExpanded(animate = false) {
     if (!sidebar || !appShell) return;
-    const open =
-      sidebar.classList.contains("is-pinned") ||
-      sidebar.classList.contains("is-open");
+    const pinned = sidebar.classList.contains("is-pinned");
+    const open = pinned || sidebar.classList.contains("is-open");
+    const changed = appShell.classList.contains("sidebar-expanded") !== open;
+    const from = animate && changed && sidebarMotion.matches && mainWrap?.animate
+      ? mainWrap.getBoundingClientRect() : null;
+    if (changed) {
+      sidebarLayoutAnimation?.cancel();
+      sidebarLayoutAnimation = null;
+    }
     appShell.classList.toggle("sidebar-expanded", open);
-    appShell.classList.toggle("sidebar-pinned", sidebar.classList.contains("is-pinned"));
+    appShell.classList.toggle("sidebar-pinned", pinned);
+    if (!from) return;
+    // O layout final é calculado uma vez. A transição usa só a composição.
+    const to = mainWrap.getBoundingClientRect();
+    if (!to.width || !from.width) return;
+    sidebarLayoutAnimation = mainWrap.animate([
+      { transform: `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})` },
+      { transform: "none" },
+    ], { duration: 180, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
   }
 
-  function applySidebarPin(pinned) {
+  function applySidebarPin(pinned, animate = false) {
     if (!sidebar) return;
     sidebar.classList.toggle("is-pinned", pinned);
     if (pinned) sidebar.classList.add("is-open");
     else if (!sidebar.matches(":hover")) sidebar.classList.remove("is-open");
-    syncSidebarExpanded();
+    syncSidebarExpanded(animate);
     if (!sidebarPinBtn) return;
     sidebarPinBtn.classList.toggle("is-active", pinned);
     sidebarPinBtn.setAttribute("aria-pressed", pinned ? "true" : "false");
@@ -185,7 +202,7 @@
       if (sidebar.classList.contains("is-open")) return;
       pauseIb2CardBeams(220);
       sidebar.classList.add("is-open");
-      syncSidebarExpanded();
+      syncSidebarExpanded(true);
     });
     sidebar.addEventListener("mouseleave", () => {
       if (sidebar.classList.contains("is-pinned")) return;
@@ -194,7 +211,7 @@
         if (sidebar.classList.contains("is-pinned")) return;
         pauseIb2CardBeams(220);
         sidebar.classList.remove("is-open");
-        syncSidebarExpanded();
+        syncSidebarExpanded(true);
       }, 60);
     });
   }
@@ -202,7 +219,7 @@
   sidebarPinBtn?.addEventListener("click", () => {
     const next = !sidebar?.classList.contains("is-pinned");
     try { localStorage.setItem(SIDEBAR_PIN_KEY, next ? "1" : "0"); } catch (_) {}
-    applySidebarPin(next);
+    applySidebarPin(next, true);
   });
 
   function closeDrawer() { drawer?.classList.remove("open"); }
