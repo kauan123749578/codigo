@@ -1203,6 +1203,13 @@ def publish_to_account(
         automation = db.get(Automation, automation_id)
         account = db.get(InstagramAccount, account_id)
         if automation is None or account is None:
+            log.info(
+                "publish skipped not_found automation=%s account=%s missing_automation=%s missing_account=%s",
+                automation_id,
+                account_id,
+                automation is None,
+                account is None,
+            )
             return {"error": "not_found"}
 
         if automation.status == "paused":

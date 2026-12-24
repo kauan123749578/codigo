@@ -98,7 +98,7 @@
           </div>
         </div>
         <div class="auto-tile__head-actions">
-          <span class="auto-tile__status auto-tile__status--{{ a.status }}">{{ status_label(a.status) }}</span>
+          <span class="auto-tile__status auto-tile__status--{{ a.status }}">{% if a.status == 'completed' %}Agenda encerrada{% else %}{{ status_label(a.status) }}{% endif %}</span>
           <details class="auto-tile__menu">
             <summary class="auto-tile__menu-btn" aria-label="Mais ações">
               <i data-lucide="ellipsis"></i>
@@ -114,22 +114,28 @@
         </div>
       </header>
 
-      <div class="auto-tile__metrics">
+      <dl class="auto-tile__metrics">
         <div class="auto-tile__metric">
-          <span>Próxima</span>
-          <strong>{{ a.next_run_at | localtime('%d/%m %H:%M') }}</strong>
+          <dt>Publicações confirmadas</dt>
+          <dd>{{ a.total_runs or 0 }}</dd>
         </div>
         <div class="auto-tile__metric">
-          <span>Última</span>
-          <strong>{{ a.last_run_at | localtime('%d/%m %H:%M') }}</strong>
+          <dt>Contas vinculadas</dt>
+          <dd>{{ a.accounts|length }}</dd>
         </div>
-        <div class="auto-tile__metric">
-          <span>Publicados</span>
-          <strong>{{ a.total_runs }}</strong>
-        </div>
-      </div>
+      </dl>
 
       <div class="auto-tile__rows">
+        <div class="auto-tile__schedule">
+          <div>
+            <span>Próximo disparo</span>
+            <strong>{% if a.status == 'active' and a.next_run_at %}{{ a.next_run_at | localtime('%d/%m às %H:%M') }}{% else %}Sem horário marcado{% endif %}</strong>
+          </div>
+          <div>
+            <span>Última publicação</span>
+            <strong>{% if a.last_run_at %}{{ a.last_run_at | localtime('%d/%m às %H:%M') }}{% else %}Ainda sem publicações{% endif %}</strong>
+          </div>
+        </div>
         <p class="auto-tile__row">
           <i data-lucide="clock-3"></i>
           {% set start_mode = a.start_mode or ('calendar' if a.schedule_type == 'calendar' else 'recurring') %}
@@ -148,37 +154,25 @@
           {% endif %}
           {% endif %}
         </p>
-        <p class="auto-tile__row auto-tile__accounts">
-          <i data-lucide="users"></i>
-          {% if a.accounts %}
-            {% for ac in a.accounts[:5] %}
-            <span class="auto-acc-chip">@{{ ac.username }}</span>
-            {% endfor %}
-            {% if a.accounts|length > 5 %}
-            <span class="auto-acc-chip auto-acc-chip--more">+{{ a.accounts|length - 5 }}</span>
-            {% endif %}
-          {% else %}
-            <span class="muted">Sem contas — edite para vincular</span>
-          {% endif %}
-        </p>
-        {% if playlist_total > 1 %}
+        {% if playlist_total %}
         <div class="auto-tile__playlist">
-          <div class="auto-tile__playlist-head">
-            <span>Playlist</span>
-            <strong>
-              {% if a.status == 'completed' %}
-                {{ playlist_total }}/{{ playlist_total }} concluída
-              {% else %}
-                {{ playlist_next }}/{{ playlist_total }}
-              {% endif %}
-            </strong>
-          </div>
-          <div class="auto-playlist-bar" aria-hidden="true">
-            <span style="width:{% if a.status == 'completed' %}100{% elif playlist_total %}{{ ((a.current_index or 0) / playlist_total * 100)|round|int }}{% else %}0{% endif %}%"></span>
-          </div>
+          <span><i data-lucide="list-video"></i> {% if a.content_type == 'carousel' %}{{ playlist_total }} {{ 'mídia' if playlist_total == 1 else 'mídias' }} no carrossel{% else %}{{ playlist_total }} {{ 'item' if playlist_total == 1 else 'itens' }} na playlist{% endif %}</span>
+          {% if a.status == 'active' and playlist_total > 1 and playlist_next <= playlist_total and a.content_type == 'reel' %}
+          <strong>Próximo da lista · {{ playlist_next }} de {{ playlist_total }}</strong>
+          {% endif %}
         </div>
-        {% elif playlist_total == 0 %}
-        <p class="auto-tile__warn"><i data-lucide="alert-circle"></i> Rascunho sem vídeos — envie na edição</p>
+        {% else %}
+        <p class="auto-tile__warn"><i data-lucide="alert-circle"></i> Adicione mídia na edição</p>
+        {% endif %}
+        {% if a.accounts %}
+        <details class="auto-tile__accounts">
+          <summary>Ver contas vinculadas</summary>
+          <ul class="auto-tile__account-list">
+            {% for ac in a.accounts %}
+            <li class="auto-acc-chip">@{{ ac.username }}</li>
+            {% endfor %}
+          </ul>
+        </details>
         {% endif %}
       </div>
 
