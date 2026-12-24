@@ -9,6 +9,7 @@ import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { creditWallet, debitWallet } from "@/lib/wallet";
 import { publicMailOrder } from "@/lib/mail-orders";
+import { isMaintenance, MAINTENANCE_MESSAGE } from "@/lib/maintenance";
 import {
   isSelectableWarehouse,
   warehouseLabel,
@@ -44,6 +45,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
   }
 
+  if (isMaintenance()) {
+    return NextResponse.json({ error: MAINTENANCE_MESSAGE }, { status: 503 });
+  }
   if (!process.env.OTPGMAIL_API_KEY && isProduction()) {
     return NextResponse.json({ error: "Serviço temporariamente indisponível." }, { status: 503 });
   }

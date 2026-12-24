@@ -12,6 +12,7 @@ import {
 import { creditWallet, debitWallet } from "./wallet";
 import { applyPhoneState } from "./phone-orders";
 import { prisma } from "./prisma";
+import { isMaintenance, MAINTENANCE_MESSAGE } from "./maintenance";
 
 export type PhonePurchaseInput = {
   service: string;
@@ -32,6 +33,9 @@ export async function buyPhoneNumber(
   input: PhonePurchaseInput,
   idempotencyKey: string
 ): Promise<PhonePurchaseResult> {
+  if (isMaintenance()) {
+    return { ok: false, status: 503, code: "MAINTENANCE", message: MAINTENANCE_MESSAGE };
+  }
   if (!process.env.OTPGMAIL_API_KEY && isProduction()) {
     return { ok: false, status: 503, code: "PROVIDER_UNAVAILABLE", message: "Serviço temporariamente indisponível" };
   }

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
+import { isMaintenance, MAINTENANCE_MESSAGE } from "@/lib/maintenance";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function AppLayout({
       balance={wallet?.balance ?? 0}
       pendingOrders={pendingOrders}
       inboxCount={inboxCount}
+      maintenanceMessage={isMaintenance() ? MAINTENANCE_MESSAGE : null}
     >
       {children}
     </AppShell>

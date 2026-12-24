@@ -16,10 +16,12 @@ const Starfield = dynamic(
 function ShellInner({
   pendingOrders,
   inboxCount,
+  maintenanceMessage,
   children,
 }: {
   pendingOrders: number;
   inboxCount: number;
+  maintenanceMessage: string | null;
   children: React.ReactNode;
 }) {
   const { balance, openBalanceModal } = useBalanceModal();
@@ -55,6 +57,14 @@ function ShellInner({
           onMenu={() => setMobileOpen(true)}
           onAddBalance={openBalanceModal}
         />
+        {maintenanceMessage && (
+          <div
+            role="alert"
+            className="relative z-20 border-b border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center text-sm font-medium text-amber-200"
+          >
+            🔧 {maintenanceMessage}
+          </div>
+        )}
         <main className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-24 sm:p-4 sm:pb-24 md:p-5 md:pb-24 lg:p-6">
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
             <Starfield />
@@ -81,17 +91,23 @@ export function AppShell({
   balance,
   pendingOrders,
   inboxCount,
+  maintenanceMessage = null,
   children,
 }: {
   balance: number;
   pendingOrders: number;
   inboxCount: number;
+  maintenanceMessage?: string | null;
   children: React.ReactNode;
 }) {
   return (
     <BalanceModalProvider initialBalance={balance}>
       <StockWatcher />
-      <ShellInner pendingOrders={pendingOrders} inboxCount={inboxCount}>
+      <ShellInner
+        pendingOrders={pendingOrders}
+        inboxCount={inboxCount}
+        maintenanceMessage={maintenanceMessage}
+      >
         {children}
       </ShellInner>
     </BalanceModalProvider>
