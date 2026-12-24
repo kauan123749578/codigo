@@ -3745,6 +3745,15 @@
     return `Subiram ${result.saved} de ${totalFiles} vídeos. Estes não subiram:\n${names}${more}${reason}\n\nAdicione os que faltaram pela tela Editar da automação.`;
   }
 
+  function mediaQuotaFromForm(form) {
+    if (form.dataset.reelVideosLimit === "") {
+      return { limit: Infinity, remaining: Infinity };
+    }
+    const limit = parseInt(form.dataset.reelVideosLimit || "150", 10);
+    const remaining = parseInt(form.dataset.reelVideosRemaining || "150", 10);
+    return { limit, remaining };
+  }
+
   function initAutomationForm() {
     const form = document.getElementById("automation-form");
     if (!form) return;
@@ -3757,15 +3766,7 @@
 
     const videoExt = /\.(mp4|mov|webm|m4v|mkv)$/i;
     const imageExt = /\.(jpe?g|png|webp)$/i;
-    const reelVideosRemaining = Math.max(
-      0,
-      parseInt(form.dataset.reelVideosRemaining || "150", 10) || 150
-    );
-    const reelVideosLimit = Math.max(
-      1,
-      parseInt(form.dataset.reelVideosLimit || "150", 10) || 150
-    );
-    const maxReelFiles = Math.min(150, reelVideosRemaining || 0);
+    const { limit: reelVideosLimit, remaining: maxReelFiles } = mediaQuotaFromForm(form);
 
     function filesTotalMb(files) {
       return Math.round(files.reduce((s, f) => s + f.size, 0) / 1024 / 1024 * 10) / 10;
@@ -4153,14 +4154,7 @@
           alert("Selecione um ou mais vídeos novos para adicionar à playlist (os que já existem continuam salvos).");
           return;
         }
-        const remaining = Math.max(
-          0,
-          parseInt(form.dataset.reelVideosRemaining || "150", 10) || 150
-        );
-        const limit = Math.max(
-          1,
-          parseInt(form.dataset.reelVideosLimit || "150", 10) || 150
-        );
+        const { remaining, limit } = mediaQuotaFromForm(form);
         if (remaining <= 0) {
           alert("Limite de " + limit + " vídeos Reels por conta atingido. Apague vídeos antigos para liberar espaço.");
           return;

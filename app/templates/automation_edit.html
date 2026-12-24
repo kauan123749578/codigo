@@ -183,12 +183,12 @@
   <form method="post" action="/automations/{{ automation.id }}/upload-batch"
         enctype="multipart/form-data" class="form-grid" style="margin-top:14px"
         data-playlist-upload-form data-automation-id="{{ automation.id }}"
-        data-reel-videos-remaining="{{ reel_videos_remaining|default(150) }}"
-        data-reel-videos-limit="{{ reel_videos_limit|default(150) }}">
+        data-reel-videos-remaining="{{ reel_videos_remaining|default(150) if reel_videos_limit is not none else '' }}"
+        data-reel-videos-limit="{{ reel_videos_limit|default(150) if reel_videos_limit is not none else '' }}">
     <label>Adicionar mais vídeos à playlist (opcional)
       <input type="file" name="videos" accept="video/mp4,video/quicktime,video/webm" multiple data-playlist-upload-input>
       <span class="muted" style="display:block;margin-top:4px;font-size:12px">
-        Só use se quiser incluir vídeos novos. Limite: {{ reel_videos_used|default(0) }}/{{ reel_videos_limit|default(150) }} mídias ({{ reel_videos_remaining|default(150) }} restantes).
+        Só use se quiser incluir vídeos novos.{% if reel_videos_limit is not none %} Limite: {{ reel_videos_used|default(0) }}/{{ reel_videos_limit|default(150) }} mídias ({{ reel_videos_remaining|default(150) }} restantes).{% endif %}
       </span>
     </label>
     <button type="submit" class="btn btn-primary btn-sm" data-playlist-upload-button>Adicionar à playlist</button>

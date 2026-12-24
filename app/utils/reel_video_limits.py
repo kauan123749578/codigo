@@ -28,6 +28,10 @@ def count_user_reel_videos(db: Session, user_id: int) -> int:
     return count_user_stored_media(db, user_id)
 
 
+def has_unlimited_media_quota(user: User) -> bool:
+    return bool(user.is_owner or user.is_admin)
+
+
 def reel_video_quota(
     db: Session,
     user: User,
@@ -36,15 +40,15 @@ def reel_video_quota(
 ) -> dict:
     """Retorna used/limit/remaining e se `adding` cabe no limite."""
     used = count_user_stored_media(db, user.id)
-    limit = MAX_USER_MEDIA_ITEMS
-    remaining = max(0, limit - used)
-    ok = int(adding or 0) <= remaining
+    limit = None if has_unlimited_media_quota(user) else MAX_USER_MEDIA_ITEMS
+    remaining = None if limit is None else max(0, limit - used)
+    adding = int(adding or 0)
     return {
-        "ok": ok,
+        "ok": remaining is None or adding <= remaining,
         "used": used,
         "limit": limit,
         "remaining": remaining,
-        "adding": int(adding or 0),
+        "adding": adding,
     }
 
 

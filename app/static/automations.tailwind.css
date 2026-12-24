@@ -13,19 +13,6 @@ body:has(.auto-page) {
   --sidebar-w: 60px;
 }
 
-body:has(.auto-page):has(.auto-rail-theme__input:checked) {
-  --auto-bg: #f4f4f7;
-  --auto-rail: #fff;
-  --auto-panel: #fff;
-  --auto-inset: #eeeef3;
-  --auto-border: #dcdce5;
-  --auto-text: #15151b;
-  --auto-secondary: #52525e;
-  --auto-muted: #60606c;
-  --auto-green: #137437;
-  --auto-green-bg: #dff6e7;
-}
-
 body:has(.auto-page) :is(.shark-content, .topbar) {
   background: var(--auto-bg);
   color: var(--auto-text);
@@ -66,41 +53,6 @@ body:has(.auto-page) .sidebar-user-avatar::after {
   border-radius: 50%;
   background: var(--auto-green);
 }
-
-body:has(.auto-page) .auto-rail-controls {
-  @apply flex flex-col items-center gap-1;
-}
-body:has(.auto-page) .sidebar-bottom {
-  @apply flex-col items-center gap-1;
-  border-top: 1px solid var(--auto-border);
-}
-
-.auto-rail-controls :is(.auto-rail-theme, .auto-rail-logout) {
-  @apply relative grid h-9 w-9 cursor-pointer place-items-center rounded-lg;
-  color: var(--auto-secondary);
-  background: transparent;
-  border: 0;
-}
-
-.auto-rail-controls :is(.auto-rail-theme, .auto-rail-logout):hover {
-  background: var(--auto-inset);
-  color: var(--auto-text);
-}
-
-.auto-rail-controls .auto-rail-theme__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.auto-rail-theme:focus-within, .auto-rail-logout:focus-visible {
-  outline: 2px solid var(--auto-green);
-  outline-offset: 2px;
-}
-.auto-rail-controls .lucide { @apply h-4 w-4; }
 
 .auto-page {
   color: var(--auto-text);

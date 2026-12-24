@@ -59,6 +59,7 @@ from app.utils.automation_videos import (
 from app.utils.timezone import BRT, brt_now
 from app.utils.reel_video_limits import (
     MAX_REEL_VIDEOS_PER_USER,
+    has_unlimited_media_quota,
     reel_video_quota,
     reel_video_quota_error,
 )
@@ -1188,7 +1189,7 @@ async def create_automation(
             upload_files = _collect_upload_files(form, field_names=("videos", "video"))
             if not upload_files:
                 error = "Envie pelo menos um vídeo Reels (.mp4)."
-            elif len(upload_files) > MAX_REEL_UPLOAD_FILES:
+            elif not has_unlimited_media_quota(user) and len(upload_files) > MAX_REEL_UPLOAD_FILES:
                 error = (
                     f"Selecione no máximo {MAX_REEL_UPLOAD_FILES} vídeos por criação. "
                     "Crie em lotes menores para evitar timeout do servidor."
@@ -1243,7 +1244,7 @@ async def create_automation(
                         f"Formato inválido para foto: {', '.join(bad)}. "
                         "Use JPG/PNG/WebP."
                     )
-                elif len(upload_files) > MAX_REEL_UPLOAD_FILES:
+                elif not has_unlimited_media_quota(user) and len(upload_files) > MAX_REEL_UPLOAD_FILES:
                     error = (
                         f"Selecione no máximo {MAX_REEL_UPLOAD_FILES} fotos por criação. "
                         "Crie em lotes menores para evitar timeout do servidor."
@@ -1879,7 +1880,7 @@ async def create_direct_upload_urls(
     files = payload.get("files") if isinstance(payload, dict) else None
     if not isinstance(files, list) or not files:
         return JSONResponse({"error": "Nenhum vídeo informado."}, status_code=400)
-    if len(files) > MAX_REEL_UPLOAD_FILES:
+    if not has_unlimited_media_quota(user) and len(files) > MAX_REEL_UPLOAD_FILES:
         return JSONResponse(
             {"error": f"Envie no máximo {MAX_REEL_UPLOAD_FILES} vídeos por seleção."},
             status_code=400,
@@ -1955,7 +1956,7 @@ async def register_direct_uploads(
     items = payload.get("uploads") if isinstance(payload, dict) else None
     if not isinstance(items, list) or not items:
         return JSONResponse({"error": "Nenhum vídeo enviado para registrar."}, status_code=400)
-    if len(items) > MAX_REEL_UPLOAD_FILES:
+    if not has_unlimited_media_quota(user) and len(items) > MAX_REEL_UPLOAD_FILES:
         return JSONResponse({"error": "Quantidade de vídeos inválida."}, status_code=400)
     quota = reel_video_quota(db, user, adding=len(items))
     if not quota["ok"]:
