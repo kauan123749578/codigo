@@ -82,7 +82,6 @@ a:hover { color: var(--primary-hover); }
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 35;
   overflow: hidden;
   height: 100vh;
-  transition: width var(--sidebar-motion);
 }
 .sidebar-top { flex-shrink: 0; }
 .sidebar-scroll {
@@ -411,9 +410,8 @@ a:hover { color: var(--primary-hover); }
   flex-direction: column;
   overflow: hidden;
   overscroll-behavior: contain;
-  transition: margin-left var(--sidebar-motion), width var(--sidebar-motion);
 }
-/* Hover e pin empurram o painel. Blur e feixe continuam pausados na transição. */
+/* Redimensiona o painel uma vez por estado, sem recalcular o layout a cada quadro. */
 .app.sidebar-expanded .main-wrap,
 .app.sidebar-pinned .main-wrap {
   margin-left: var(--sidebar-w-open);

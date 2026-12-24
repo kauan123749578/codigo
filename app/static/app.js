@@ -175,24 +175,26 @@
     applySidebarPin(false);
   }
 
-  // Classe em vez de :hover/:has — empurra o painel sem tranco do seletor :has
+  // O painel muda de largura uma vez por abertura ou fechamento.
   if (sidebar && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
     sidebar.addEventListener("mouseenter", () => {
       if (sidebarCloseTimer) {
         clearTimeout(sidebarCloseTimer);
         sidebarCloseTimer = 0;
       }
+      if (sidebar.classList.contains("is-open")) return;
+      pauseIb2CardBeams(220);
       sidebar.classList.add("is-open");
       syncSidebarExpanded();
-      pauseIb2CardBeams(220);
     });
     sidebar.addEventListener("mouseleave", () => {
       if (sidebar.classList.contains("is-pinned")) return;
       sidebarCloseTimer = window.setTimeout(() => {
+        sidebarCloseTimer = 0;
+        if (sidebar.classList.contains("is-pinned")) return;
+        pauseIb2CardBeams(220);
         sidebar.classList.remove("is-open");
         syncSidebarExpanded();
-        pauseIb2CardBeams(220);
-        sidebarCloseTimer = 0;
       }, 60);
     });
   }
@@ -686,11 +688,21 @@
     navigateTo(href);
   }, true);
 
+  let sidebarPrefetchTimer = 0;
   document.addEventListener("pointerenter", (e) => {
     const link = e.target.closest && e.target.closest("[data-nav]");
-    if (!link || link.tagName === "BUTTON") return;
+    if (!link || e.target !== link || link.tagName === "BUTTON") return;
     const href = link.getAttribute("data-nav") || link.getAttribute("href");
     if (!href || href.startsWith("http") || link.target === "_blank") return;
+    if (sidebar?.contains(link)) {
+      window.clearTimeout(sidebarPrefetchTimer);
+      sidebarPrefetchTimer = window.setTimeout(() => {
+        if (link.matches(":hover") && href !== location.pathname + location.search) {
+          prefetchNav(href);
+        }
+      }, 180);
+      return;
+    }
     prefetchNav(href);
   }, true);
 

@@ -508,24 +508,21 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-reels-main {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
+  align-items: stretch;
   gap: 18px;
   margin-top: 2px;
 }
 .ib2-reels-chart,
 .ib2-reels-live {
-  min-height: 320px;
-  height: 320px;
-  max-height: 320px;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .ib2-reels-chart {
-  height: auto;
   min-height: 348px;
-  max-height: none;
   overflow: visible;
 }
+.ib2-reels-live { overflow: hidden; }
 .ib2-reels-live .og-card-head,
 .ib2-reels-chart .og-card-head {
   flex-shrink: 0;
@@ -536,6 +533,8 @@ body:has(.ib2) #privacy-blur-btn {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* A lista rola dentro da altura definida pela linha do gráfico. */
+  contain: size;
 }
 .ib2-reels-chart .og-card-title {
   color: #f7f7f8;
@@ -777,6 +776,7 @@ body:has(.ib2) #privacy-blur-btn {
   }
   .ib2-kpi { grid-template-columns: 1fr; }
   .ib2-reels-main { grid-template-columns: 1fr; }
+  .ib2-reels-live { min-height: 320px; }
   .ib2-kpi__accounts {
     font-size: 10px;
     padding: 3px 8px;
