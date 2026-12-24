@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest?v=17" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="192" />
+  <meta name="ib-app-v" content="193" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -132,10 +132,6 @@
           <a href="/automations" class="nav-link" data-nav="/automations">
             <i data-lucide="refresh-cw" class="nav-icon"></i>
             <span class="nav-text">Automações</span>
-          </a>
-          <a href="/automations/new/story" class="nav-link auto-rail-calendar" data-nav="/automations/new/story" title="Agendar Story">
-            <i data-lucide="calendar-days" class="nav-icon"></i>
-            <span class="nav-text">Calendário</span>
           </a>
           <a href="/automations/media-library" class="nav-link" data-nav="/automations/media-library">
             <i data-lucide="image" class="nav-icon"></i>

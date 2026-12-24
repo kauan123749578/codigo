@@ -1,7 +1,5 @@
 /* Build: npx tailwindcss@3.4.17 -i app/static/automations.tailwind.css -o app/static/automations.css --minify --content "app/templates/automations.html,app/templates/partials/automation*.html" */
-body:has(.auto-page) {
-  --auto-bg: #060608;
-  --auto-rail: #09090c;
+.auto-page {
   --auto-panel: #0c0c0f;
   --auto-inset: #13131a;
   --auto-border: #1c1c24;
@@ -10,51 +8,6 @@ body:has(.auto-page) {
   --auto-muted: #868690;
   --auto-green: #22c55e;
   --auto-green-bg: #14321e;
-  --sidebar-w: 60px;
-}
-
-body:has(.auto-page) :is(.shark-content, .topbar) {
-  background: var(--auto-bg);
-  color: var(--auto-text);
-}
-
-body:has(.auto-page) :is(.sidebar, .topbar) {
-  border-color: var(--auto-border);
-}
-
-body:has(.auto-page) .sidebar {
-  background: var(--auto-rail);
-}
-
-body:has(.auto-page) :is(.vz-greeting, .vz-greeting span, .topbar-mobile-brand, .icon-btn, .nav-link) {
-  color: var(--auto-text);
-}
-
-body:has(.auto-page) .vz-greeting-date { color: var(--auto-muted); }
-body:has(.auto-page) .topbar-right .icon-btn { border-color: var(--auto-border); }
-
-body:has(.auto-page) .nav-link.active {
-  color: var(--auto-green);
-  background: var(--auto-inset);
-  box-shadow: inset 2px 0 var(--auto-green);
-}
-body:has(.auto-page) .nav-link .nav-icon { color: inherit; stroke: currentColor; }
-body:has(.auto-page) .auto-rail-calendar { display: flex; }
-
-body:has(.auto-page) .sidebar-user-avatar { position: relative; }
-body:has(.auto-page) .sidebar-user-avatar::after {
-  content: "";
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--auto-rail);
-  border-radius: 50%;
-  background: var(--auto-green);
-}
-
-.auto-page {
   color: var(--auto-text);
   font-family: Inter, "SF Pro Display", system-ui, sans-serif;
   @apply tabular-nums;

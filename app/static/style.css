@@ -396,7 +396,6 @@ a:hover { color: var(--primary-hover); }
 .plan-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--primary-hover)); border-radius: 99px; }
 
 .sidebar-logout { margin-top: 8px; }
-.nav-link.auto-rail-calendar { display: none; }
 
 /* Main wrap — sidebar empurra o painel (hover via .is-open e pin) */
 .main-wrap {
