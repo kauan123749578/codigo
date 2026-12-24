@@ -395,13 +395,6 @@
   <button type="button" class="btn btn-sm" onclick="document.getElementById('admin-broadcast').showModal()">
     <i data-lucide="megaphone"></i> Notificar todos
   </button>
-  {% if is_owner %}
-  <form method="post" action="/billing/syncpay/webhook-setup" target="_blank"
-        onsubmit="return confirm('Cadastrar o webhook na SyncPay? O token aparece só uma vez: copie para SYNCPAY_WEBHOOK_SECRET.')">
-    <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-    <button type="submit" class="btn btn-sm"><i data-lucide="webhook"></i> Webhook SyncPay</button>
-  </form>
-  {% endif %}
 </div>
 
 <form class="admin-user-search" method="get" action="/admin" role="search">
