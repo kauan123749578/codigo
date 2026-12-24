@@ -325,6 +325,10 @@
         ? path === href
         : path === href || (href !== "/" && path.startsWith(href));
       el.classList.toggle("active", isActive);
+      if (el.closest("#sidebar nav")) {
+        if (isActive) el.setAttribute("aria-current", "page");
+        else el.removeAttribute("aria-current");
+      }
     });
   }
   setActiveNav(window.location.pathname);
@@ -701,6 +705,7 @@
     const href = link.getAttribute("data-nav") || link.getAttribute("href");
     if (!href || href.startsWith("http") || link.target === "_blank") return;
     e.preventDefault();
+    link.closest(".sidebar-manage")?.removeAttribute("open");
     rememberDashboardDays(href);
     navigateTo(href);
   }, true);

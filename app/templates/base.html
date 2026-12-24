@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest?v=17" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="195" />
+  <meta name="ib-app-v" content="196" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -48,8 +48,8 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=122" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=123" />
   <link rel="stylesheet" href="/static/dashboard.css?v=74" />
   {% block head %}{% endblock %}
 </head>
@@ -83,7 +83,7 @@
 
         <div class="sidebar-user-card">
           <div class="sidebar-user-row">
-            <a href="/perfil" class="sidebar-user-avatar" data-nav="/perfil" title="Minha conta">
+            <a href="/perfil" class="sidebar-user-avatar" data-nav="/perfil" title="Minha conta" aria-label="Minha conta">
               {% if user_avatar_url(user) %}
               <img src="{{ user_avatar_url(user) }}" alt="" class="sidebar-user-avatar-img">
               {% else %}
@@ -92,7 +92,8 @@
             </a>
             <div class="sidebar-user-meta">
               <strong class="sidebar-user-name">{{ user_display_name(user) }}</strong>
-              <span class="sidebar-user-plan">{{ user_plan_label(user) }}</span>
+              {% set sidebar_plan = user_plan_label(user) %}
+              <span class="sidebar-user-plan{% if sidebar_plan == 'Ilimitado' %} sidebar-user-plan--unlimited{% endif %}">{{ sidebar_plan }}</span>
             </div>
             <form action="/logout" method="post" class="sidebar-power-form">
               <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
@@ -101,67 +102,63 @@
               </button>
             </form>
           </div>
-          <a href="/accounts/connected" class="sidebar-manage-btn" data-nav="/accounts/connected">
-            <span>Gerenciar contas</span>
-            <i data-lucide="chevron-down"></i>
-          </a>
+          <details class="sidebar-manage">
+            <summary class="sidebar-manage-btn">
+              <span>Gerenciar contas</span>
+              <i data-lucide="chevron-down" aria-hidden="true"></i>
+            </summary>
+            <div class="sidebar-manage-links">
+              <a href="/accounts/connected" data-nav="/accounts/connected">Contas conectadas</a>
+              <a href="/perfil" data-nav="/perfil">Perfil</a>
+              <a href="/billing/contas-extras" data-nav="/billing/contas-extras">Contas extras</a>
+              {% if nav_auth.is_admin %}
+              <a href="/admin" data-nav="/admin">Painel Admin</a>
+              {% endif %}
+            </div>
+          </details>
         </div>
       </div>
 
       <div class="sidebar-scroll">
-        <nav class="nav">
+        <nav class="nav" aria-label="Navegação principal">
           <div class="nav-section-label">Principal</div>
-          <a href="/dashboard" class="nav-link" data-nav="/dashboard">
+          <a href="/dashboard" class="nav-link" data-nav="/dashboard" aria-label="Dashboard">
             <i data-lucide="layout-dashboard" class="nav-icon"></i>
             <span class="nav-text">Dashboard</span>
           </a>
-          <a href="/accounts" class="nav-link" data-nav="/accounts">
+          <a href="/accounts" class="nav-link" data-nav="/accounts" aria-label="Adicionar conta">
             <i data-lucide="user-plus" class="nav-icon"></i>
             <span class="nav-text">Adicionar conta</span>
           </a>
-          <a href="/accounts/connected" class="nav-link" data-nav="/accounts/connected">
+          <a href="/accounts/connected" class="nav-link" data-nav="/accounts/connected" aria-label="Contas conectadas">
             <i data-lucide="users" class="nav-icon"></i>
             <span class="nav-text">Contas conectadas</span>
           </a>
           {% if not request.state.view_as_active %}
-          <a href="/accounts/meta-apps" class="nav-link" data-nav="/accounts/meta-apps">
+          <a href="/accounts/meta-apps" class="nav-link" data-nav="/accounts/meta-apps" aria-label="Meus Apps">
             <i data-lucide="boxes" class="nav-icon"></i>
             <span class="nav-text">Meus Apps</span>
           </a>
           {% endif %}
-          <a href="/automations" class="nav-link" data-nav="/automations">
+          <a href="/automations" class="nav-link" data-nav="/automations" aria-label="Automações">
             <i data-lucide="refresh-cw" class="nav-icon"></i>
             <span class="nav-text">Automações</span>
           </a>
-          <a href="/automations/media-library" class="nav-link" data-nav="/automations/media-library">
+          <a href="/automations/media-library" class="nav-link" data-nav="/automations/media-library" aria-label="Biblioteca de Mídia">
             <i data-lucide="image" class="nav-icon"></i>
             <span class="nav-text">Biblioteca de Mídia</span>
           </a>
           <div class="nav-section-label">Relatórios</div>
-          <a href="/logs" class="nav-link" data-nav="/logs">
+          <a href="/logs" class="nav-link" data-nav="/logs" aria-label="Logs">
             <i data-lucide="scroll-text" class="nav-icon"></i>
             <span class="nav-text">Logs</span>
           </a>
 
           <div class="nav-section-label">Conta</div>
-          <a href="/membros" class="nav-link" data-nav="/membros">
-            <i data-lucide="library" class="nav-icon"></i>
+          <a href="/membros" class="nav-link" data-nav="/membros" aria-label="Área de membros">
+            <i data-lucide="crown" class="nav-icon"></i>
             <span class="nav-text">Área de membros</span>
           </a>
-          <a href="/perfil" class="nav-link" data-nav="/perfil">
-            <i data-lucide="user-round" class="nav-icon"></i>
-            <span class="nav-text">Perfil</span>
-          </a>
-          <a href="/billing/contas-extras" class="nav-link" data-nav="/billing/contas-extras">
-            <i data-lucide="plus-circle" class="nav-icon"></i>
-            <span class="nav-text">Contas extras</span>
-          </a>
-          {% if nav_auth.is_admin %}
-          <a href="/admin" class="nav-link" data-nav="/admin">
-            <i data-lucide="shield" class="nav-icon"></i>
-            <span class="nav-text">Admin</span>
-          </a>
-          {% endif %}
         </nav>
       </div>
 
@@ -399,7 +396,7 @@
   {% if _panel_guard_auth and not _panel_guard_auth.is_owner %}
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
-  <script src="/static/app.js?v=201"></script>
+  <script src="/static/app.js?v=202"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

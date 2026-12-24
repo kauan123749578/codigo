@@ -7,7 +7,6 @@ body:has(.ib2) {
   background: #000;
 }
 body:has(.ib2) .app,
-body:has(.ib2) .sidebar,
 body:has(.ib2) .main-wrap {
   background: #000;
 }
