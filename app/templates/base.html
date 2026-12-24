@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest?v=17" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="196" />
+  <meta name="ib-app-v" content="197" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -108,9 +108,7 @@
               <i data-lucide="chevron-down" aria-hidden="true"></i>
             </summary>
             <div class="sidebar-manage-links">
-              <a href="/accounts/connected" data-nav="/accounts/connected">Contas conectadas</a>
               <a href="/perfil" data-nav="/perfil">Perfil</a>
-              <a href="/billing/contas-extras" data-nav="/billing/contas-extras">Contas extras</a>
               {% if nav_auth.is_admin %}
               <a href="/admin" data-nav="/admin">Painel Admin</a>
               {% endif %}
@@ -158,6 +156,10 @@
           <a href="/membros" class="nav-link" data-nav="/membros" aria-label="Área de membros">
             <i data-lucide="crown" class="nav-icon"></i>
             <span class="nav-text">Área de membros</span>
+          </a>
+          <a href="/billing/contas-extras" class="nav-link" data-nav="/billing/contas-extras" aria-label="Contas extras">
+            <i data-lucide="plus-circle" class="nav-icon"></i>
+            <span class="nav-text">Contas extras</span>
           </a>
         </nav>
       </div>
