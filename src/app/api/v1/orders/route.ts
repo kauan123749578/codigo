@@ -5,7 +5,7 @@ import { getCatalogServices } from "@/lib/services-catalog";
 import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { creditWallet, debitWallet } from "@/lib/wallet";
 import { prisma } from "@/lib/prisma";
-import { isMaintenance, MAINTENANCE_MESSAGE } from "@/lib/maintenance";
+import { isMaintenance, MAINTENANCE_ERROR } from "@/lib/maintenance";
 
 const createSchema = z.object({
   service: z.string().min(1),
@@ -66,7 +66,7 @@ export async function POST(req: Request) {
   const user = await requireApiUser(req);
   if (!isApiUser(user)) return user;
   if (isMaintenance()) {
-    return apiErr("MAINTENANCE", 503, { message: MAINTENANCE_MESSAGE, retryable: false });
+    return apiErr("MAINTENANCE", 503, { message: MAINTENANCE_ERROR, retryable: false });
   }
   if (!process.env.OTPGMAIL_API_KEY && isProduction()) {
     return apiErr("PROVIDER_UNAVAILABLE", 503, { message: "Serviço temporariamente indisponível", retryable: true });

@@ -4,8 +4,12 @@
  */
 const MAINTENANCE_DEFAULT = true;
 
+export const MAINTENANCE_TITLE = "ZayonOTP em manutenção";
+
 export const MAINTENANCE_MESSAGE =
-  "A ZayonOTP está em manutenção. Depósitos e novos pedidos estão pausados temporariamente — seu saldo está seguro. Voltamos em breve.";
+  "Depósitos e novos pedidos estão pausados temporariamente. Nada será perdido: seu saldo, pedidos e códigos continuam salvos. Voltamos em breve.";
+
+export const MAINTENANCE_ERROR = `${MAINTENANCE_TITLE}. ${MAINTENANCE_MESSAGE}`;
 
 export function isMaintenance(): boolean {
   const raw = (process.env.MAINTENANCE_MODE || "").trim();

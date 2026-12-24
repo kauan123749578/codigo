@@ -16,7 +16,7 @@ import { fromCentavos, toCentavos } from "@/lib/format";
 import { hit, tooMany } from "@/lib/rate-limit";
 import { isProduction } from "@/lib/env";
 import { MAX_DEPOSIT_BRL } from "@/lib/wallet-limits";
-import { isMaintenance, MAINTENANCE_MESSAGE } from "@/lib/maintenance";
+import { isMaintenance, MAINTENANCE_ERROR } from "@/lib/maintenance";
 
 const schema = z.object({
   amount: z.number().positive().max(100000), // reais
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   }
 
   if (isMaintenance()) {
-    return NextResponse.json({ error: MAINTENANCE_MESSAGE }, { status: 503 });
+    return NextResponse.json({ error: MAINTENANCE_ERROR }, { status: 503 });
   }
 
   const limit = hit(`deposit:${session.user.id}`, 10, 10 * 60_000);

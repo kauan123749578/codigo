@@ -7,6 +7,7 @@ import { Topbar } from "./topbar";
 import { BalanceModalProvider, useBalanceModal } from "./balance-modal-context";
 import { StockWatcher } from "./stock-watcher";
 import { BottomNav } from "./bottom-nav";
+import { MAINTENANCE_TITLE } from "@/lib/maintenance";
 
 const Starfield = dynamic(
   () => import("./starfield").then((m) => m.Starfield),
@@ -60,9 +61,10 @@ function ShellInner({
         {maintenanceMessage && (
           <div
             role="alert"
-            className="relative z-20 border-b border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center text-sm font-medium text-amber-200"
+            className="sticky top-0 z-40 border-b-2 border-amber-400/60 bg-[#2a1d05] px-4 py-4 text-center shadow-lg shadow-black/40"
           >
-            🔧 {maintenanceMessage}
+            <p className="text-base font-bold text-amber-300 sm:text-lg">🔧 {MAINTENANCE_TITLE}</p>
+            <p className="mt-1 text-sm text-amber-100/90">{maintenanceMessage}</p>
           </div>
         )}
         <main className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-24 sm:p-4 sm:pb-24 md:p-5 md:pb-24 lg:p-6">
