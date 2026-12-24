@@ -189,6 +189,13 @@ def create_pix(
 EMBED_ORIGIN = "https://app.syncpayments.com.br"
 
 
+WALLET_PREFIXES = ("apple_pay_token.", "google_pay_token.")
+
+
+def card_installments(token: str, installments: int) -> int:
+    return 1 if token.startswith(WALLET_PREFIXES) else max(1, min(12, int(installments or 1)))
+
+
 def card_configured() -> bool:
     return configured() and bool((settings.syncpay_public_key or "").strip())
 
@@ -238,9 +245,9 @@ def charge_card(
     `200` só quer dizer cobrança submetida. Nunca retentar depois de um `200` ou `500`.
     """
     token = (card_token or "").strip()
-    if not token.startswith(("card_token.", "apple_pay_token.")):
+    if not token.startswith(("card_token.", *WALLET_PREFIXES)):
         raise SyncPayError("Token de cartão inválido", code="BAD_TOKEN")
-    inst = 1 if token.startswith("apple_pay_token.") else max(1, min(12, int(installments or 1)))
+    inst = card_installments(token, installments)
     payload: dict[str, Any] = {
         "amount": round(float(amount), 2),
         "installments": inst,

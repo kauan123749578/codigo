@@ -232,3 +232,37 @@ def test_verify_signature_rejects_missing_parts():
     assert not syncpay.verify_signature(b"{}", None, FAKE_SECRET)
     assert not syncpay.verify_signature(b"{}", "t=abc,v1=00", FAKE_SECRET)
     assert not syncpay.verify_signature(b"{}", f"t={int(time.time())},v1=00", "")
+
+
+def test_apple_domain_public(client):
+    r = client.get("/.well-known/apple-developer-merchantid-domain-association", follow_redirects=False)
+    assert r.status_code == 200
+    assert r.content == r.content.strip()
+    assert json.loads(bytes.fromhex(r.text))["version"] == 1
+
+
+@pytest.mark.parametrize("prefix,count", [("apple_pay", 1), ("google_pay", 1), ("card", 4)])
+def test_wallet_payload(monkeypatch, prefix, count):
+    import httpx
+
+    def capture(method, path, *, json_body):
+        assert (method, path) == ("POST", "/credit-card")
+        assert json_body["installments"] == count
+        assert json_body["amount"] == 19.9
+        assert "webhook_url" not in json_body
+        return httpx.Response(200, json={"transaction_id": "test"})
+
+    monkeypatch.setattr(syncpay, "_request", capture)
+    assert syncpay.charge_card(
+        amount=19.9, installments=4, card_token=f"{prefix}_token.test",
+        customer_name="Teste", customer_email="test@example.com", cpf="52998224725",
+        ip="127.0.0.1", user_agent="test", page_url="https://zayonflow.com", metadata={},
+    ) == "test"
+
+
+def test_other_event_and_missing_secret(client, monkeypatch):
+    pid, ident = _payment()
+    assert _post(client, dict(_event(ident), event="other")).status_code == 200
+    monkeypatch.setattr(settings, "syncpay_webhook_secret", "")
+    assert _post(client, _event(ident)).status_code == 503
+    assert not _state(pid)[0]

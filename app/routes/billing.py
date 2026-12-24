@@ -336,12 +336,10 @@ def _checkout_ctx(
         and ext
         and not ext.startswith("demo-")
         and syncpay.card_configured()
-        and amount >= 1
+        and float(payment.amount or 0) >= 1
     ):
-        origin = _public_base(request)
-        if origin.startswith("http://") and settings.is_production:
-            origin = "https://" + origin[len("http://"):]
-        card_embed = syncpay.card_embed_url(amount, origin)
+        origin = "https://zayonflow.com" if settings.is_production else _public_base(request)
+        card_embed = syncpay.card_embed_url(float(payment.amount), origin)
     return {
         "request": request,
         "csrf_token": request.session.get("csrf_token", ""),
@@ -1326,10 +1324,12 @@ async def checkout_card(
     if not page_url.startswith("https://"):
         page_url = "https://zayonflow.com/billing/checkout"
     try:
+        token = str(body.get("token") or "").strip()
+        installments = syncpay.card_installments(token, installments)
         tx_id = syncpay.charge_card(
             amount=amount,
             installments=installments,
-            card_token=str(body.get("token") or ""),
+            card_token=token,
             customer_name=name,
             customer_email=email or f"user{base.user_id}@zayonflow.local",
             cpf=cpf,
@@ -1725,11 +1725,10 @@ def _syncpay_event_done(event_id: str) -> None:
 async def syncpay_webhook(request: Request, db: Session = Depends(get_db)):
     raw = await request.body()
     secret = (settings.syncpay_webhook_secret or "").strip()
-    signed = False
-    if secret:
-        if not syncpay.verify_signature(raw, request.headers.get("x-syncpay-signature"), secret):
-            return _reject_webhook(request, gateway="syncpay", reason="bad_signature", status=401)
-        signed = True
+    if not secret:
+        return _reject_webhook(request, gateway="syncpay", reason="missing_secret", status=503)
+    if not syncpay.verify_signature(raw, request.headers.get("x-syncpay-signature"), secret):
+        return _reject_webhook(request, gateway="syncpay", reason="bad_signature", status=401)
 
     try:
         body = json.loads(raw.decode("utf-8") or "{}")
@@ -1739,6 +1738,8 @@ async def syncpay_webhook(request: Request, db: Session = Depends(get_db)):
         return _reject_webhook(request, gateway="syncpay", reason="bad_payload", status=400)
 
     evt = syncpay.parse_transaction_event(body)
+    if evt["event"] not in {"transaction", "transaction.updated", "transaction.created"}:
+        return JSONResponse({"ok": True})
     if evt["event_id"] and _syncpay_event_seen(evt["event_id"]):
         return JSONResponse({"ok": True})
     if not evt["reference_id"]:
@@ -1753,17 +1754,9 @@ async def syncpay_webhook(request: Request, db: Session = Depends(get_db)):
         _syncpay_event_done(evt["event_id"])
         return JSONResponse({"ok": True})
 
-    if signed:
-        result = _apply_syncpay_status(
-            request, db, payment, status=evt["status"], amount=evt["amount"], currency=evt["currency"]
-        )
-    elif syncpay.is_paid(evt["status"]):
-        # Sem segredo cadastrado o corpo não é confiável: confirma na API antes de liberar.
-        if not syncpay.consult_allowed(payment.id, bucket="hook", limit=2, gap_sec=20):
-            return JSONResponse({"ok": False}, status_code=503)
-        result = _confirm_syncpay_payment(request, db, payment)
-    else:
-        result = "unpaid"
+    result = _apply_syncpay_status(
+        request, db, payment, status=evt["status"], amount=evt["amount"], currency=evt["currency"]
+    )
 
     if result in ("unavailable", "amount_missing"):
         return _reject_webhook(request, gateway="syncpay", reason=result, status=503)

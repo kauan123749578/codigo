@@ -86,7 +86,7 @@ async def lifespan(app: FastAPI):
         if not (settings.syncpay_webhook_secret or "").strip():
             log.error(
                 "SYNCPAY_WEBHOOK_SECRET vazio em produção. "
-                "O webhook vai reconsultar a API (limite de 5 por transação)."
+                "O webhook será rejeitado até configurar o segredo."
             )
     yield
 
@@ -372,6 +372,13 @@ def create_app() -> FastAPI:
             return response
 
     app.mount("/static", VersionedStaticFiles(directory=static_dir), name="static")
+
+    @app.api_route("/.well-known/apple-developer-merchantid-domain-association", methods=["GET", "HEAD"], include_in_schema=False)
+    def apple_pay_domain():
+        return FileResponse(
+            static_dir / "apple-developer-merchantid-domain-association",
+            media_type="application/octet-stream",
+        )
 
     app.include_router(auth.router)
     app.include_router(billing.router)

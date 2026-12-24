@@ -430,10 +430,17 @@
                 embed.hidden = false;
               }
               if (data.type === "resize" && data.height) embed.style.height = data.height + "px";
-              if (data.type === "token" && data.token) { pendingToken = String(data.token); submitCard(); }
+              if (data.type === "token" && typeof data.token === "string" && data.token && !busy) {
+                const wallet = ["apple_pay", "google_pay"].includes(data.method);
+                if (wallet) instIn.value = "1";
+                instIn.disabled = wallet;
+                pendingToken = data.token;
+                submitCard();
+              }
               if (data.type === "error") {
                 if (data.code === "config_unavailable") setMsg("Cartão indisponível no momento. Use o PIX.", "is-err");
                 else if (data.code === "apple_pay_unavailable") setMsg("Apple Pay não abriu. Use os dados do cartão.", "is-err");
+                else if (data.code === "google_pay_unavailable") setMsg("Google Pay não abriu. Use os dados do cartão.", "is-err");
                 else setMsg("Não deu para validar o cartão. Tente de novo.", "is-err");
               }
             });
