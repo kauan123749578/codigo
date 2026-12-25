@@ -17,7 +17,7 @@ from models.models import Automation, InstagramAccount, PublishLog
 log = logging.getLogger(__name__)
 BRT = ZoneInfo("America/Sao_Paulo")
 
-VISIBLE = ("active", "paused", "needs_login", "proxy_down", "banned")
+VISIBLE = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
 
 
 def _utc_naive(d: dt.datetime) -> dt.datetime:

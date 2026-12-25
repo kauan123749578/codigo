@@ -29,7 +29,7 @@ from models.models import (
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["notifications-warmup"])
-VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
+VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
 
 # Evita spam de push quando vários abas fazem poll do mesmo log
 _recent_push_log_ids: set[int] = set()

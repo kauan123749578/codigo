@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/accounts/profile-edit", tags=["accounts-profile"])
 
-VISIBLE = ("active", "paused", "needs_login", "proxy_down")
+VISIBLE = ("active", "paused", "needs_login", "expired", "proxy_down")
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_ACCOUNTS = 40
 BIO_MAX = 220

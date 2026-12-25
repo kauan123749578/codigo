@@ -1,0 +1,99 @@
+/* Build: npx tailwindcss@3.4.17 -i app/static/accounts-connected.tailwind.css -o app/static/accounts-connected.css --minify --content app/templates/accounts_connected.html */
+.acc-connected-page {
+  --acc-panel: #0c0c0f;
+  --acc-border: #1c1c24;
+  --acc-secondary: #9a9aa3;
+  --acc-positive: #22c55e;
+  --acc-warning: #f59e0b;
+  @apply min-w-0 overflow-x-hidden tabular-nums;
+  color: #fff;
+  font-family: Inter, "SF Pro Display", system-ui, sans-serif;
+}
+.acc-connected-page .acc-connected-hero { @apply items-center; }
+.acc-connected-page .acc-connected-hero h2 {
+  font-family: inherit;
+  font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+  letter-spacing: -.035em;
+}
+.acc-connected-page :is(.page-header-sub, .acc-folder-sub, .acc-accounts-panel__title p) { color: var(--acc-secondary); }
+.acc-connected-page :is(.acc-connected-toolbar, .acc-folder-create) .btn-primary {
+  background: #fff;
+  border-color: #fff;
+  color: #060608;
+}
+.acc-summary { @apply m-0 mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4; }
+.acc-summary > div {
+  @apply min-w-0 rounded-xl px-3 py-3 sm:px-4;
+  background: var(--acc-panel);
+  border: 1px solid var(--acc-border);
+}
+.acc-summary dt {
+  @apply text-[10px] font-semibold uppercase tracking-wider;
+  color: var(--acc-secondary);
+}
+.acc-summary dd { @apply m-0 mt-1 text-xl font-bold leading-tight sm:text-2xl; }
+.acc-summary .acc-summary__caption {
+  @apply flex items-center gap-1.5 text-[11px] font-normal;
+  color: var(--acc-secondary);
+}
+.acc-status-dot {
+  @apply inline-block h-1.5 w-1.5 shrink-0 rounded-full;
+  background: var(--acc-positive);
+}
+.acc-status-dot--expired { background: var(--acc-warning); }
+.acc-connected-page :is(.acc-folder-board, .acc-accounts-panel) {
+  @apply rounded-[14px];
+  background: var(--acc-panel);
+  border-color: var(--acc-border);
+  box-shadow: none;
+}
+.acc-connected-page .acc-folder-board::before { display: none; }
+.acc-connected-page :is(.acc-folder-head-icon, .acc-accounts-panel__icon) {
+  border-color: var(--acc-border);
+  background: #131317;
+}
+.acc-connected-page :is(.acc-folder-chip--expired, .acc-status-tab--expired, .acc-reconnect-action, .badge-amber) {
+  color: var(--acc-warning);
+  background: rgba(245, 158, 11, .08);
+  border: 1px solid rgba(245, 158, 11, .24);
+}
+.acc-connected-page .acc-folder-chip--expired .lucide { color: var(--acc-warning); }
+.acc-connected-page .acc-folder-chip--expired.is-on,
+.acc-status-tab--expired[aria-pressed="true"] {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, .14);
+}
+.acc-connected-page .acc-folder-chip--expired .acc-folder-count,
+.acc-auto-tag { background: rgba(245, 158, 11, .12); color: #fbbf24; }
+.acc-status-tabs { @apply flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-5; }
+.acc-status-tab {
+  @apply inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-xs;
+  border: 1px solid var(--acc-border);
+  background: #101014;
+  color: var(--acc-secondary);
+  font-family: inherit;
+}
+.acc-status-tab[aria-pressed="true"]:not(.acc-status-tab--expired) {
+  background: #1a1a20;
+  border-color: #30303a;
+  color: #fff;
+}
+.acc-status-tab:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+.acc-auto-tag { @apply rounded-md px-1.5 py-0.5 text-[10px]; }
+.acc-expired-notice {
+  @apply m-0 flex items-center gap-2 px-4 pb-3 text-xs sm:px-5;
+  color: #fbbf24;
+}
+.acc-expired-notice .lucide { @apply h-3.5 w-3.5 shrink-0; }
+.acc-connected-page .acc-accounts-panel__head { border-bottom: 0; }
+.acc-connected-page .acc-account-search { background: #09090c; border-color: var(--acc-border); }
+.acc-connected-page .table-wrap { @apply m-0 min-w-0 overflow-x-auto; padding: 0; }
+.acc-connected-page .table { min-width: 1000px; }
+.acc-connected-page .table thead { background: #131317; }
+.acc-connected-page .table :is(th, td) { padding-inline: 9px; }
+.acc-connected-page .table th { color: var(--acc-secondary); border-color: var(--acc-border); white-space: nowrap; }
+.acc-connected-page .table td { border-color: var(--acc-border); }
+.acc-connected-page .table td:nth-last-child(2) { white-space: nowrap; }
+.acc-connected-page .account-actions .btn { white-space: nowrap; }
+.acc-connected-page .account-actions .btn-danger { color: #ef4444; }
+.acc-connected-page .acc-reconnect-action:hover { color: #fde68a; }

@@ -15,7 +15,7 @@ from core.database import get_db
 from models.models import Automation, InstagramAccount, PublishLog, User
 
 router = APIRouter(prefix="/logs", tags=["logs"])
-VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
+VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
 PAGE_SIZE_DEFAULT = 50
 PAGE_SIZE_MAX = 100
 

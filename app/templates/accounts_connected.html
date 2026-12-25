@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Contas conectadas — zayonflow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/accounts-connected.css?v=1" />
+{% endblock %}
 {% block content %}
 <div class="acc-connected-page" data-page-accounts-connected="1">
 
@@ -22,6 +25,13 @@
 {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
 {% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
 
+<dl class="acc-summary" aria-label="Resumo de contas">
+  <div><dt>Contas ativas</dt><dd>{{ account_summary.active }}</dd><dd class="acc-summary__caption"><span class="acc-status-dot" aria-hidden="true"></span> Em operação</dd></div>
+  <div><dt>Expiradas (Auto)</dt><dd>{{ account_summary.expired }}</dd><dd class="acc-summary__caption"><span class="acc-status-dot acc-status-dot--expired" aria-hidden="true"></span> Requer atenção</dd></div>
+  <div><dt>API oficial</dt><dd>{{ account_summary.meta }}</dd><dd class="acc-summary__caption">Contas vinculadas à Meta</dd></div>
+  <div><dt>Vagas restantes</dt><dd>{{ 'Ilimitado' if accounts_remaining is none else accounts_remaining }}</dd><dd class="acc-summary__caption">{{ 'Sem limite de contas' if accounts_remaining is none else 'De ' ~ account_limit_label ~ ' disponíveis' }}</dd></div>
+</dl>
+
 {% if offline_accounts %}
 <div class="alert alert-error offline-alert">
   <strong>{{ offline_accounts|length }} perfil(is) fora do ar</strong> — verificação automática a cada 15 min.
@@ -30,19 +40,6 @@
     <li>
       <strong class="ig-handle">@{{ acc.username }}</strong> · {{ status_label(acc.status) }}
       {% if acc.last_error %}<span class="muted">— {{ acc.last_error[:120] }}</span>{% endif %}
-      {% if acc.provider != 'meta' and acc.status == 'needs_login' %}
-      {% set cflags = cred_flags.get(acc.id, {}) if cred_flags else {} %}
-      {% set cflag = cookie_flags.get(acc.id, {}) if cookie_flags else {} %}
-      <button type="button" class="btn btn-sm btn-primary account-reconnect-open-btn"
-              data-account-id="{{ acc.id }}"
-              data-username="{{ acc.username }}"
-              data-has-cookies="{{ 1 if cflag.has_csrftoken else 0 }}"
-              data-has-password="{{ 1 if cflags.get('has_password') else 0 }}"
-              data-has-totp="{{ 1 if cflags.get('has_totp') else 0 }}"
-              data-last-error="{{ (acc.last_error or '')[:200]|e }}">
-        Reconectar
-      </button>
-      {% endif %}
     </li>
     {% endfor %}
   </ul>
@@ -84,6 +81,11 @@
       </button>
     </div>
     {% endfor %}
+    <button type="button" class="acc-folder-chip acc-folder-chip--expired" data-filter="expired">
+      <i data-lucide="folder-lock" aria-hidden="true"></i>
+      <span class="acc-folder-name">{{ expired_folder_name }}</span>
+      <span class="acc-folder-count" data-count-folder="expired">{{ account_summary.expired }}</span>
+    </button>
   </div>
   <div class="acc-folder-create-wrap">
     <form class="acc-folder-create" id="acc-folder-create" onsubmit="return false;">
@@ -115,14 +117,24 @@
     </label>
     {% endif %}
   </div>
-  <p class="acc-search-empty muted" id="acc-search-empty" hidden>Nenhuma conta com esse nome.</p>
+  <div class="acc-status-tabs" role="group" aria-label="Filtrar por status">
+    <button type="button" class="acc-status-tab" data-acc-status="active" aria-pressed="true"><span class="acc-status-dot" aria-hidden="true"></span> Ativas ({{ account_summary.active }})</button>
+    <button type="button" class="acc-status-tab acc-status-tab--expired" data-acc-status="expired" aria-pressed="false"><span class="acc-status-dot acc-status-dot--expired" aria-hidden="true"></span> Expiradas ({{ account_summary.expired }}) <span class="acc-auto-tag">Auto-moved</span></button>
+    {% if account_summary.other %}
+    <button type="button" class="acc-status-tab" data-acc-status="other" aria-pressed="false">Outros status ({{ account_summary.other }})</button>
+    {% endif %}
+  </div>
+  {% if account_summary.expired %}
+  <p class="acc-expired-notice" role="status"><i data-lucide="info" aria-hidden="true"></i> {{ account_summary.expired }} conta(s) na pasta automática. As publicações voltam após a reconexão.</p>
+  {% endif %}
+  <p class="acc-search-empty muted" id="acc-search-empty" hidden>Nenhuma conta para os filtros selecionados.</p>
   {% if accounts %}
   <div class="table-wrap">
     <table class="table">
       <thead>
         <tr>
           <th class="acc-select-col"><input type="checkbox" id="acc-select-visible" aria-label="Selecionar contas visíveis"></th>
-          <th>@</th>
+          <th>@Username</th>
           <th>Conexão</th>
           <th>App Meta</th>
           <th>Token</th>
@@ -130,15 +142,16 @@
           <th>Proxy</th>
           <th>IP</th>
           <th>Último login</th>
-          <th></th>
+          <th>Ações</th>
         </tr>
       </thead>
       <tbody>
         {% for acc in accounts %}
         {% set meta = meta_display.get(acc.id) if meta_display else none %}
-        <tr data-account-id="{{ acc.id }}" data-folder-id="{{ acc.folder_id or '' }}" data-search="@{{ acc.username }} {{ acc.username }} {{ status_label(acc.status) }}{% if meta and meta.app_name %} {{ meta.app_name }}{% endif %}">
-          <td class="acc-select-col"><input type="checkbox" class="acc-select" value="{{ acc.id }}" aria-label="Selecionar @{{ acc.username }}"></td>
-          <td class="ig-handle acc-drag-handle" draggable="true" title="Arraste para uma pasta">@{{ acc.username }}</td>
+        {% set expired = acc.status in ('expired', 'needs_login') %}
+        <tr {% if acc.status != 'active' %}class="is-hidden-folder"{% endif %} data-account-id="{{ acc.id }}" data-account-status="{{ acc.status }}" data-folder-id="{{ 'expired' if expired else (acc.folder_id or '') }}" data-search="@{{ acc.username }} {{ acc.username }} {{ status_label(acc.status) }}{% if meta and meta.app_name %} {{ meta.app_name }}{% endif %}">
+          <td class="acc-select-col"><input type="checkbox" class="acc-select" value="{{ acc.id }}" aria-label="Selecionar @{{ acc.username }}"{% if expired %} disabled{% endif %}></td>
+          <td class="ig-handle{% if not expired %} acc-drag-handle{% endif %}"{% if not expired %} draggable="true" title="Arraste para uma pasta"{% endif %}>@{{ acc.username }}</td>
           <td>
             {% if acc.provider == 'meta' %}
             <span class="og-badge badge-green">API oficial</span>
@@ -175,7 +188,7 @@
             {% endif %}
           </td>
           <td><span class="og-badge {{ status_badge_class(acc.status) }}">{{ status_label(acc.status) }}</span></td>
-          <td class="muted proxy-cell-auth" title="{{ proxy_to_raw(acc.proxy) }}">
+          <td class="muted proxy-cell-auth">
             {{ proxy_label(acc.proxy) or '—' }}
           </td>
           <td class="proxy-ip-cell">
@@ -196,7 +209,7 @@
             {% if acc.provider != 'meta' %}
             {% set cflag = cookie_flags.get(acc.id, {}) %}
             <button type="button"
-                    class="btn btn-sm {% if acc.status == 'needs_login' %}btn-primary{% endif %} account-reconnect-open-btn"
+                    class="btn btn-sm {% if expired %}acc-reconnect-action{% endif %} account-reconnect-open-btn"
                     data-account-id="{{ acc.id }}"
                     data-username="{{ acc.username }}"
                     data-has-cookies="{{ 1 if cflag.has_csrftoken else 0 }}"
@@ -204,7 +217,7 @@
                     data-has-totp="{{ 1 if cflags.get('has_totp') else 0 }}"
                     data-last-error="{{ (acc.last_error or '')[:200]|e }}"
                     title="Reconectar com sessionid ou cookies web">
-              {% if acc.status == 'needs_login' %}Reconectar{% else %}Atualizar sessão{% endif %}
+              {% if expired %}Reconectar{% else %}Atualizar sessão{% endif %}
             </button>
             <details class="proxy-update-panel">
               <summary class="btn btn-sm">Atualizar proxy</summary>
@@ -238,15 +251,15 @@
                 <p class="proxy-test-result muted" aria-live="polite"></p>
               </form>
             </details>
-            {% if acc.status == 'needs_login' %}
-            <a href="/accounts" class="btn btn-sm btn-primary" data-nav="/accounts">Reconectar Meta</a>
+            {% if expired %}
+            <a href="/accounts?reconnect={{ acc.id }}" class="btn btn-sm acc-reconnect-action" data-nav="/accounts?reconnect={{ acc.id }}">Renovar token</a>
             {% endif %}
             {% endif %}
             {% if acc.status == 'paused' %}
             <form method="post" action="/accounts/{{ acc.id }}/resume">
               <button type="submit" class="btn btn-sm btn-primary">Retomar</button>
             </form>
-            {% else %}
+            {% elif not expired %}
             <form method="post" action="/accounts/{{ acc.id }}/pause"
                   onsubmit="return confirm('Pausar @{{ acc.username }}? Automações não publicarão nesta conta.');">
               <button type="submit" class="btn btn-sm">Pausar</button>

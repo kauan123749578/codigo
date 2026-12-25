@@ -18,6 +18,12 @@ log = logging.getLogger(__name__)
 
 _COMMIT_RETRIES = 5
 _COMMIT_RETRY_BASE_SEC = 0.15
+_MOVE_LEGACY_EXPIRED_ACCOUNTS = text(
+    "UPDATE instagram_accounts "
+    "SET previous_folder_id = CASE WHEN auto_moved_to_expired_folder "
+    "THEN previous_folder_id ELSE folder_id END, folder_id = NULL, "
+    "auto_moved_to_expired_folder = TRUE, status = 'expired' WHERE status = 'needs_login'"
+)
 
 # Visível em pg_stat_activity.application_name (db-health).
 _pg_app_context: ContextVar[str] = ContextVar("pg_app_context", default="")
@@ -499,6 +505,10 @@ def _sqlite_migrate(bind=None) -> None:
                 )
             if "folder_id" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN folder_id INTEGER"))
+            if "previous_folder_id" not in acols:
+                conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN previous_folder_id INTEGER REFERENCES account_folders(id) ON DELETE SET NULL"))
+            if "auto_moved_to_expired_folder" not in acols:
+                conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN auto_moved_to_expired_folder BOOLEAN NOT NULL DEFAULT FALSE"))
             conn.execute(
                 text(
                     "CREATE INDEX IF NOT EXISTS ix_instagram_accounts_user_status "
@@ -567,6 +577,8 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE warmup_jobs ADD COLUMN ends_at DATETIME"))
             if "comments_json" not in wcols:
                 conn.execute(text("ALTER TABLE warmup_jobs ADD COLUMN comments_json TEXT DEFAULT '[]'"))
+        if "instagram_accounts" in insp.get_table_names():
+            conn.execute(_MOVE_LEGACY_EXPIRED_ACCOUNTS)
 
     # Catch-up: qualquer coluna do modelo que ainda não exista no SQLite local.
     try:
@@ -861,9 +873,17 @@ def _postgres_migrate(bind=None) -> None:
                 ("encrypted_totp_secret", "TEXT"),
                 ("login_email", "VARCHAR(255)"),
                 ("folder_id", "INTEGER"),
+                ("previous_folder_id", "INTEGER REFERENCES account_folders(id) ON DELETE SET NULL"),
+                ("auto_moved_to_expired_folder", "BOOLEAN NOT NULL DEFAULT FALSE"),
             ],
         )
         if _table_exists(conn, "instagram_accounts"):
+            if {"previous_folder_id", "auto_moved_to_expired_folder"} <= set(_column_names(conn, "instagram_accounts")):
+                try:
+                    with conn.begin_nested():
+                        conn.execute(_MOVE_LEGACY_EXPIRED_ACCOUNTS)
+                except OperationalError:
+                    log.warning("migrate: expiradas legadas aguardam o próximo boot", exc_info=True)
             _create_indexes_safe(
                 conn,
                 [

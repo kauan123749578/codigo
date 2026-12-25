@@ -36,7 +36,7 @@ from models.models import Automation, InstagramAccount, PublishLog
 
 log = logging.getLogger(__name__)
 
-OFFLINE_STATUSES = frozenset({"needs_login", "proxy_down", "banned"})
+OFFLINE_STATUSES = frozenset({"needs_login", "expired", "proxy_down", "banned"})
 
 # Recovery one-shot após bug health+Phantom / insights host errado (needs_login à toa).
 RECOVER_REDIS_KEY = "recover:post_phantom_publish_v2"
@@ -269,7 +269,7 @@ def _notify_offline_if_changed(
 ) -> None:
     if not user_id or not username:
         return
-    if prev_status == new_status:
+    if prev_status == new_status or (prev_status == "expired" and new_status == "needs_login"):
         return
     if new_status not in OFFLINE_STATUSES:
         return
@@ -540,7 +540,7 @@ def check_all_accounts() -> dict:
         account_ids = list(
             db.scalars(
                 select(InstagramAccount.id)
-                .where(InstagramAccount.status.notin_(("paused", "deleted")))
+                .where(InstagramAccount.status.notin_(("paused", "expired", "deleted")))
                 .order_by(
                     # needs_login primeiro
                     InstagramAccount.status.desc(),
@@ -566,7 +566,7 @@ def check_account_health(account_id: int) -> dict:
             .options(selectinload(InstagramAccount.meta_app))
             .where(InstagramAccount.id == account_id)
         ).first()
-        if account is None or account.status in ("paused", "deleted"):
+        if account is None or account.status in ("paused", "expired", "deleted"):
             return {"skipped": True}
 
         proxy = account.proxy
@@ -586,12 +586,12 @@ def check_account_health(account_id: int) -> dict:
     if provider == "meta":
         try:
             if not meta_token:
-                raise MetaInstagramError("Token oficial ausente")
+                raise MetaInstagramError("Token oficial ausente", code=190)
             with session_scope() as db:
                 acc_chk = db.get(InstagramAccount, account_id)
                 if acc_chk and not acc_chk.user_meta_app_id:
                     raise MetaInstagramError(
-                        "Conta sem app Meta. Cadastre em Meus Apps e reconecte."
+                        "Conta sem app Meta. Cadastre em Meus Apps e reconecte.", code=190
                     )
             meta_proxy = (proxy or "").strip() or None
             _validate_meta_token_resilient(
@@ -616,7 +616,7 @@ def check_account_health(account_id: int) -> dict:
                 )
             with session_scope() as db:
                 acc = db.get(InstagramAccount, account_id)
-                if acc and acc.status not in ("paused", "deleted"):
+                if acc and acc.status not in ("paused", "expired", "deleted"):
                     if refreshed_token:
                         acc.encrypted_meta_access_token = encrypt_secret(refreshed_token)
                         acc.meta_token_expires_at = refreshed_expires_at
@@ -630,6 +630,13 @@ def check_account_health(account_id: int) -> dict:
                 "unified": meta_unified,
             }
         except MetaInstagramError as exc:
+            if exc.code not in (102, 190):
+                log.warning("Meta health temporariamente indisponível account=%s code=%s", account_id, exc.code)
+                with session_scope() as db:
+                    acc = db.get(InstagramAccount, account_id)
+                    if acc:
+                        acc.last_health_check_at = now
+                return {"account_id": account_id, "status": "deferred", "provider": "meta"}
             with session_scope() as db:
                 acc = db.get(InstagramAccount, account_id)
                 if not acc or acc.status in ("paused", "deleted"):

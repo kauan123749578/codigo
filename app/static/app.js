@@ -4626,17 +4626,22 @@
     const search = document.getElementById("acc-account-search");
     const emptySearch = document.getElementById("acc-search-empty");
     const filter = connectedAccountFolderFilter();
+    const status = document.querySelector(".acc-folder-board")?.dataset.accStatusFilter || "active";
     const query = (search && search.value ? search.value : "").trim().toLowerCase().replace(/^@+/, "");
     const rows = document.querySelectorAll("tr[data-account-id]");
     const matched = [];
     document.querySelectorAll(".acc-folder-chip").forEach((chip) => {
       chip.classList.toggle("is-on", String(chip.getAttribute("data-filter")) === String(filter));
     });
+    document.querySelectorAll("[data-acc-status]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.accStatus === status));
+    });
     rows.forEach((row) => {
       const fid = row.getAttribute("data-folder-id") || "";
-      let show = true;
-      if (filter === "none") show = !fid;
-      else if (filter !== "all") show = fid === String(filter);
+      const group = fid === "expired" ? "expired" : row.dataset.accountStatus === "active" ? "active" : "other";
+      let show = group === status;
+      if (filter === "none") show = show && !fid;
+      else if (filter !== "all") show = show && fid === String(filter);
       if (show && query) {
         const hay = (row.getAttribute("data-search") || row.textContent || "").toLowerCase();
         show = hay.includes(query);
@@ -4644,9 +4649,9 @@
       if (show) matched.push(row);
       else row.classList.add("is-hidden-folder");
     });
-    if (emptySearch) emptySearch.hidden = !(query && matched.length === 0 && rows.length);
+    if (emptySearch) emptySearch.hidden = !(matched.length === 0 && rows.length);
 
-    const key = `${filter}|${query}`;
+    const key = `${status}|${filter}|${query}`;
     if (accPagerState.key !== key) {
       accPagerState.key = key;
       accPagerState.page = 1;
@@ -4658,6 +4663,11 @@
     matched.forEach((row, i) => {
       row.classList.toggle("is-hidden-folder", i < from || i >= to);
     });
+    const selectAll = document.getElementById("acc-select-visible");
+    if (selectAll) {
+      selectAll.checked = false;
+      selectAll.disabled = status === "expired";
+    }
     renderAccountsPager(matched.length, pages, from, Math.min(to, matched.length));
   }
 
@@ -4711,14 +4721,13 @@
 
   function initAccountFolders() {
     const board = document.querySelector(".acc-folder-board");
-    if (!board) return;
+    if (!board || board.dataset.foldersBound) return;
+    board.dataset.foldersBound = "1";
 
     const rows = () => document.querySelectorAll("tr[data-account-id]");
     const search = document.getElementById("acc-account-search");
-    let filter = board.dataset.accFilter || "all";
 
     function applyFilter() {
-      board.dataset.accFilter = filter;
       filterConnectedAccounts();
     }
 
@@ -4776,7 +4785,7 @@
               }
             });
             deleteBtn.closest("[data-folder-id]")?.remove();
-            if (String(filter) === String(id)) filter = "all";
+            if (board.dataset.accFilter === id) board.dataset.accFilter = "all";
             recount();
             applyFilter();
           })
@@ -4785,7 +4794,19 @@
       }
       const chip = event.target.closest("[data-filter]");
       if (!chip || !board.contains(chip)) return;
-      filter = chip.getAttribute("data-filter") || "all";
+      const filter = chip.getAttribute("data-filter") || "all";
+      board.dataset.accFilter = filter;
+      if (filter === "expired") board.dataset.accStatusFilter = "expired";
+      else if (board.dataset.accStatusFilter === "expired" && filter !== "all") board.dataset.accStatusFilter = "active";
+      applyFilter();
+    });
+    document.querySelector(".acc-status-tabs")?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-acc-status]");
+      if (!button) return;
+      const status = button.dataset.accStatus;
+      board.dataset.accStatusFilter = status;
+      if (status === "expired") board.dataset.accFilter = "expired";
+      else if (board.dataset.accFilter === "expired") board.dataset.accFilter = "all";
       applyFilter();
     });
 
@@ -4831,7 +4852,7 @@
       rows().forEach((row) => {
         if (row.classList.contains("is-hidden-folder")) return;
         const box = row.querySelector(".acc-select");
-        if (box) box.checked = on;
+        if (box && !box.disabled) box.checked = on;
       });
       syncSelectedRows();
     });
@@ -4895,6 +4916,52 @@
     if (search) search.dataset.bound = "1";
     applyFilter();
     recount();
+    refreshConnectedAccountStatuses(board, rows);
+  }
+
+  function refreshConnectedAccountStatuses(board, rows) {
+    const page = board.closest(".acc-connected-page");
+    if (!page) return;
+    async function poll() {
+      if (!page.isConnected || location.pathname !== "/accounts/connected") return;
+      try {
+        if (
+          document.hidden || appContent?.classList.contains("content-loading") ||
+          page.querySelector(".acc-select:checked, details[open], .is-drop") ||
+          page.querySelector(".modal-overlay[aria-hidden='false']") ||
+          (page.contains(document.activeElement) && document.activeElement.matches("input:not([type='checkbox']), textarea, select"))
+        ) return;
+        const response = await fetch("/accounts/connected/state", { cache: "no-store" });
+        if (!response.ok || !page.isConnected || appContent?.classList.contains("content-loading")) return;
+        const data = await response.json();
+        const shown = Array.from(rows(), (row) => [
+          Number(row.dataset.accountId),
+          row.dataset.accountStatus,
+          Number(row.dataset.folderId) || null,
+        ]).sort((a, b) => a[0] - b[0]);
+        if (JSON.stringify(data.accounts) === JSON.stringify(shown)) return;
+        const status = board.dataset.accStatusFilter || "active";
+        const filter = board.dataset.accFilter || "all";
+        const query = page.querySelector("#acc-account-search")?.value || "";
+        const url = "/accounts/connected";
+        navHtmlCache.delete(url);
+        await navigateTo(url, false);
+        const next = document.querySelector(".acc-connected-page");
+        const nextBoard = next?.querySelector(".acc-folder-board");
+        if (!nextBoard || next === page) return;
+        nextBoard.dataset.accStatusFilter = next.querySelector(`[data-acc-status="${status}"]`) ? status : "active";
+        nextBoard.dataset.accFilter = Array.from(nextBoard.querySelectorAll("[data-filter]"))
+          .some((chip) => chip.dataset.filter === filter) ? filter : "all";
+        const search = next.querySelector("#acc-account-search");
+        if (search) search.value = query;
+        filterConnectedAccounts();
+      } catch (_) {
+        // A tabela permanece utilizável se a atualização falhar.
+      } finally {
+        if (page.isConnected) window.setTimeout(poll, 12000);
+      }
+    }
+    window.setTimeout(poll, 12000);
   }
 
   function initCommentsReply() {

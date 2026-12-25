@@ -6,7 +6,7 @@ import datetime as dt
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from models.models import InstagramAccount, PublishLog
+from models.models import EXPIRED_ACCOUNT_STATUSES, InstagramAccount, PublishLog
 
 AUTH_REQUIRED_MARKERS = (
     "login_required",
@@ -63,18 +63,15 @@ def latest_auth_failure_reason(
 
 
 def mark_account_from_latest_auth_failure(db: Session, account: InstagramAccount) -> bool:
-    if account.status in ("deleted", "paused"):
+    if account.status in ("deleted", "paused", "banned", *EXPIRED_ACCOUNT_STATUSES):
         return False
     if (getattr(account, "provider", "instagrapi") or "instagrapi") == "meta":
         return False
     reason = latest_auth_failure_reason(db, account.id)
     if not reason:
         return False
-    new_error = auth_status_reason(reason)
-    if account.status == "needs_login" and account.last_error == new_error:
-        return False
     account.status = "needs_login"
-    account.last_error = new_error
+    account.last_error = auth_status_reason(reason)
     return True
 
 

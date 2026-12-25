@@ -83,7 +83,7 @@ router = APIRouter(prefix="/automations", tags=["automations"])
 log = logging.getLogger(__name__)
 
 CONTENT_TYPES = ["reel", "story", "photo", "carousel"]
-VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
+VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
 # Por criação/seleção — não passa do teto por usuário.
 MAX_REEL_UPLOAD_FILES = MAX_REEL_VIDEOS_PER_USER
 DIRECT_UPLOAD_CONTENT_TYPES = {

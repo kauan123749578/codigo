@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from models.models import InstagramAccount
 
-OFFLINE_STATUSES = ("needs_login", "proxy_down", "banned")
-VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
+OFFLINE_STATUSES = ("needs_login", "expired", "proxy_down", "banned")
+VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
 
 
 def offline_accounts(db: Session, user_id: int) -> list[InstagramAccount]:

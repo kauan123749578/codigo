@@ -30,7 +30,7 @@ from models.models import InstagramAccount, User
 
 router = APIRouter(prefix="/aquecimento", tags=["aquecimento"])
 
-VISIBLE = ("active", "paused", "needs_login", "proxy_down")
+VISIBLE = ("active", "paused", "needs_login", "expired", "proxy_down")
 
 
 def _owned_meta(db: Session, account_id: int, user: User) -> InstagramAccount:

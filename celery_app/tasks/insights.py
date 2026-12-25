@@ -307,7 +307,7 @@ def _sync_one_log(log_id: int, account_id: int, media_id: str) -> bool:
         log_row = db.get(PublishLog, log_id)
         if not account or not log_row:
             return False
-        if account.status in ("banned", "paused", "proxy_down", "needs_login"):
+        if account.status in ("banned", "paused", "proxy_down", "needs_login", "expired"):
             return False
         provider = account.provider or "instagrapi"
 
@@ -318,7 +318,7 @@ def _sync_one_log(log_id: int, account_id: int, media_id: str) -> bool:
         account = db.get(InstagramAccount, account_id)
         if not account:
             return False
-        if account.status in ("banned", "paused", "proxy_down", "needs_login"):
+        if account.status in ("banned", "paused", "proxy_down", "needs_login", "expired"):
             return False
         if not account.proxy:
             return False

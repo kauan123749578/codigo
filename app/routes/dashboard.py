@@ -31,14 +31,15 @@ BRT = ZoneInfo("America/Sao_Paulo")
 WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 # 0 = ontem (BRT); 90 = “Tudo” (janela prática)
 ALLOWED_CHART_DAYS = {0, 1, 7, 30}
-VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
-PROBLEM_ACCOUNT_STATUSES = ("needs_login", "proxy_down", "banned")
+VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
+PROBLEM_ACCOUNT_STATUSES = ("needs_login", "expired", "proxy_down", "banned")
 _PROBLEM_STATUS_HINT = {
     "needs_login": "Reconecte a sessão para voltar a publicar",
+    "expired": "Reconecte a sessão para voltar a publicar",
     "proxy_down": "Proxy offline — verifique a rede da conta",
     "banned": "Conta bloqueada no Instagram",
 }
-_PROBLEM_STATUS_ORDER = {"needs_login": 0, "proxy_down": 1, "banned": 2}
+_PROBLEM_STATUS_ORDER = {"needs_login": 0, "expired": 0, "proxy_down": 1, "banned": 2}
 _AUTOMATION_DASH_COLS = (
     Automation.id,
     Automation.name,

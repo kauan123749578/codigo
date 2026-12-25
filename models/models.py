@@ -16,9 +16,10 @@ from sqlalchemy import (
     Column,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from core.database import Base
 
@@ -30,6 +31,8 @@ automation_accounts = Table(
     Column("automation_id", ForeignKey("automations.id", ondelete="CASCADE"), primary_key=True),
     Column("account_id", ForeignKey("instagram_accounts.id", ondelete="CASCADE"), primary_key=True),
 )
+
+EXPIRED_ACCOUNT_STATUSES = ("expired", "needs_login")
 
 
 class User(Base):
@@ -132,7 +135,9 @@ class AccountFolder(Base):
     )
 
     user: Mapped["User"] = relationship(back_populates="account_folders")
-    accounts: Mapped[List["InstagramAccount"]] = relationship(back_populates="folder")
+    accounts: Mapped[List["InstagramAccount"]] = relationship(
+        back_populates="folder", foreign_keys="InstagramAccount.folder_id"
+    )
 
 
 class UserMetaApp(Base):
@@ -265,7 +270,7 @@ class InstagramAccount(Base):
     # Fingerprint do browser (UA, idioma, tela…) capturado pela extensão — cifrado.
     encrypted_web_browser: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
-    status: Mapped[str] = mapped_column(String(32), default="active")  # active | paused | needs_login | proxy_down | banned | deleted
+    status: Mapped[str] = mapped_column(String(32), default="active")  # active | paused | expired | proxy_down | banned | deleted
     last_login_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     last_health_check_at: Mapped[Optional[dt.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -283,9 +288,13 @@ class InstagramAccount(Base):
     folder_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("account_folders.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    previous_folder_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("account_folders.id", ondelete="SET NULL"), nullable=True
+    )
+    auto_moved_to_expired_folder: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
     user: Mapped["User"] = relationship(back_populates="instagram_accounts")
-    folder: Mapped[Optional["AccountFolder"]] = relationship(back_populates="accounts")
+    folder: Mapped[Optional["AccountFolder"]] = relationship(back_populates="accounts", foreign_keys=[folder_id])
     meta_app: Mapped[Optional["UserMetaApp"]] = relationship(
         back_populates="instagram_accounts"
     )
@@ -295,6 +304,31 @@ class InstagramAccount(Base):
     publish_logs: Mapped[List["PublishLog"]] = relationship(
         back_populates="account", cascade="all, delete-orphan"
     )
+
+
+@event.listens_for(Session, "before_flush")
+def sync_expired_account_folder(session, _flush_context, _instances):
+    """Mantém a pasta virtual em sincronia com alterações de sessão feitas pelo app e pelos workers."""
+    for account in session.new.union(session.dirty):
+        if not isinstance(account, InstagramAccount):
+            continue
+        if account.status in EXPIRED_ACCOUNT_STATUSES:
+            if not account.auto_moved_to_expired_folder:
+                account.previous_folder_id = account.folder_id
+                account.auto_moved_to_expired_folder = True
+            account.status = "expired"
+            account.folder_id = None
+        elif account.auto_moved_to_expired_folder and account.status == "active":
+            folder = session.get(AccountFolder, account.previous_folder_id) if account.previous_folder_id else None
+            account.folder_id = folder.id if folder and folder.user_id == account.user_id else None
+            account.previous_folder_id = None
+            account.auto_moved_to_expired_folder = False
+        elif account.auto_moved_to_expired_folder and account.status in ("deleted", "banned"):
+            account.previous_folder_id = None
+            account.auto_moved_to_expired_folder = False
+        elif account.auto_moved_to_expired_folder:
+            account.status = "expired"
+            account.folder_id = None
 
 
 class Automation(Base):

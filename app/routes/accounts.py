@@ -37,7 +37,6 @@ from app.utils.proxy import (
     proxy_host,
     validate_proxy_url,
 )
-from app.utils.account_health import offline_accounts
 from app.utils.account_limits import (
     account_limit_label,
     accounts_remaining,
@@ -83,11 +82,12 @@ from core.web_cookies import (
     web_cookies_status,
 )
 
-from models.models import AccountFolder, InstagramAccount, User
+from models.models import EXPIRED_ACCOUNT_STATUSES, AccountFolder, InstagramAccount, User
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 ig_connect_router = APIRouter(prefix="/instagram", tags=["instagram-connect"])
-VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
+VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
+EXPIRED_FOLDER_NAME = "Expiradas (Auto)"
 
 
 class ReconnectApiBody(BaseModel):
@@ -390,6 +390,12 @@ def list_accounts(
 ):
     """Página de adicionar conta (só o formulário)."""
     accounts = _load_user_accounts(db, user)
+    reconnect_id = request.query_params.get("reconnect", "")
+    reconnect_account = next(
+        (acc for acc in accounts if str(acc.id) == reconnect_id and acc.provider == "meta"
+         and acc.status in EXPIRED_ACCOUNT_STATUSES),
+        None,
+    )
     ok_msg = {
         "account_added": "Conta conectada com sucesso!",
     }.get(request.query_params.get("ok") or "")
@@ -411,6 +417,7 @@ def list_accounts(
         {
             **_accounts_page_context(request, user, accounts, ok=ok_msg, error=error_msg),
             "meta_apps": meta_apps_list,
+            "reconnect_account": reconnect_account,
         },
     )
 
@@ -1039,8 +1046,9 @@ def _revoke_meta_account(
     ig_user_id: str | None,
     confirmation_code: str,
     user_meta_app_id: int | None = None,
+    retain_for_reconnect: bool = False,
 ) -> int:
-    """Revoga token Meta e soft-delete das contas oficiais correspondentes."""
+    """Remove credenciais revogadas e diferencia desconexão de exclusão de dados."""
     if not ig_user_id:
         return 0
     q = select(InstagramAccount).where(
@@ -1052,7 +1060,7 @@ def _revoke_meta_account(
         q = q.where(InstagramAccount.user_meta_app_id == user_meta_app_id)
     accounts = db.scalars(q).all()
     for acc in accounts:
-        acc.status = "deleted"
+        acc.status = "expired" if retain_for_reconnect else "deleted"
         acc.encrypted_meta_access_token = None
         acc.meta_token_expires_at = None
         acc.session_json = None
@@ -1060,7 +1068,8 @@ def _revoke_meta_account(
         acc.encrypted_totp_secret = None
         acc.login_email = None
         acc.last_error = f"Revogado pela Meta ({confirmation_code})"
-        acc.automations.clear()
+        if not retain_for_reconnect:
+            acc.automations.clear()
     if accounts:
         db.commit()
     return len(accounts)
@@ -1093,6 +1102,7 @@ async def meta_deauthorize(
         ig_user_id=user_id or None,
         confirmation_code=code,
         user_meta_app_id=app_id,
+        retain_for_reconnect=True,
     )
     return JSONResponse({"ok": True, "confirmation_code": code})
 
@@ -1204,7 +1214,14 @@ def connected_accounts(
         "credentials_totp": "Chave TOTP inválida. Use Base32 ou otpauth:// do Authenticator.",
         "view_as_secrets": "No modo Ver como, cofre / TOTP / cookies / apps Meta ficam bloqueados (exceto o dono, que pode consultar).",
     }.get(err_key or "")
-    offline = offline_accounts(db, user.id)
+    expired = [acc for acc in accounts if acc.status in EXPIRED_ACCOUNT_STATUSES]
+    summary = {
+        "active": sum(acc.status == "active" for acc in accounts),
+        "expired": len(expired),
+        "meta": sum(acc.provider == "meta" for acc in accounts),
+    }
+    summary["other"] = len(accounts) - summary["active"] - summary["expired"]
+    offline = [acc for acc in accounts if acc.status in ("proxy_down", "banned")]
     cookie_flags = {
         acc.id: web_cookies_status(acc.encrypted_web_cookies)
         for acc in accounts
@@ -1212,7 +1229,9 @@ def connected_accounts(
     }
     meta_display = _meta_account_display(accounts)
     cred_flags = _cred_flags_for_accounts(accounts)
-    folder_ctx = folders_template_context(db, user.id, accounts)
+    folder_ctx = folders_template_context(
+        db, user.id, [acc for acc in accounts if acc.status not in EXPIRED_ACCOUNT_STATUSES]
+    )
     # Não segurar SELECT instagram_accounts aberto durante o render.
     release_db_transaction(db)
     return templates.TemplateResponse(
@@ -1220,12 +1239,30 @@ def connected_accounts(
         {
             **_accounts_page_context(request, user, accounts, ok=ok_msg, error=err_msg or None),
             "offline_accounts": offline,
+            "account_summary": summary,
+            "expired_folder_name": EXPIRED_FOLDER_NAME,
             "cookie_flags": cookie_flags,
             "meta_display": meta_display,
             "cred_flags": cred_flags,
             **folder_ctx,
         },
     )
+
+
+@router.get("/connected/state")
+def connected_accounts_state(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_effective_user),
+):
+    rows = db.execute(
+        select(InstagramAccount.id, InstagramAccount.status, InstagramAccount.folder_id)
+        .where(
+            InstagramAccount.user_id == user.id,
+            InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+        )
+        .order_by(InstagramAccount.id)
+    ).all()
+    return JSONResponse({"accounts": [list(row) for row in rows]}, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/folders")
@@ -1237,6 +1274,8 @@ def create_account_folder(
     name = normalize_folder_name(body.name)
     if len(name) < 1:
         raise HTTPException(400, detail="Dê um nome para a pasta.")
+    if name.casefold() == EXPIRED_FOLDER_NAME.casefold():
+        raise HTTPException(400, detail="Esse nome pertence a uma pasta automática.")
     if folder_name_taken(db, user.id, name):
         raise HTTPException(400, detail="Já existe uma pasta com esse nome.")
     folder = AccountFolder(
@@ -1263,6 +1302,8 @@ def rename_account_folder(
     name = normalize_folder_name(body.name)
     if len(name) < 1:
         raise HTTPException(400, detail="Dê um nome para a pasta.")
+    if name.casefold() == EXPIRED_FOLDER_NAME.casefold():
+        raise HTTPException(400, detail="Esse nome pertence a uma pasta automática.")
     if folder_name_taken(db, user.id, name, exclude_id=folder.id):
         raise HTTPException(400, detail="Já existe uma pasta com esse nome.")
     folder.name = name
@@ -1316,9 +1357,13 @@ def move_accounts_folder(
             InstagramAccount.user_id == user.id,
             InstagramAccount.id.in_(ids),
         )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).all()
     if len(accounts) != len(ids):
         raise HTTPException(404, detail="Conta não encontrada.")
+    if any(acc.status in EXPIRED_ACCOUNT_STATUSES for acc in accounts):
+        raise HTTPException(409, detail="Reconecte as contas expiradas antes de mover.")
     folder_id = body.folder_id
     if folder_id is None:
         target_id = None
@@ -1345,9 +1390,13 @@ def move_account_folder(
             InstagramAccount.id == account_id,
             InstagramAccount.user_id == user.id,
         )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if not acc:
         raise HTTPException(404, detail="Conta não encontrada.")
+    if acc.status in EXPIRED_ACCOUNT_STATUSES:
+        raise HTTPException(409, detail="Reconecte a conta expirada antes de mover.")
     folder_id = body.folder_id
     if folder_id is None:
         acc.folder_id = None
@@ -2318,6 +2367,8 @@ def pause_account(
     user: User = Depends(get_current_user),
 ):
     acc = _get_owned_account(db, account_id, user)
+    if acc.status in EXPIRED_ACCOUNT_STATUSES:
+        raise HTTPException(409, detail="A conta expirada já está fora das automações.")
     acc.status = "paused"
     acc.last_error = None
     db.commit()

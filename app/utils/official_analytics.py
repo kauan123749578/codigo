@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from models.models import InstagramAccount, PublishLog
 
-VISIBLE = ("active", "paused", "needs_login", "proxy_down", "banned")
+VISIBLE = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
 
 
 def _utc_naive(d: dt.datetime) -> dt.datetime:

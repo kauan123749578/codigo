@@ -47,7 +47,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/extension", tags=["extension"])
 panel_router = APIRouter(prefix="/accounts/extension", tags=["extension-panel"])
 
-VISIBLE = ("active", "paused", "needs_login", "proxy_down")
+VISIBLE = ("active", "paused", "needs_login", "expired", "proxy_down")
 
 
 class PushSessionBody(BaseModel):

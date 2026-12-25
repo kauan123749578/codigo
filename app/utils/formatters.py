@@ -30,6 +30,7 @@ def status_label(status: str) -> str:
         "running": "Aquecendo",
         "done": "Concluído",
         "needs_login": "Sessão expirada",
+        "expired": "Expirada",
         "proxy_down": "Proxy offline",
         "banned": "Banida",
         "deleted": "Removida",
@@ -44,6 +45,8 @@ def status_badge_class(status: str) -> str:
         return "badge-green"
     if status in ("paused", "skipped", "pending"):
         return "badge-yellow"
+    if status == "expired":
+        return "badge-amber"
     if status in ("failed", "proxy_down", "banned", "needs_login"):
         return "badge-red"
     return "badge-neutral"

@@ -922,7 +922,7 @@ def execute_automation(self, automation_id: int, scheduled_at: str | None = None
             row.id
             for row in account_rows
             if row.status
-            not in ("banned", "proxy_down", "paused", "needs_login", "deleted")
+            not in ("banned", "proxy_down", "paused", "needs_login", "expired", "deleted")
         ]
         if not account_ids:
             retry_at = dt.datetime.utcnow() + dt.timedelta(minutes=5)
@@ -1505,7 +1505,7 @@ def _execute_publish(
 
         meta_min_gap_min = 0
         if provider == "meta" and account_status not in (
-            "paused", "needs_login", "proxy_down", "banned", "deleted"
+            "paused", "needs_login", "expired", "proxy_down", "banned", "deleted"
         ):
             # "Postar agora" (start_mode=now): o usuário pediu imediato — não reagenda.
             # Só o agendamento recorrente (beat) respeita o piso de 60 min por conta.
@@ -1566,7 +1566,7 @@ def _execute_publish(
                             "automation_id": automation_id,
                         }
 
-    if account_status in ("paused", "needs_login", "proxy_down", "banned", "deleted"):
+    if account_status in ("paused", "needs_login", "expired", "proxy_down", "banned", "deleted"):
         log.info(
             "publish skipped provider=%s account=%s @%s status=%s",
             provider,
@@ -2740,7 +2740,7 @@ def _mark_account_needs_login(account_id: int, reason: str) -> None:
         acc.last_error = reason[:1000]
         uid = acc.user_id
         uname = acc.username
-    if prev != "needs_login":
+    if prev not in ("needs_login", "expired"):
         create_notification(
             uid,
             f"Sessão expirada: @{uname}",
@@ -3045,6 +3045,10 @@ def meta_poll_container(self, account_id: int, job_token: str) -> dict:
         if acc is None:
             return _fail_meta_pending_job(
                 account_id=account_id, job=job, error="account_not_found"
+            )
+        if acc.status in ("expired", "needs_login"):
+            return _fail_meta_pending_job(
+                account_id=account_id, job=job, error="account_expired"
             )
         token = decrypt_secret(acc.encrypted_meta_access_token or "")
         ig_user_id = (acc.meta_ig_user_id or "").strip()
