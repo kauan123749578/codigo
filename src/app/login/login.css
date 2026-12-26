@@ -7,20 +7,18 @@
   min-height: 100vh;
   min-height: 100svh;
   overflow: hidden;
-  background: #060608;
+  background: #030305;
   color: #fff;
 }
 
 .zl-branding { position: relative; min-width: 0; min-height: calc(660 * var(--u)); }
-.zl-artwork, .zl-waves, .zl-orbits { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.zl-artwork, .zl-waves, .zl-canvas, .zl-orbits { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* as ondas continuam por baixo da curva clara, sem degrau na divisa */
 .zl-waves { width: calc(100% + 43 * var(--u)); }
 
-.zl-mesh { animation: zl-pulse 6s ease-in-out infinite alternate; }
-.zl-lights { transform-origin: 329px 268px; animation: zl-turn 16s ease-in-out infinite alternate; }
-@keyframes zl-pulse { from { opacity: .75; } to { opacity: 1; } }
-@keyframes zl-turn { from { transform: rotate(-5deg); } to { transform: rotate(9deg); } }
+.zl-orbit { pointer-events: visiblePainted; }
+.zl-orbit > circle { pointer-events: stroke; }
 
 .zl-logo {
   position: absolute;
@@ -186,6 +184,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zl-mesh, .zl-lights { animation: none; }
   .zl-submit { transition: none; }
 }
