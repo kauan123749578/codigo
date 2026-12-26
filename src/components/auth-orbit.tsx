@@ -78,7 +78,7 @@ export function AuthOrbit({ className = "" }: { className?: string }) {
 
     function resize() {
       const stage = canvas!.parentElement;
-      const css = Math.max(240, Math.min(stage ? stage.clientWidth : 480, 480));
+      const css = Math.max(240, Math.min(stage ? stage.clientWidth : 480, 680));
       W = css;
       H = css;
       canvas!.style.width = `${css}px`;

@@ -57,10 +57,10 @@ export function AuthFloatingBrands() {
 
       // no mobile a estrela é ~68vw — órbita precisa ficar FORA dela
       const starHalf = mobile
-        ? Math.min(W * 0.34, H * 0.45, 140)
-        : Math.min(W, H, 600) * 0.4;
+        ? Math.min(W * 0.4, H * 0.52, 180)
+        : Math.min(W, H, 700) * 0.49;
       const margin = mobile ? 22 : 36;
-      const size = mobile ? 34 : 46;
+      const size = mobile ? 40 : 58;
       const maxR = W * 0.5 - margin - size / 2;
       const R = Math.min(starHalf * (mobile ? 1.3 : 1.2), maxR);
 

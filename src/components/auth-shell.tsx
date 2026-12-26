@@ -44,7 +44,7 @@ export function AuthShell({
     <div
       className={`${inter.className} relative flex min-h-dvh w-full flex-col overflow-x-hidden bg-[#060608] lg:flex-row`}
     >
-      <section className="relative flex h-[46dvh] min-h-[330px] w-full shrink-0 flex-col overflow-hidden px-6 py-5 lg:sticky lg:top-0 lg:h-dvh lg:min-h-[560px] lg:w-[55%] lg:self-start lg:py-9 lg:pl-11 lg:pr-[6vw]">
+      <section className="relative flex h-[52dvh] min-h-[370px] w-full shrink-0 flex-col overflow-hidden px-6 py-5 lg:sticky lg:top-0 lg:h-dvh lg:min-h-[560px] lg:w-[55%] lg:self-start lg:py-9 lg:pl-11 lg:pr-[6vw]">
         <div
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_48%_40%,rgba(255,255,255,0.07),transparent_55%)]"
           aria-hidden
@@ -62,12 +62,12 @@ export function AuthShell({
         </div>
 
         {/* palco quadrado: tudo dentro é proporcional, sem distorcer */}
-        <div className="relative z-10 min-h-0 flex-1 [container-type:size]">
-          <div className="absolute left-1/2 top-1/2 aspect-square w-[min(88cqw,88cqh)] -translate-x-1/2 -translate-y-1/2">
+        <div className="relative z-10 min-h-0 flex-1 [container-type:size] lg:-mb-2 lg:-mt-6">
+          <div className="absolute left-1/2 top-1/2 aspect-square w-[min(100cqw,100cqh)] -translate-x-1/2 -translate-y-1/2">
             <div className="absolute inset-0 rounded-full border border-white/[0.09]" aria-hidden />
             <div className="absolute inset-[23%] rounded-full border border-white/[0.11]" aria-hidden />
           </div>
-          <div className="pointer-events-none absolute left-1/2 top-1/2 z-[3] grid aspect-square w-[min(80cqw,80cqh,480px)] -translate-x-1/2 -translate-y-1/2 place-items-center drop-shadow-[0_0_28px_rgba(255,255,255,0.08)]">
+          <div className="pointer-events-none absolute left-1/2 top-1/2 z-[3] grid aspect-square w-[min(100cqw,100cqh,680px)] -translate-x-1/2 -translate-y-1/2 place-items-center drop-shadow-[0_0_28px_rgba(255,255,255,0.08)]">
             <AuthOrbit />
           </div>
           {/* os ícones alternam entre z atrás e à frente da estrela */}
