@@ -4,6 +4,7 @@ from __future__ import annotations
 import secrets
 from io import BytesIO
 
+import pytest
 from fastapi.testclient import TestClient
 from kombu.exceptions import OperationalError
 from PIL import Image
@@ -136,3 +137,38 @@ def test_reel_creation_reports_invalid_cover_and_preserves_upload_if_queue_fails
         automation = db.get(Automation, auto_id)
         assert len(parse_videos_json(automation.videos_json)) == 1
         assert automation.thumb_key
+
+
+@pytest.mark.parametrize("role", ["is_owner", "is_admin"])
+def test_unlimited_user_can_create_and_finish_reel_draft_without_instagram_account(monkeypatch, tmp_path, role):
+    init_db()
+    with SessionLocal() as db:
+        user = User(username=f"unlimited_{secrets.token_hex(3)}", password_hash="unused", is_active=True)
+        setattr(user, role, True)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        db.expunge(user)
+
+    storage = LocalStorage(str(tmp_path))
+    monkeypatch.setattr(automations_routes, "get_storage", lambda: storage)
+    monkeypatch.setitem(app.dependency_overrides, automations_routes.get_current_user, lambda: user)
+    with TestClient(app) as client:
+        headers = {"X-CSRF-Token": _csrf(client)}
+        draft = client.post(
+            "/automations/new/reel-draft",
+            data={"name": "Reels sem conta", "schedule_mode": "now"},
+            headers=headers,
+        )
+        assert draft.status_code == 200, draft.text
+        assert draft.json()["reel_videos_remaining"] is None
+        auto_id = draft.json()["automation_id"]
+        upload = client.post(
+            f"/automations/{auto_id}/upload-batch",
+            files={"videos": ("video.mp4", b"test-media", "video/mp4")},
+            headers=headers,
+        )
+        assert upload.status_code == 200, upload.text
+        finish = client.post(f"/automations/{auto_id}/upload-finish", headers=headers)
+        assert finish.status_code == 200, finish.text
+        assert finish.json()["redirect"] == "/automations?ok=draft&n=1"

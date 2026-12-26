@@ -1685,8 +1685,8 @@ async def create_reel_upload_draft(
 
     if content_type != "reel":
         return JSONResponse({"error": "Upload em lotes disponível apenas para Reels."}, status_code=400)
-    quota = reel_video_quota(db, user, adding=0)
-    if quota["remaining"] <= 0:
+    quota = reel_video_quota(db, user, adding=1)
+    if not quota["ok"]:
         return JSONResponse({"error": reel_video_quota_error(quota)}, status_code=400)
     if schedule_mode not in ("now", "recurring", "calendar"):
         return JSONResponse({"error": "Modo de publicação inválido."}, status_code=400)
