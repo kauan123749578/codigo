@@ -12,7 +12,6 @@ from app.templating import templates
 from app.utils.meta_apps import (
     get_owned_meta_app,
     list_user_meta_apps,
-    mask_ig_secret,
 )
 from core.database import get_db
 from core.meta_instagram import meta_app_urls, meta_oauth_global_urls, public_origin
@@ -46,13 +45,10 @@ def meta_apps_page(
     }.get(request.query_params.get("ok") or "")
 
     app_rows = []
-    from app.security import decrypt_secret
-
     for app in apps:
         app_rows.append(
             {
                 "app": app,
-                "secret_masked": mask_ig_secret(decrypt_secret(app.encrypted_ig_app_secret)),
                 "urls": meta_app_urls(app.id),
             }
         )
@@ -97,22 +93,22 @@ def create_meta_app(
     config_id = config_id.strip()
     if not name:
         return RedirectResponse(
-            "/accounts/meta-apps?error=name",
+            "/accounts/meta-apps?new=1&error=name",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     if not ig_app_id:
         return RedirectResponse(
-            "/accounts/meta-apps?error=ig_app_id",
+            "/accounts/meta-apps?new=1&error=ig_app_id",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     if len(ig_app_secret) < 8:
         return RedirectResponse(
-            "/accounts/meta-apps?error=ig_app_secret",
+            "/accounts/meta-apps?new=1&error=ig_app_secret",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     if not config_id:
         return RedirectResponse(
-            "/accounts/meta-apps?error=config_id",
+            "/accounts/meta-apps?new=1&error=config_id",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     exists = db.scalar(
@@ -123,7 +119,7 @@ def create_meta_app(
     )
     if exists:
         return RedirectResponse(
-            "/accounts/meta-apps?error=duplicate",
+            "/accounts/meta-apps?new=1&error=duplicate",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     db.add(

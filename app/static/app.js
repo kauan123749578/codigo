@@ -832,6 +832,23 @@
         if (input && input.value) text = input.value;
       }
       const ok = await copyToClipboard(text);
+      if (copyBtn.hasAttribute("data-meta-copy")) {
+        const icon = copyBtn.querySelector("[data-copy-icon]");
+        const check = copyBtn.querySelector("[data-check-icon]");
+        const feedback = copyBtn.closest("#meta-apps-root")?.querySelector("[data-meta-copy-feedback]");
+        clearTimeout(copyBtn.metaCopyTimer);
+        copyBtn.dataset.copyState = ok ? "ok" : "error";
+        icon.hidden = ok;
+        check.hidden = !ok;
+        if (feedback) feedback.textContent = ok ? "Copiado." : "Não foi possível copiar.";
+        copyBtn.metaCopyTimer = setTimeout(() => {
+          delete copyBtn.dataset.copyState;
+          icon.hidden = false;
+          check.hidden = true;
+          if (feedback) feedback.textContent = "";
+        }, 2000);
+        return;
+      }
       const prevHtml = copyBtn.innerHTML;
       const okLabel = copyBtn.dataset?.copyOkLabel || "OK";
       const failLabel = copyBtn.dataset?.copyFailLabel || "Falha";
@@ -885,29 +902,36 @@
   });
 
   function initMetaAppsPage() {
-    const dialogs = Array.from(document.querySelectorAll("#meta-app-dialog"));
-    if (!dialogs.length) return;
-
-    // Prefer dialog instance currently rendered in #app-content (fresh navigation),
-    // and remove any stale dialog moved from a previous SPA visit.
-    const inContent = appContent ? dialogs.filter((d) => appContent.contains(d)) : dialogs;
-    const dialog = (inContent.length ? inContent[inContent.length - 1] : dialogs[dialogs.length - 1]);
-    dialogs.forEach((d) => { if (d !== dialog) d.remove(); });
-
-    if (dialog && !document.body.contains(dialog)) {
-      document.body.appendChild(dialog);
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    const edit = params.get("edit");
-    if (!edit) return;
-
+    const dialog = document.querySelector("#meta-app-dialog[data-auto-open]");
     if (dialog && typeof dialog.showModal === "function") {
       if (!dialog.open) dialog.showModal();
     } else if (dialog) {
       dialog.setAttribute("open", "open");
     }
   }
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target.closest("#meta-apps-root form[data-meta-submit]");
+    if (!form || event.defaultPrevented) return;
+    if (form.dataset.submitting === "1") {
+      event.preventDefault();
+      return;
+    }
+    form.dataset.submitting = "1";
+    const button = form.querySelector('button[type="submit"]');
+    button.dataset.originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = form.hasAttribute("data-meta-delete") ? "Excluindo…" : "Salvando…";
+  });
+
+  window.addEventListener("pageshow", () => {
+    document.querySelectorAll('#meta-apps-root form[data-submitting="1"]').forEach((form) => {
+      delete form.dataset.submitting;
+      const button = form.querySelector('button[type="submit"]');
+      button.textContent = button.dataset.originalLabel;
+      button.disabled = false;
+    });
+  });
 
   function initCharts() {
     const tooltip = document.getElementById("chart-tooltip");
