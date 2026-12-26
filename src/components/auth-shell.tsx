@@ -30,8 +30,8 @@ export function AuthShell({
   subtitle,
   children,
   footer,
-  tagline = "Código no",
-  highlight = "seu fluxo",
+  tagline = "Gmail",
+  highlight = "aquecidos",
 }: {
   title: string;
   subtitle: string;
