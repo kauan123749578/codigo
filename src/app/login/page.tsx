@@ -1,126 +1,133 @@
-"use client";
+﻿"use client";
 
 import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useState } from "react";
-import {
-  AuthField,
-  AuthLinks,
-  AuthPrimaryButton,
-  AuthShell,
-  authInputClassName,
-} from "@/components/auth-shell";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useState } from "react";
+import { LoginArtwork, LoginSurface } from "./login-artwork";
+import styles from "./login.module.css";
+
+function Icon({ name }: { name: "mail" | "lock" | "eye" | "eyeOff" | "arrow" }) {
+  const paths = {
+    mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
+    lock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></>,
+    eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></>,
+    eyeOff: <><path d="m3 3 18 18M10.5 6.1A12 12 0 0 1 22 12a14 14 0 0 1-3 3.4M6.6 7.4A14 14 0 0 0 2 12s3.5 6 10 6c1.5 0 2.9-.3 4.1-.8" /></>,
+    arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
+  };
+
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
+}
 
 function LoginForm() {
   const router = useRouter();
-  const params = useSearchParams();
-  const [email, setEmail] = useState(process.env.NODE_ENV === "production" ? "" : "demo@mailflow.app");
-  const [password, setPassword] = useState(process.env.NODE_ENV === "production" ? "" : "demo123");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+
+    const fields = new FormData(event.currentTarget);
     setLoading(true);
     setError("");
-    const res = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
-    setLoading(false);
-    if (res?.error) {
+
+    try {
+      const result = await signIn("credentials", {
+        email: fields.get("email"),
+        password: fields.get("password"),
+        redirect: false,
+      });
+
+      if (result?.ok && !result.error) {
+        const callback = new URLSearchParams(window.location.search).get("callbackUrl") ?? "";
+        const origin = window.location.origin;
+        const isLocal = callback.startsWith("/") && new URL(callback, origin).origin === origin;
+        const destination = isLocal ? callback : "/app";
+        router.push(destination);
+        router.refresh();
+        return;
+      }
+
       setError(
-        res.code === "rate_limited"
+        result?.code === "rate_limited"
           ? "Muitas tentativas. Aguarde 15 minutos e tente de novo."
-          : "Email ou senha inválidos"
+          : result?.error === "CredentialsSignin"
+            ? "E-mail ou senha inválidos."
+            : "Não foi possível entrar. Tente novamente.",
       );
-      return;
+    } catch {
+      setError("Não foi possível entrar. Tente novamente.");
+    } finally {
+      setLoading(false);
     }
-    const callback = params.get("callbackUrl") || "";
-    router.push(callback.startsWith("/") && !callback.startsWith("//") && !callback.startsWith("/\\") ? callback : "/app");
-    router.refresh();
   }
 
   return (
-    <AuthShell
-      title="Entrar"
-      subtitle="Acesse sua conta para continuar."
-      tagline={
-        <>
-          Código no
-          <br />
-          seu fluxo
-        </>
-      }
-      footer={
-        <AuthLinks leftHref="/register" leftLabel="Crie sua conta" />
-      }
-    >
-      <form onSubmit={onSubmit} className="space-y-4">
-        <AuthField label="E-mail">
-          <input
-            className={authInputClassName}
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="voce@loja.com"
-            required
-            autoComplete="email"
-            autoFocus
-          />
-        </AuthField>
-
-        <AuthField label="Senha">
-          <div className="relative">
-            <input
-              className={`${authInputClassName} pr-20`}
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              autoComplete="current-password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-[#111]"
-              aria-pressed={showPassword}
-            >
-              {showPassword ? "Ocultar" : "Mostrar"}
-            </button>
-          </div>
-        </AuthField>
-
-        {error ? (
-          <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-800">
-            {error}
-          </p>
-        ) : null}
-
-        <AuthPrimaryButton loading={loading}>
-          {loading ? (
-            "Entrando…"
-          ) : (
-            <>
-              Continuar
-              <span aria-hidden className="text-base leading-none">
-                →
-              </span>
-            </>
-          )}
-        </AuthPrimaryButton>
-      </form>
-    </AuthShell>
+    <form onSubmit={onSubmit} className={styles.form} aria-busy={loading}>
+      <div className={styles.field}>
+        <label htmlFor="login-email">E-mail</label>
+        <div className={styles.control}>
+          <Icon name="mail" />
+          <input id="login-email" name="email" type="email" placeholder="voce@loja.com" autoComplete="email" required />
+        </div>
+      </div>
+      <div className={styles.field}>
+        <label htmlFor="login-password">Senha</label>
+        <div className={styles.control}>
+          <Icon name="lock" />
+          <input id="login-password" name="password" className={styles.password} type={showPassword ? "text" : "password"} placeholder="••••••••" autoComplete="current-password" required />
+          <button className={styles.visibility} type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} aria-controls="login-password">
+            <Icon name={showPassword ? "eye" : "eyeOff"} />
+          </button>
+        </div>
+      </div>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      <button className={styles.submit} type="submit" disabled={loading}>
+        {loading ? "Entrando…" : <>Continuar <Icon name="arrow" /></>}
+      </button>
+    </form>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense>
-      <LoginForm />
-    </Suspense>
+    <main className={styles.page}>
+      <div className={styles.branding}>
+        <LoginArtwork />
+        <div className={styles.logo}>
+          <svg viewBox="0 0 32 36" width="29" height="33" aria-hidden="true">
+            <defs>
+              <linearGradient id="login-logo-silver" x1="0" y1="0" x2="1" y2="1">
+                <stop offset=".3" stopColor="#fff" />
+                <stop offset="1" stopColor="#71717a" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#login-logo-silver)" d="M16 1c1.5 11 5 15 15 17-10 2-13.5 6-15 17C14.5 24 11 20 1 18 11 16 14.5 12 16 1Z" />
+          </svg>
+          <span>Zayon<span>OTP</span></span>
+        </div>
+        <div className={styles.tagline}>
+          <p>Código no<br />seu <em>fluxo</em></p>
+          <div className={styles.attributes}>Rápido <span>·</span> Seguro <span>·</span> Sem complicação</div>
+        </div>
+      </div>
+      <section className={styles.panel} aria-labelledby="login-title">
+        <LoginSurface />
+        <div className={styles.content}>
+          <header className={styles.heading}>
+            <h1 id="login-title">Entrar</h1>
+            <p>Acesse sua conta para continuar.</p>
+          </header>
+          <LoginForm />
+          <p className={styles.footer}>Não tem uma conta? <Link href="/register">Crie sua conta</Link></p>
+        </div>
+      </section>
+    </main>
   );
 }
