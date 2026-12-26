@@ -42,6 +42,8 @@ def test_progress_is_persistent_private_and_counts_only_available_lessons(monkey
         csrf, page = login(client, "members_progress_a")
         assert page.text.count("<video ") == 1
         assert "autoplay" not in page.text
+        assert "ib2-stars" not in page.text and 'class="members-card' not in page.text
+        assert 'preload="none"' in page.text
         assert "0 de 2 aulas concluídas" in page.text
         partial = client.get("/membros", headers={"X-Partial": "1"})
         assert partial.headers["cache-control"] == "private, no-store"
@@ -51,7 +53,13 @@ def test_progress_is_persistent_private_and_counts_only_available_lessons(monkey
         assert client.post(endpoint, json={"position": -1}, headers=headers).status_code == 422
         assert client.post("/membros/progresso/ausente.mp4", json={"complete": True}, headers=headers).status_code == 404
         assert client.post(endpoint, json={"position": 30.5}, headers=headers).status_code == 200
-        assert client.post(endpoint, json={"complete": True}, headers=headers).status_code == 200
+        form = client.post(
+            f"/membros/concluir/{quote(first)}",
+            data={"csrf_token": csrf},
+            follow_redirects=False,
+        )
+        assert form.status_code == 303
+        assert 'data-percent>50%' in client.get(form.headers["location"]).text
         with SessionLocal() as db:
             completed_at = db.scalar(select(MemberLessonProgress.completed_at))
         assert completed_at

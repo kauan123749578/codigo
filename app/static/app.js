@@ -5266,7 +5266,7 @@
     unmountMembers = undefined;
     membersRoot = next;
     if (!next) return;
-    import("/static/members.js?v=1").then(({ mountMembers }) => {
+    import("/static/members.js?v=2").then(({ mountMembers }) => {
       if (membersRoot === next && next.isConnected) unmountMembers = mountMembers(next);
     }).catch(() => {
       if (membersRoot === next) membersRoot = undefined;

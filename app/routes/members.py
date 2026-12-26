@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
@@ -182,3 +182,14 @@ def save_lesson_progress(
     db.execute(stmt.on_conflict_do_update(index_elements=["user_id", "lesson_id"], set_=updated))
     db.commit()
     return {"ok": True}
+
+
+@router.post("/membros/concluir/{lesson_id}")
+def complete_lesson_form(
+    lesson_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    save_lesson_progress(lesson_id, LessonProgressUpdate(complete=True), request, db, user)
+    return RedirectResponse(f"/membros?aula={quote(lesson_id)}", status_code=303)

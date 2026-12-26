@@ -1,15 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Área de membros — ZayonFlow{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=74">
-<link rel="stylesheet" href="/static/members.css?v=1">
+<link rel="stylesheet" href="/static/members.css?v=2">
 {% endblock %}
 {% macro duration(value) -%}
 {{ '%d:%02d'|format(value|int // 60, value|int % 60) }}
 {%- endmacro %}
 {% block content %}
 <div class="members-hub" data-members-hub>
-  <div class="ib2-stars" aria-hidden="true"></div>
   <header class="mh-heading">
     <h1>Área de membros</h1>
     <p>Aprenda a utilizar todos os recursos do ZayonFlow.</p>
@@ -18,23 +16,26 @@
     {% if selected %}
     {% set previous = videos[selected.number - 2] if selected.number > 1 else none %}
     {% set following = videos[selected.number] if selected.number < videos|length else none %}
-    <article class="members-card mh-card mh-lesson" data-current="{{ selected.id }}" data-read-only="{{ 'true' if read_only else 'false' }}">
+    <article class="mh-card mh-lesson" data-current="{{ selected.id }}" data-read-only="{{ 'true' if read_only else 'false' }}">
       <header>
         <p class="mh-module" data-module>Módulo {{ '%02d'|format(selected.module_number) }} · {{ selected.module_title }}</p>
         <h2 data-title>{{ selected.title }}</h2>
       </header>
       <div class="mh-player">
         <video src="{{ selected.src }}" controls controlslist="nodownload noplaybackrate"
-               disablepictureinpicture playsinline preload="metadata" aria-label="{{ selected.title }}">
+               disablepictureinpicture playsinline preload="{{ 'metadata' if selected.position else 'none' }}" aria-label="{{ selected.title }}">
           Seu navegador não reproduz este vídeo.
         </video>
       </div>
       <div class="mh-lesson-bar">
         <p data-duration>Aula {{ '%02d'|format(selected.number) }}{% if selected.duration %} · {{ duration(selected.duration) }}{% endif %}</p>
         {% if not read_only %}
-        <button type="button" class="mh-button mh-complete" data-complete{% if selected.completed %} disabled{% endif %}>
-          {{ 'Aula concluída' if selected.completed else 'Marcar como concluída' }}
-        </button>
+        <form method="post" action="/membros/concluir/{{ selected.id|urlencode }}" data-completion-form>
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <button type="submit" class="mh-button mh-complete" data-complete{% if selected.completed %} disabled{% endif %}>
+            {{ 'Aula concluída' if selected.completed else 'Marcar como concluída' }}
+          </button>
+        </form>
         {% endif %}
       </div>
       <p class="mh-feedback" data-feedback role="status" hidden></p>
@@ -55,14 +56,14 @@
       </section>
     </article>
     {% else %}
-    <section class="members-card mh-card mh-lesson mh-empty">
+    <section class="mh-card mh-lesson mh-empty">
       <i data-lucide="clapperboard" aria-hidden="true"></i>
       <h2>Nenhuma aula publicada</h2>
       <p>Os vídeos aparecem aqui assim que forem publicados.</p>
     </section>
     {% endif %}
 
-    <aside class="members-card mh-card mh-outline" aria-labelledby="mh-outline-title">
+    <aside class="mh-card mh-outline" aria-labelledby="mh-outline-title">
       <header class="mh-outline-head">
         <h2 id="mh-outline-title">Conteúdo das aulas</h2>
         {% if read_only %}

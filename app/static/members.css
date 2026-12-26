@@ -1,20 +1,17 @@
 body.premium-app .shark-content:has(.members-hub) { background-color: #060608; }
+body.premium-app:has(.members-hub) .ambient-grid { display: none; }
 .members-hub {
   --mh-border: #1c1c24;
   --mh-muted: #a1a1aa;
   --mh-green: #22c55e;
   width: 100%;
   min-width: 0;
-  position: relative;
-  isolation: isolate;
   color: #fafafa;
   font-family: Inter, "SF Pro Display", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   container-type: inline-size;
 }
 .members-hub [hidden] { display: none !important; }
-.members-hub > .ib2-stars { z-index: 0; }
-.members-hub > :is(.mh-heading, .mh-grid) { position: relative; z-index: 1; }
 .members-hub :is(h1, h2, h3, p, ul) { margin: 0; }
 .members-hub .mh-heading { margin-bottom: 24px; }
 .members-hub h1 { font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 700; line-height: 1.25; }
@@ -57,6 +54,7 @@ body.premium-app .shark-content:has(.members-hub) { background-color: #060608; }
   flex-wrap: wrap;
 }
 .mh-lesson-bar { margin-top: 10px; }
+.mh-lesson-bar form { margin: 0; }
 .mh-lesson-nav, .mh-resources { border-top: 1px solid var(--mh-border); margin-top: 18px; padding-top: 16px; }
 .mh-lesson-nav [data-next] { margin-left: auto; }
 .members-hub .mh-feedback { margin-top: 8px; }

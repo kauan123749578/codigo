@@ -14,6 +14,7 @@ export function mountMembers(root) {
   const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
   const player = root.querySelector("[data-current]");
   const feedback = root.querySelector("[data-feedback]");
+  const completionForm = root.querySelector("[data-completion-form]");
   const completeButton = root.querySelector("[data-complete]");
   const links = root.querySelectorAll(".mh-lesson-link");
   const previous = root.querySelector("[data-previous]");
@@ -25,7 +26,7 @@ export function mountMembers(root) {
   let current = byId.get(player.dataset.current);
   let positionReady = false;
   let played = false;
-  let lastSave = 0;
+  let saveTimer;
   let completingId = null;
 
   function listen(element, event, handler) {
@@ -38,16 +39,21 @@ export function mountMembers(root) {
   }
 
   function persist(lesson, payload) {
-    const previousSave = pending.get(lesson.id);
     const send = async () => {
       const response = await fetch(`/membros/progresso/${encodeURIComponent(lesson.id)}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "X-CSRF-Token": completionForm.elements.csrf_token.value,
+        },
         body: JSON.stringify(payload),
         keepalive: true,
       });
       if (!response.ok || !(await response.json()).ok) throw new Error("Falha ao salvar progresso");
     };
+    if (payload.complete) return send();
+    const previousSave = pending.get(lesson.id);
     const request = previousSave ? previousSave.catch(() => {}).then(send) : send();
     pending.set(lesson.id, request);
     const clear = () => {
@@ -64,7 +70,6 @@ export function mountMembers(root) {
     if (position === submittedPositions.get(lesson.id)) return;
     lesson.position = position;
     submittedPositions.set(lesson.id, position);
-    lastSave = Date.now();
     persist(lesson, { position }).catch(() => {
       if (submittedPositions.get(lesson.id) === position) submittedPositions.delete(lesson.id);
       if (current === lesson && !lifecycle.signal.aborted) {
@@ -118,6 +123,7 @@ export function mountMembers(root) {
     root.querySelector("[data-duration]").textContent =
       [`Aula ${number(current.number)}`, durationLabel(current.duration)].filter(Boolean).join(" · ");
     video.setAttribute("aria-label", current.title);
+    if (completionForm) completionForm.action = `/membros/concluir/${encodeURIComponent(current.id)}`;
     updateNav(previous, lessons[current.number - 2]);
     updateNav(following, lessons[current.number]);
     previous.parentElement.hidden = previous.hidden && following.hidden;
@@ -153,13 +159,15 @@ export function mountMembers(root) {
   listen(video, "loadedmetadata", restorePosition);
   listen(video, "play", () => {
     played = true;
-    lastSave = Date.now();
+    if (!readOnly && !saveTimer) saveTimer = setInterval(savePosition, SAVE_INTERVAL);
   });
-  listen(video, "timeupdate", () => {
-    if (!video.paused && Date.now() - lastSave >= SAVE_INTERVAL) savePosition();
-  });
-  listen(video, "pause", savePosition);
-  listen(video, "ended", savePosition);
+  function stopSaving() {
+    clearInterval(saveTimer);
+    saveTimer = undefined;
+    savePosition();
+  }
+  listen(video, "pause", stopSaving);
+  listen(video, "ended", stopSaving);
   listen(video, "contextmenu", (event) => event.preventDefault());
   listen(document, "visibilitychange", () => {
     if (document.hidden) savePosition();
@@ -174,12 +182,13 @@ export function mountMembers(root) {
     event.preventDefault();
     if (lesson === current) return;
 
-    savePosition();
+    stopSaving();
     video.pause();
     current = lesson;
     positionReady = false;
     played = false;
     player.dataset.current = current.id;
+    video.preload = current.position ? "metadata" : "none";
     video.src = current.src;
     const url = `/membros?aula=${encodeURIComponent(current.id)}`;
     history.replaceState({ ...history.state, url }, "", url);
@@ -187,11 +196,14 @@ export function mountMembers(root) {
     renderLesson();
   });
 
-  if (completeButton) listen(completeButton, "click", async () => {
+  if (completionForm) listen(completionForm, "submit", async (event) => {
+    event.preventDefault();
+    if (current.completed || completingId) return;
     const lesson = current;
     completingId = lesson.id;
     renderProgress();
-    savePosition();
+    notify("Salvando conclusão…");
+    stopSaving();
     try {
       await persist(lesson, { complete: true });
       lesson.completed = true;
