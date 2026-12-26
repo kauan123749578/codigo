@@ -226,6 +226,16 @@ class SignupRequest(Base):
     reviewed_by: Mapped[Optional["User"]] = relationship(foreign_keys=[reviewed_by_id])
 
 
+class MemberLessonProgress(Base):
+    __tablename__ = "member_lesson_progress"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    lesson_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    position_seconds: Mapped[float] = mapped_column(Float, default=0)
+    last_viewed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True))
+
+
 class InstagramAccount(Base):
     __tablename__ = "instagram_accounts"
     __table_args__ = (

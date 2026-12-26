@@ -1,65 +1,114 @@
 {% extends "base.html" %}
-{% block title %}Área de membros — zayonflow{% endblock %}
+{% block title %}Área de membros — ZayonFlow{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=74" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=74">
+<link rel="stylesheet" href="/static/members.css?v=1">
 {% endblock %}
-{% block scripts %}
-<script>
-(function () {
-  document.querySelectorAll(".members-player video").forEach(function (video) {
-    video.setAttribute("controlsList", "nodownload noplaybackrate");
-    video.disablePictureInPicture = true;
-    video.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  });
-})();
-</script>
-{% endblock %}
+{% macro duration(value) -%}
+{{ '%d:%02d'|format(value|int // 60, value|int % 60) }}
+{%- endmacro %}
 {% block content %}
-<div class="members-page">
+<div class="members-hub" data-members-hub>
   <div class="ib2-stars" aria-hidden="true"></div>
-
-  <div class="page-header">
-    <div>
-      <h2>Área de membros</h2>
-      <p class="muted page-header-sub">Assista aos vídeos da plataforma e veja como usar o ZayonFlow</p>
-    </div>
-  </div>
-
-  {% if videos %}
-  <div class="members-grid">
-    {% for video in videos %}
-    <article class="members-card">
-      <div class="members-card__head">
-        <div class="pf-sec-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
-        </div>
-        <div>
-          <h3>{{ video.title }}</h3>
-          <p class="muted">Vídeo da plataforma</p>
-        </div>
-      </div>
-      <div class="members-player">
-        <video controls controlsList="nodownload noplaybackrate" disablePictureInPicture
-               playsinline preload="metadata" src="{{ video.src }}"
-               oncontextmenu="return false;">
+  <header class="mh-heading">
+    <h1>Área de membros</h1>
+    <p>Aprenda a utilizar todos os recursos do ZayonFlow.</p>
+  </header>
+  <div class="mh-grid">
+    {% if selected %}
+    {% set previous = videos[selected.number - 2] if selected.number > 1 else none %}
+    {% set following = videos[selected.number] if selected.number < videos|length else none %}
+    <article class="members-card mh-card mh-lesson" data-current="{{ selected.id }}" data-read-only="{{ 'true' if read_only else 'false' }}">
+      <header>
+        <p class="mh-module" data-module>Módulo {{ '%02d'|format(selected.module_number) }} · {{ selected.module_title }}</p>
+        <h2 data-title>{{ selected.title }}</h2>
+      </header>
+      <div class="mh-player">
+        <video src="{{ selected.src }}" controls controlslist="nodownload noplaybackrate"
+               disablepictureinpicture playsinline preload="metadata" aria-label="{{ selected.title }}">
           Seu navegador não reproduz este vídeo.
         </video>
       </div>
+      <div class="mh-lesson-bar">
+        <p data-duration>Aula {{ '%02d'|format(selected.number) }}{% if selected.duration %} · {{ duration(selected.duration) }}{% endif %}</p>
+        {% if not read_only %}
+        <button type="button" class="mh-button mh-complete" data-complete{% if selected.completed %} disabled{% endif %}>
+          {{ 'Aula concluída' if selected.completed else 'Marcar como concluída' }}
+        </button>
+        {% endif %}
+      </div>
+      <p class="mh-feedback" data-feedback role="status" hidden></p>
+      <nav class="mh-lesson-nav" aria-label="Navegação entre aulas"{% if not previous and not following %} hidden{% endif %}>
+        <a class="mh-button" data-previous data-lesson="{{ previous.id if previous else '' }}"{% if previous %} href="/membros?aula={{ previous.id|urlencode }}"{% else %} hidden{% endif %}><i data-lucide="arrow-left" aria-hidden="true"></i> Aula anterior</a>
+        <a class="mh-button" data-next data-lesson="{{ following.id if following else '' }}"{% if following %} href="/membros?aula={{ following.id|urlencode }}"{% else %} hidden{% endif %}>Próxima aula <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+      </nav>
+      <section class="mh-resources" data-resources{% if not selected.description and not selected.materials %} hidden{% endif %}>
+        <p data-description{% if not selected.description %} hidden{% endif %}>{{ selected.description }}</p>
+        <div data-materials{% if not selected.materials %} hidden{% endif %}>
+          <h3>Materiais complementares</h3>
+          <ul>
+          {% for material in selected.materials %}
+            <li><a href="{{ material.url }}">{{ material.label }}</a></li>
+          {% endfor %}
+          </ul>
+        </div>
+      </section>
     </article>
-    {% endfor %}
+    {% else %}
+    <section class="members-card mh-card mh-lesson mh-empty">
+      <i data-lucide="clapperboard" aria-hidden="true"></i>
+      <h2>Nenhuma aula publicada</h2>
+      <p>Os vídeos aparecem aqui assim que forem publicados.</p>
+    </section>
+    {% endif %}
+
+    <aside class="members-card mh-card mh-outline" aria-labelledby="mh-outline-title">
+      <header class="mh-outline-head">
+        <h2 id="mh-outline-title">Conteúdo das aulas</h2>
+        {% if read_only %}
+        <p>Progresso indisponível no modo de visualização.</p>
+        {% else %}
+        <div class="mh-progress-label"><span id="mh-progress-label">Seu progresso</span><strong data-percent>{{ percent }}%</strong></div>
+        <progress aria-labelledby="mh-progress-label" value="{{ completed }}" max="{{ videos|length or 1 }}"></progress>
+        <p data-progress-count>{{ completed }} de {{ videos|length }} {{ 'aula concluída' if videos|length == 1 else 'aulas concluídas' }}</p>
+        {% endif %}
+      </header>
+      <div class="mh-outline-list">
+        {% for module in modules %}
+        <details class="mh-module-group"{% if selected.module_number == module.number %} open{% endif %}>
+          <summary>
+            <span>{{ '%02d'|format(module.number) }} — {{ module.title }}</span>
+            <span class="mh-module-size">{{ module.lessons|length }} {{ 'aula' if module.lessons|length == 1 else 'aulas' }}</span>
+            <i data-lucide="chevron-down" aria-hidden="true"></i>
+          </summary>
+          <ul>
+            {% for lesson in module.lessons %}
+            <li>
+              <a class="mh-lesson-link" href="/membros?aula={{ lesson.id|urlencode }}" data-lesson="{{ lesson.id }}"{% if lesson.id == selected.id %} aria-current="true"{% endif %}>
+                <span class="mh-lesson-icon">
+                  <span data-play-icon{% if lesson.completed %} hidden{% endif %}><i data-lucide="play" aria-hidden="true"></i></span>
+                  <span data-check-icon{% if not lesson.completed %} hidden{% endif %}><i data-lucide="check" aria-hidden="true"></i></span>
+                </span>
+                <span>
+                  <strong>{{ lesson.title }}</strong>
+                  <small data-lesson-meta>
+                    {%- if lesson.duration %}{{ duration(lesson.duration) }} · {% endif -%}
+                    {%- if lesson.id == selected.id %}Aula atual{% elif lesson.completed %}Concluída{% elif lesson.position %}Em andamento{% else %}Não assistida{% endif -%}
+                  </small>
+                </span>
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endfor %}
+        {% if videos|length < 2 %}<p class="mh-coming">Novas aulas em breve</p>{% endif %}
+      </div>
+      {% if support_url %}
+      <footer class="mh-support"><a class="mh-button" href="{{ support_url }}" target="_blank" rel="noopener noreferrer">Preciso de ajuda</a></footer>
+      {% endif %}
+    </aside>
   </div>
-  {% else %}
-  <section class="members-card members-card--empty">
-    <div class="members-card__head">
-      <div class="pf-sec-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg>
-      </div>
-      <div>
-        <h3>Nenhum vídeo ainda</h3>
-        <p class="muted">Os vídeos da plataforma aparecem aqui assim que forem publicados.</p>
-      </div>
-    </div>
-  </section>
-  {% endif %}
+  <script type="application/json" data-member-lessons>{{ videos|tojson }}</script>
 </div>
 {% endblock %}

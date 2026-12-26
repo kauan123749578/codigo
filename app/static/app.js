@@ -5257,11 +5257,28 @@
     });
   }
 
+  let membersRoot;
+  let unmountMembers;
+  function initMembersPage(root) {
+    const next = root?.querySelector("[data-members-hub]");
+    if (next === membersRoot) return;
+    unmountMembers?.();
+    unmountMembers = undefined;
+    membersRoot = next;
+    if (!next) return;
+    import("/static/members.js?v=1").then(({ mountMembers }) => {
+      if (membersRoot === next && next.isConnected) unmountMembers = mountMembers(next);
+    }).catch(() => {
+      if (membersRoot === next) membersRoot = undefined;
+    });
+  }
+
   function initPage(contentRoot) {
     if (window.__pageInitRaf) cancelAnimationFrame(window.__pageInitRaf);
     window.__pageInitRaf = requestAnimationFrame(() => {
       window.__pageInitRaf = 0;
       const root = contentRoot || document.getElementById("app-content");
+      initMembersPage(root);
       showFlashOkFromStorage();
       initLucide(root);
       initPrivacyBlur();
