@@ -3,6 +3,7 @@
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=74">
 <link rel="stylesheet" href="/static/admin.css?v=1">
+<link rel="stylesheet" href="/static/admin-manage.css?v=1">
 {% endblock %}
 {% block content %}
 <div class="admin-ops">
@@ -103,7 +104,7 @@
 <div class="alert alert-error">Informe um número válido para o limite de contas.</div>
 {% endif %}
 {% if ok == 'plan' %}
-<div class="alert alert-ok">Plano aplicado. A conta ficou liberada como se tivesse pago.</div>
+<div class="alert alert-ok">Plano aplicado.</div>
 {% endif %}
 {% if error == 'plan_invalid' %}
 <div class="alert alert-error">Escolha um plano válido para aplicar.</div>
@@ -263,6 +264,7 @@
 
 
 
+  <p class="alert" data-aum-table-feedback role="status" hidden></p>
   <section class="ad-card ad-users" aria-labelledby="ad-user-title">
     <header class="ad-users-head ad-section-head">
       <div><h2 id="ad-user-title"><i data-lucide="users" aria-hidden="true"></i> Gerenciamento de usuários</h2><p>Lista de todos os usuários da plataforma.</p></div>
@@ -379,113 +381,9 @@
               {% elif u.is_owner %}
               <span class="og-muted admin-actions-self">owner</span>
               {% else %}
-              <div class="admin-more" data-admin-more>
-                <button type="button" class="ad-button admin-more-summary" aria-expanded="false" aria-haspopup="true">
-                  <i data-lucide="more-horizontal"></i> Gerenciar
-                </button>
-                <div class="admin-more-panel" hidden>
-                  {% if u.must_set_password %}
-                  <form method="post" action="/admin/users/{{ u.id }}/resend-activation" class="admin-more-form">
-                    <button type="submit" class="admin-more-item admin-more-item--accent">
-                      Reenviar e-mail de ativação
-                    </button>
-                  </form>
-                  {% endif %}
-                  {% if is_owner or user.is_admin %}
-                  <form method="post" action="/admin/users/{{ u.id }}/plan" class="admin-more-form admin-plan-form">
-                    <label class="admin-plan-label">Dar plano</label>
-                    <select name="plan_id" class="admin-plan-select">
-                      <option value="free"{% if (u.plan_id or 'free') == 'free' %} selected{% endif %}>Free (trial)</option>
-                      <option value="pro"{% if u.plan_id == 'pro' %} selected{% endif %}>Pro</option>
-                      <option value="master"{% if u.plan_id == 'master' %} selected{% endif %}>Master</option>
-                      <option value="creator"{% if u.plan_id == 'creator' %} selected{% endif %}>Creator</option>
-                    </select>
-                    <select name="cycle" class="admin-plan-select">
-                      <option value="m">Mensal (30 dias)</option>
-                      <option value="a">Anual (365 dias)</option>
-                    </select>
-                    <button type="submit" class="admin-more-item admin-more-item--accent">Aplicar plano</button>
-                  </form>
-                  <form method="post" action="/admin/users/{{ u.id }}/limit" class="admin-more-form admin-limit-form">
-                    <label class="admin-limit-unlimited" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-                      <input type="checkbox" name="unlimited" value="1" {% if u.account_limit is none %}checked{% endif %}
-                             onchange="this.form.querySelector('[name=account_limit]').disabled = this.checked;">
-                      Limite ∞
-                    </label>
-                    <input type="number" name="account_limit" min="0" step="1" class="admin-limit-input"
-                           value="{{ u.account_limit if u.account_limit is not none else 0 }}"
-                           {% if u.account_limit is none %}disabled{% endif %}>
-                    <button type="submit" class="admin-more-item" style="margin-top:6px;">Salvar limite</button>
-                  </form>
-                  {% endif %}
-                  <a class="admin-more-item" href="/admin/users/{{ u.id }}/accounts" data-nav="/admin/users/{{ u.id }}/accounts">
-                    <i data-lucide="instagram"></i> Ver contas
-                  </a>
-                  <form method="post" action="/admin/users/{{ u.id }}/impersonate" class="admin-more-form">
-                    <button type="submit" class="admin-more-item">
-                      <i data-lucide="eye"></i> Ver como
-                    </button>
-                  </form>
-                  {% if is_owner %}
-                  <form method="post" action="/admin/users/{{ u.id }}/toggle-private" class="admin-more-form"
-                        onsubmit="return confirm('{% if u.owner_private %}Mostrar @{{ u.username }} para os outros admins?{% else %}Esconder @{{ u.username }} dos outros admins?{% endif %}');">
-                    <button type="submit" class="admin-more-item">
-                      {% if u.owner_private %}Mostrar aos admins{% else %}Meu usuário{% endif %}
-                    </button>
-                  </form>
-                  <form method="post" action="/admin/users/{{ u.id }}/toggle-admin" class="admin-more-form"
-                        onsubmit="return confirm('{% if u.is_admin %}Remover admin de @{{ u.username }}?{% else %}Tornar @{{ u.username }} admin?{% endif %}');">
-                    <button type="submit" class="admin-more-item">
-                      {% if u.is_admin %}Remover admin{% else %}Tornar admin{% endif %}
-                    </button>
-                  </form>
-                  <form method="post" action="/admin/users/{{ u.id }}/toggle-voice-room" class="admin-more-form"
-                        onsubmit="return confirm('{% if u.allow_voice_room %}Revogar Chat de @{{ u.username }}?{% else %}Liberar Chat para @{{ u.username }}?{% endif %}');">
-                    <button type="submit" class="admin-more-item {% if not u.allow_voice_room %}admin-more-item--accent{% endif %}">
-                      {% if u.allow_voice_room %}Revogar Chat{% else %}Liberar Chat{% endif %}
-                    </button>
-                  </form>
-                  <form method="post" action="/admin/users/{{ u.id }}/toggle-multi-session" class="admin-more-form"
-                        onsubmit="return confirm('{% if u.allow_multi_session %}Revogar múltiplas sessões de @{{ u.username }}?{% else %}Liberar múltiplas sessões para @{{ u.username }}?{% endif %}');">
-                    <button type="submit" class="admin-more-item {% if u.allow_multi_session %}admin-more-item--accent{% endif %}">
-                      {% if u.allow_multi_session %}<i data-lucide="monitor-x"></i> Revogar multi-sessão{% else %}<i data-lucide="monitor-check"></i> Liberar multi-sessão{% endif %}
-                    </button>
-                  </form>
-                  <form method="post" action="/admin/users/{{ u.id }}/toggle-billing" class="admin-more-form"
-                        onsubmit="return confirm('{% if u.billing_blocked %}Liberar o painel de @{{ u.username }}?{% else %}Bloquear o painel de @{{ u.username }} para cobrança da mensalidade? Ele verá um aviso e precisará chamar o suporte.{% endif %}');">
-                    <button type="submit" class="admin-more-item {% if u.billing_blocked %}admin-more-item--accent{% else %}admin-more-item--danger{% endif %}">
-                      {% if u.billing_blocked %}
-                      <i data-lucide="unlock"></i> Liberar painel
-                      {% else %}
-                      <i data-lucide="lock"></i> Cobrar mensalidade
-                      {% endif %}
-                    </button>
-                  </form>
-                  {% endif %}
-                  {% if is_owner or user.is_admin %}
-                  <div class="admin-more-sep"></div>
-                  {% if u.is_active %}
-                  <form method="post" action="/admin/users/{{ u.id }}/toggle-ban" class="admin-more-form"
-                        onsubmit="return confirm('Banir @{{ u.username }}?');">
-                    <button type="submit" class="admin-more-item admin-more-item--danger">
-                      <i data-lucide="ban"></i> Banir
-                    </button>
-                  </form>
-                  {% else %}
-                  <form method="post" action="/admin/users/{{ u.id }}/toggle-ban" class="admin-more-form"
-                        onsubmit="return confirm('Desbanir @{{ u.username }}?');">
-                    <button type="submit" class="admin-more-item">Desbanir</button>
-                  </form>
-                  {% endif %}
-                  <form method="post" action="/admin/users/{{ u.id }}/delete" class="admin-more-form"
-                        onsubmit="return confirm('Excluir @{{ u.username }}? Contas e automações serão apagadas.');">
-                    <button type="submit" class="admin-more-item admin-more-item--danger">
-                      <i data-lucide="trash-2"></i> Excluir
-                    </button>
-                  </form>
-                  {% endif %}
-                </div>
-              </div>
+              <button type="button" class="ad-button" data-admin-manage="{{ u.id }}" aria-haspopup="dialog">
+                <i data-lucide="more-horizontal" aria-hidden="true"></i> Gerenciar
+              </button>
               {% endif %}
             </div>
           </td>
@@ -518,5 +416,27 @@
       </div>
     </footer>
   </section>
+  <dialog id="admin-manage-dialog" class="aum-dialog" aria-labelledby="aum-title">
+    <header class="aum-header">
+      <h2 id="aum-title"><i data-lucide="user-cog" aria-hidden="true"></i> Gerenciar usuário</h2>
+      <button class="aum-button" type="button" data-aum-close aria-label="Fechar" autofocus><i data-lucide="x" aria-hidden="true"></i></button>
+    </header>
+    <p class="aum-feedback" data-aum-feedback role="status" hidden></p>
+    <div class="aum-content" data-aum-content></div>
+    <footer class="aum-footer" data-aum-footer>
+      <button class="aum-button" type="button" data-aum-close>Fechar</button>
+      <button class="aum-button aum-primary" type="submit" form="aum-general-form" data-aum-save hidden disabled><i data-lucide="check" aria-hidden="true"></i> Salvar alterações</button>
+    </footer>
+  </dialog>
+  <dialog id="admin-manage-confirm" class="aum-confirm" aria-labelledby="aum-confirm-title">
+    <form method="dialog">
+      <h2 id="aum-confirm-title">Confirmar operação</h2>
+      <p data-aum-confirm-text></p>
+      <div class="aum-actions">
+        <button class="aum-button" value="cancel" autofocus>Cancelar</button>
+        <button class="aum-button aum-primary" value="confirm">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
 </div>
 {% endblock %}

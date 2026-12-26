@@ -1,0 +1,128 @@
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+{%- endmacro %}
+{% macro meter() -%}
+<span>{{ ig_count }} / {{ limit if limit is not none else "∞" }}</span>
+{% if limit %}<progress value="{{ [ig_count, limit]|min }}" max="{{ limit }}" aria-label="Uso do limite de contas"></progress>{% endif %}
+{%- endmacro %}
+{% macro action(route, icon, title, description, label, confirmation='', danger=false, navigate=false) -%}
+<form method="post" action="/admin/users/{{ target.id }}/{{ route }}" class="aum-action"{% if confirmation %} data-confirm="{{ confirmation }}"{% endif %}{% if navigate %} data-navigate{% endif %}>
+  {{ csrf() }}
+  <i data-lucide="{{ icon }}" aria-hidden="true"></i>
+  <div><strong>{{ title }}</strong><p>{{ description }}</p></div>
+  <button class="aum-button{% if danger %} aum-danger{% endif %}" type="submit">{{ label }}</button>
+</form>
+{%- endmacro %}
+{% macro permission(route, icon, title, description, enabled, confirmation='') -%}
+<form method="post" action="/admin/users/{{ target.id }}/{{ route }}" class="aum-action"{% if confirmation %} data-confirm="{{ confirmation }}"{% endif %}>
+  {{ csrf() }}
+  <i data-lucide="{{ icon }}" aria-hidden="true"></i>
+  <div><strong>{{ title }}</strong><p>{{ description }}</p></div>
+  <button class="aum-switch-button" type="submit" role="switch" aria-checked="{{ 'true' if enabled else 'false' }}" aria-label="{{ title }}"></button>
+</form>
+{%- endmacro %}
+<div class="aum-identity">
+  {% set photo = user_avatar_url(target) %}
+  {% if photo %}<img class="aum-avatar" src="{{ photo }}" alt="" width="44" height="44">
+  {% else %}<span class="aum-avatar" aria-hidden="true">{{ target.username[0]|upper }}</span>{% endif %}
+  <div>
+    <div class="aum-identity-title"><strong>@{{ target.username }}</strong><span class="ad-badge {{ 'ad-badge-green' if target.is_active else 'ad-badge-red' }}">{{ 'Ativo' if target.is_active else 'Inativo' }}</span></div>
+    <p>{% if target.email %}{{ target.email }} · {% endif %}Cadastrado em {{ target.created_at | localtime('%d/%m/%Y') }}</p>
+  </div>
+</div>
+<div class="aum-tabs" role="tablist" aria-label="Gerenciamento do usuário">
+  {% for key, icon, label in [('general', 'user', 'Geral'), ('plan', 'layers', 'Plano e Limites'), ('accounts', 'instagram', 'Contas Instagram'), ('permissions', 'shield', 'Permissões'), ('actions', 'more-horizontal', 'Ações')] %}
+  <button type="button" id="aum-tab-{{ key }}" role="tab" aria-controls="aum-panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}" data-aum-tab="{{ key }}">
+    <i data-lucide="{{ icon }}" aria-hidden="true"></i> {{ label }}
+  </button>
+  {% endfor %}
+</div>
+<section id="aum-panel-general" role="tabpanel" aria-labelledby="aum-tab-general">
+  <div class="aum-general">
+    <form method="post" action="/admin/users/{{ target.id }}/toggle-ban" id="aum-general-form" class="aum-card aum-fields" data-status="{{ 'true' if target.is_active else 'false' }}">
+      {{ csrf() }}
+      <label>Nome <input readonly value="{{ target.display_name or '' }}" placeholder="Sem nome cadastrado"></label>
+      <label>Usuário (@) <input readonly value="@{{ target.username }}"></label>
+      <label class="aum-span">E-mail <input type="email" readonly value="{{ target.email or '' }}" placeholder="Sem e-mail cadastrado"></label>
+      <label>Status da conta
+        <select name="active">
+          <option value="true"{% if target.is_active %} selected{% endif %}>Ativo</option>
+          <option value="false"{% if not target.is_active %} selected{% endif %}>Inativo</option>
+        </select>
+      </label>
+      <label>Observação interna <textarea readonly rows="2" placeholder="Indisponível neste painel"></textarea></label>
+    </form>
+    <aside class="aum-card aum-summary" aria-labelledby="aum-summary-title">
+      <h3 id="aum-summary-title">Resumo da conta</h3>
+      <dl>
+        <div><i data-lucide="wallet" aria-hidden="true"></i><div><dt>Plano atual</dt><dd class="aum-accent">{{ user_plan_label(target) }}</dd></div></div>
+        <div><i data-lucide="calendar" aria-hidden="true"></i><div><dt>Ciclo do último pagamento</dt><dd>{% if payment and payment.cycle in ('m', 'a') %}{{ 'Anual (365 dias)' if payment.cycle == 'a' else 'Mensal (30 dias)' }}{% else %}—{% endif %}</dd></div></div>
+        <div><i data-lucide="instagram" aria-hidden="true"></i><div><dt>Limite de contas IG</dt><dd>{{ meter() }}</dd></div></div>
+        <div><i data-lucide="circle-check" aria-hidden="true"></i><div><dt>Último pagamento</dt><dd>
+          {% if payment %}
+            <span class="ad-badge{% if payment.paid %} ad-badge-green{% endif %}">{{ 'Pago' if payment.paid else payment.status }}</span>
+            {% if payment.paid and payment.amount %} R$ {{ payment.amount|replace('.', ',') }}{% endif %}
+          {% else %}Sem registro{% endif %}
+        </dd></div></div>
+      </dl>
+    </aside>
+  </div>
+</section>
+<section id="aum-panel-plan" role="tabpanel" aria-labelledby="aum-tab-plan" hidden>
+  <div class="aum-plan-grid">
+    <form class="aum-card aum-stack" method="post" action="/admin/users/{{ target.id }}/plan" data-confirm-plan>
+      {{ csrf() }}
+      <h3>Gerenciar plano</h3>
+      <dl><div><dt>Plano atual</dt><dd>{{ user_plan_label(target) }}</dd></div>
+      <div><dt>Situação</dt><dd>{{ subscription_status }}</dd></div>
+      <div><dt>Vencimento</dt><dd>{{ target.plan_paid_until | localtime('%d/%m/%Y') if target.plan_paid_until else 'Sem vencimento registrado' }}</dd></div></dl>
+      <label>Plano <select name="plan_id"><option value="free"{% if not target.plan_id or target.plan_id == 'free' %} selected{% endif %}>Free (trial de 7 dias)</option>{% for key, plan in plans.items() %}<option value="{{ key }}"{% if target.plan_id == key %} selected{% endif %}>{{ plan.name }}</option>{% endfor %}</select></label>
+      <label>Período <select name="cycle"{% if not target.plan_id or target.plan_id == 'free' %} disabled{% endif %}><option value="m">Mensal (30 dias)</option><option value="a">Anual (365 dias)</option></select></label>
+      <button type="submit" class="aum-button aum-primary">Aplicar plano</button>
+    </form>
+    <form class="aum-card aum-stack" method="post" action="/admin/users/{{ target.id }}/limit">
+      {{ csrf() }}
+      <h3>Limite de contas Instagram</h3>
+      <p>Contas conectadas / limite atual</p>
+      {{ meter() }}
+      <label>Limite base <input type="number" name="account_limit" min="0" step="1" value="{{ target.account_limit if target.account_limit is not none else 0 }}"{% if target.account_limit is none %} disabled{% endif %}></label>
+      <label class="aum-switch-label">Usar limite padrão do plano <input type="checkbox" name="unlimited" role="switch" value="1"{% if target.account_limit is none %} checked{% endif %}></label>
+      <button type="submit" class="aum-button aum-primary">Salvar limite</button>
+    </form>
+  </div>
+</section>
+<section id="aum-panel-accounts" role="tabpanel" aria-labelledby="aum-tab-accounts" hidden data-aum-accounts></section>
+<section id="aum-panel-permissions" role="tabpanel" aria-labelledby="aum-tab-permissions" hidden>
+  {% if admin.is_owner %}
+  <div class="aum-card aum-stack">
+    <h3>Permissões administrativas</h3>
+    {{ permission('toggle-admin', 'shield', 'Administrador', 'Acesso ao Painel Admin e às operações permitidas para administradores.', target.is_admin, 'Remover o acesso administrativo deste usuário?' if target.is_admin else 'Conceder acesso administrativo a este usuário?') }}
+  </div>
+  <div class="aum-card aum-stack">
+    <h3>Recursos da plataforma</h3>
+    {{ permission('toggle-voice-room', 'messages-square', 'Acesso ao Chat', 'Permite usar o chat da plataforma.', target.allow_voice_room, 'Revogar o acesso ao Chat?' if target.allow_voice_room else 'Liberar o acesso ao Chat?') }}
+    {{ permission('toggle-multi-session', 'monitor-check', 'Múltiplas sessões', 'Permite entrar em mais de um dispositivo simultaneamente.', target.allow_multi_session, 'Revogar as múltiplas sessões?' if target.allow_multi_session else 'Liberar múltiplas sessões?') }}
+    {{ permission('toggle-instagrapi', 'plug', 'Acesso Instagrapi', 'Permite conectar contas pelo método Instagrapi.', target.allow_instagrapi, 'Revogar o acesso e desconectar as contas Instagrapi deste usuário?' if target.allow_instagrapi else 'Liberar a conexão pelo método Instagrapi?') }}
+  </div>
+  {% else %}
+  <div class="aum-card"><p>As permissões desta conta são gerenciadas pelo dono da plataforma.</p></div>
+  {% endif %}
+</section>
+<section id="aum-panel-actions" role="tabpanel" aria-labelledby="aum-tab-actions" hidden>
+  <div class="aum-card aum-stack">
+    <h3>Ações administrativas</h3>
+    {% if target.is_active %}{{ action('impersonate', 'eye', 'Ver como', 'Abre o painel do usuário em modo somente leitura. Use o aviso no topo para voltar à sua sessão.', 'Ver como', 'Abrir a visualização somente leitura do painel deste usuário?', navigate=true) }}{% endif %}
+    {% if target.must_set_password %}{{ action('resend-activation', 'mail', 'E-mail de ativação', 'Envia um novo link para o usuário criar a senha.', 'Reenviar e-mail', 'Reenviar o e-mail de ativação?') }}{% endif %}
+    {% if admin.is_owner %}
+      {{ action('toggle-private', 'eye-off', 'Meu usuário', 'Controla a visibilidade deste usuário para os demais administradores.', 'Mostrar aos admins' if target.owner_private else 'Marcar como Meu', 'Alterar a visibilidade desta conta para os outros administradores?') }}
+    {% endif %}
+  </div>
+  <div class="aum-card aum-stack aum-risk">
+    <h3>Zona de risco</h3>
+    {% if admin.is_owner %}
+      {{ action('toggle-billing', 'lock', 'Bloqueio por mensalidade', 'Restringe o acesso ao painel até que seja liberado pelo suporte.', 'Liberar painel' if target.billing_blocked else 'Cobrar mensalidade', 'Alterar o bloqueio por mensalidade desta conta?', not target.billing_blocked) }}
+    {% endif %}
+    {{ action('toggle-ban', 'ban', 'Banimento' if target.is_active else 'Reativação', 'Impede o usuário de entrar na plataforma.' if target.is_active else 'Devolve ao usuário o acesso à plataforma.', 'Banir usuário' if target.is_active else 'Reativar usuário', 'Confirmar o banimento deste usuário?' if target.is_active else 'Reativar esta conta?', target.is_active) }}
+    {{ action('delete', 'trash-2', 'Exclusão permanente', 'Apaga o usuário e os dados vinculados, incluindo contas Instagram e automações.', 'Excluir usuário', 'Excluir permanentemente este usuário, suas contas Instagram e suas automações?', true) }}
+  </div>
+</section>

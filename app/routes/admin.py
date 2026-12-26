@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import datetime as dt
 import random
-import uuid
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -126,7 +125,7 @@ def _last_admin_payments(db: Session, user_ids: list[int]) -> dict[int, PlanPaym
                 order_by=(PlanPayment.created_at.desc(), PlanPayment.id.desc()),
             ).label("position"),
         )
-        .where(PlanPayment.user_id.in_(user_ids))
+        .where(PlanPayment.user_id.in_(user_ids), ~PlanPayment.external_id.startswith("admin-"))
         .subquery()
     )
     return {
@@ -350,6 +349,41 @@ def impersonate_user(
         return RedirectResponse("/admin?error=view_as_inactive", status_code=status.HTTP_303_SEE_OTHER)
     request.session["view_as_user_id"] = target.id
     return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/users/{user_id}/manage")
+def manage_user_fragment(
+    user_id: int,
+    request: Request,
+    section: str = "",
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_admin_user),
+):
+    from app.billing.plans import PLANS
+    from app.utils.trial import trial_or_plan_expired
+
+    target = _require_visible(admin, db.get(User, user_id))
+    if target.is_demo or not _admin_can_moderate(admin, target):
+        raise HTTPException(status_code=404, detail="Usuário não encontrado")
+    accounts_query = select(InstagramAccount).where(
+        InstagramAccount.user_id == target.id,
+        InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+    )
+    values = {"request": request, "target": target, "limit": resolve_account_limit(target)}
+    if section == "accounts":
+        accounts = db.scalars(accounts_query.order_by(InstagramAccount.username, InstagramAccount.id)).all()
+        values.update(accounts=accounts, ig_count=len(accounts))
+        template = "partials/admin_manage_accounts.html"
+    else:
+        values.update(
+            admin=admin,
+            plans=PLANS,
+            ig_count=db.scalar(select(func.count()).select_from(accounts_query.subquery())) or 0,
+            payment=_last_admin_payments(db, [target.id]).get(target.id),
+            subscription_status="Expirada" if trial_or_plan_expired(target) else "Vigente" if target.plan_paid_until else "Sem vencimento registrado",
+        )
+        template = "partials/admin_manage_content.html"
+    return templates.TemplateResponse(template, values, headers={"Cache-Control": "private, no-store"})
 
 
 @router.post("/stop-view-as")
@@ -728,7 +762,7 @@ def grant_user_plan(
     db: Session = Depends(get_db),
     admin: User = Depends(get_admin_user),
 ):
-    """Dá um plano pago (ou Free) a um usuário, como se o checkout tivesse sido pago."""
+    """Concede acesso ao plano sem registrar uma cobrança."""
     if not admin.is_admin and not getattr(admin, "is_owner", False):
         return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -739,7 +773,7 @@ def grant_user_plan(
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
-    from app.billing.plans import charge_amount, get_plan, normalize_cycle, paid_days
+    from app.billing.plans import get_plan, normalize_cycle, paid_days
     from app.utils.trial import start_free_trial
 
     key = (plan_id or "").strip().lower()
@@ -748,18 +782,6 @@ def grant_user_plan(
 
     if key in ("", "free"):
         start_free_trial(target)
-        db.add(
-            PlanPayment(
-                user_id=target.id,
-                external_id=f"admin-{uuid.uuid4().hex[:24]}",
-                plan_id="free",
-                cycle=cycle_n,
-                amount="0.00",
-                status="paid",
-                paid=True,
-                paid_at=now,
-            )
-        )
         db.commit()
         return RedirectResponse("/admin?ok=plan", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -774,18 +796,6 @@ def grant_user_plan(
     target.plan_paid_until = now + dt.timedelta(days=paid_days(cycle_n))
     target.account_limit = plan.account_limit
     target.billing_blocked = False
-    db.add(
-        PlanPayment(
-            user_id=target.id,
-            external_id=f"admin-{uuid.uuid4().hex[:24]}",
-            plan_id=plan.id,
-            cycle=cycle_n,
-            amount=f"{charge_amount(plan, cycle_n):.2f}",
-            status="paid",
-            paid=True,
-            paid_at=now,
-        )
-    )
     db.commit()
     return RedirectResponse("/admin?ok=plan", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -1351,6 +1361,7 @@ def transfer_meta_accounts(
 @router.post("/users/{user_id}/toggle-ban")
 def toggle_user_ban(
     user_id: int,
+    active: bool | None = Form(None),
     db: Session = Depends(get_db),
     admin: User = Depends(get_admin_user),
 ):
@@ -1358,7 +1369,7 @@ def toggle_user_ban(
     if not target or not _admin_can_moderate(admin, target):
         raise HTTPException(status_code=404, detail="Usuário não encontrado")
 
-    target.is_active = not target.is_active
+    target.is_active = not target.is_active if active is None else active
     db.commit()
     return RedirectResponse(
         "/admin?ok=ban" if not target.is_active else "/admin?ok=unban",

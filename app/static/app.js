@@ -5419,36 +5419,6 @@
   if (window.__zfAdminMoreBound) return;
   window.__zfAdminMoreBound = true;
 
-  function closeAll(except) {
-    document.querySelectorAll("[data-admin-more].is-open").forEach(function (wrap) {
-      if (except && wrap === except) return;
-      wrap.classList.remove("is-open");
-      var btn = wrap.querySelector(".admin-more-summary");
-      var panel = wrap.querySelector(".admin-more-panel");
-      if (btn) btn.setAttribute("aria-expanded", "false");
-      if (panel) {
-        panel.hidden = true;
-        panel.style.top = "";
-        panel.style.left = "";
-      }
-    });
-  }
-
-  function placePanel(btn, panel) {
-    var rect = btn.getBoundingClientRect();
-    panel.hidden = false;
-    var pw = panel.offsetWidth || 240;
-    var ph = panel.offsetHeight || 280;
-    var left = Math.min(Math.max(12, rect.right - pw), window.innerWidth - pw - 12);
-    var below = rect.bottom + 8;
-    var above = rect.top - ph - 8;
-    var top = below;
-    if (below + ph > window.innerHeight - 12 && above >= 12) top = above;
-    if (top + ph > window.innerHeight - 12) top = Math.max(12, window.innerHeight - ph - 12);
-    panel.style.left = left + "px";
-    panel.style.top = top + "px";
-  }
-
   document.addEventListener("click", function (e) {
     const filterButton = e.target.closest(".admin-ops [data-admin-filters]");
     if (filterButton) {
@@ -5465,22 +5435,23 @@
       input.focus();
       return;
     }
-    var btn = e.target.closest(".admin-more-summary");
-    if (btn && btn.tagName === "BUTTON") {
-      e.preventDefault();
-      var wrap = btn.closest("[data-admin-more]");
-      if (!wrap) return;
-      var panel = wrap.querySelector(".admin-more-panel");
-      var open = wrap.classList.contains("is-open");
-      closeAll();
-      if (!open && panel) {
-        wrap.classList.add("is-open");
-        btn.setAttribute("aria-expanded", "true");
-        placePanel(btn, panel);
-      }
-      return;
+    const manage = e.target.closest(".admin-ops [data-admin-manage]");
+    if (manage && !manage.disabled) {
+      manage.disabled = true;
+      import("/static/admin-manage.js?v=1").then(({ openAdminManage }) => {
+        manage.disabled = false;
+        openAdminManage(manage);
+      }).catch(() => {
+        manage.disabled = false;
+        const notice = manage.closest(".admin-ops")?.querySelector("[data-aum-table-feedback]");
+        if (notice) {
+          notice.textContent = "Não foi possível abrir o gerenciamento. Tente novamente.";
+          notice.classList.remove("alert-ok");
+          notice.classList.add("alert-error");
+          notice.hidden = false;
+        }
+      });
     }
-    if (!e.target.closest(".admin-more-panel")) closeAll();
   });
 
   document.addEventListener("change", (event) => {
@@ -5507,14 +5478,4 @@
     reader.readAsDataURL(file);
   });
 
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closeAll();
-  });
-  window.addEventListener("resize", function () { closeAll(); });
-  window.addEventListener("scroll", function (e) {
-    var t = e.target;
-    if (t && t.closest && t.closest(".admin-more-panel")) return;
-    closeAll();
-  }, true);
-  document.addEventListener("ib:page", function () { closeAll(); });
 })();

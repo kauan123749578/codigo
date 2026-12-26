@@ -1,0 +1,94 @@
+.admin-ops > .aum-dialog, .admin-ops > .aum-confirm {
+  --aum-border: #1c1c24;
+  --aum-panel: #101014;
+  --aum-muted: #a1a1aa;
+  --aum-green: #22c55e;
+  position: fixed;
+  box-sizing: border-box;
+  margin: auto;
+  inset: 0;
+  background: #0c0c0f;
+  color: #fafafa;
+  border: 1px solid #292931;
+  border-radius: 16px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.admin-ops > .aum-dialog {
+  width: min(1040px, 92vw);
+  max-width: none;
+  max-height: 90dvh;
+  padding: 0;
+  overflow: hidden;
+}
+.aum-dialog[open] { display: flex; flex-direction: column; }
+.aum-dialog::backdrop, .aum-confirm::backdrop { background: rgb(0 0 0 / 68%); }
+body:has(.aum-dialog[open]) { overflow: hidden; }
+.shark-content:has(.aum-dialog[open]) { overflow: hidden !important; }
+.aum-header, .aum-footer, .aum-identity, .aum-identity-title, .aum-actions { display: flex; align-items: center; gap: 10px; }
+.aum-header, .aum-footer { flex: none; padding: 14px clamp(14px, 2.5vw, 24px); }
+.aum-header { justify-content: space-between; border-bottom: 1px solid var(--aum-border); }
+.aum-footer { justify-content: flex-end; border-top: 1px solid var(--aum-border); }
+.aum-header h2 { display: flex; gap: 9px; align-items: center; font-size: 1.125rem; }
+.aum-content { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; padding: 14px clamp(14px, 2.5vw, 24px) 20px; }
+.aum-identity { margin-bottom: 14px; gap: 13px; }
+.aum-identity > div, .aum-action > div, .aum-account-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.aum-identity-title { flex-wrap: wrap; }
+.aum-identity-title > strong { font-size: 1.1rem; }
+.aum-avatar { width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: #292931; object-fit: cover; font-weight: 700; }
+.aum-tabs { display: flex; overflow-x: auto; margin-bottom: 18px; background: var(--aum-panel); border: 1px solid var(--aum-border); border-radius: 10px; scrollbar-width: thin; }
+.admin-ops .aum-tabs button { flex: 1 0 auto; display: flex; gap: 7px; align-items: center; justify-content: center; padding: 9px 12px; min-height: 40px; border: 0; border-bottom: 2px solid transparent; color: #d4d4d8; background: none; font: inherit; font-size: .8125rem; cursor: pointer; }
+.admin-ops .aum-tabs button:hover { background: #17171b; }
+.admin-ops .aum-tabs button[aria-selected="true"] { color: var(--aum-green); border-bottom-color: var(--aum-green); background: #111d15; }
+.aum-dialog svg, .aum-confirm svg { width: 16px; height: 16px; flex: none; }
+.aum-card { min-width: 0; padding: 16px; border: 1px solid var(--aum-border); border-radius: 12px; background: var(--aum-panel); }
+.aum-general, .aum-plan-grid, .aum-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.aum-general .aum-fields { align-items: start; align-content: start; gap: 12px; }
+.aum-span { grid-column: 1 / -1; }
+.aum-stack { display: grid; gap: 10px; align-content: start; }
+.aum-card + .aum-card.aum-stack { margin-top: 12px; }
+.aum-plan-grid .aum-card + .aum-card { margin-top: 0; }
+.aum-dialog label { display: grid; gap: 5px; min-width: 0; font-size: .8125rem; }
+.admin-ops .aum-dialog :is(input:not([type="checkbox"], [type="hidden"]), select, textarea) { width: 100%; border-color: #303038; min-height: 36px; padding: 7px 9px; }
+.aum-dialog textarea { resize: vertical; }
+.aum-dialog :is(input, textarea)[readonly] { color: #d4d4d8; }
+.aum-dialog :disabled { cursor: default; opacity: .55; }
+.aum-dialog dl { display: grid; gap: 9px; margin: 8px 0 0; }
+.aum-dialog dl > div { display: flex; gap: 9px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.aum-dialog dt { color: var(--aum-muted); font-size: .75rem; }
+.aum-dialog dd { margin: 2px 0 0; font-size: .8125rem; font-weight: 600; }
+.aum-summary h3 { padding-bottom: 7px; border-bottom: 1px solid var(--aum-border); }
+.aum-accent { color: var(--aum-green); }
+.aum-dialog progress { display: block; width: 100%; height: 5px; appearance: none; border: 0; border-radius: 8px; overflow: hidden; background: #35353f; }
+.aum-dialog dd progress { width: min(110px, 100%); margin-top: 5px; }
+.aum-dialog progress::-webkit-progress-bar { background: #35353f; }
+.aum-dialog progress::-webkit-progress-value { background: #22c55e; }
+.aum-dialog progress::-moz-progress-bar { background: #22c55e; }
+.admin-ops .aum-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid #303038; border-radius: 8px; background: var(--aum-panel); color: #fafafa; font: inherit; font-size: .8125rem; text-decoration: none; cursor: pointer; }
+.admin-ops .aum-button:hover:not(:disabled) { background: #1b1b21; }
+.admin-ops .aum-primary { background: var(--aum-green); border-color: var(--aum-green); color: #060608; font-weight: 650; }
+.admin-ops .aum-primary:hover:not(:disabled) { background: #4ade80; }
+.admin-ops .aum-danger { color: #f87171; border-color: #612831; }
+.admin-ops .aum-risk { border-color: #612831; }
+.aum-action { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding-top: 9px; border-top: 1px solid var(--aum-border); }
+.aum-action > div { flex: 1 1 170px; }
+.aum-action strong { font-size: .875rem; }
+.aum-action > svg { color: var(--aum-muted); }
+.aum-switch-button, .admin-ops .aum-switch-label input { appearance: none; width: 38px; height: 22px; padding: 2px; margin: 0; border: 1px solid #393942; background: #282830; border-radius: 20px; cursor: pointer; }
+.aum-switch-button::before, .aum-switch-label input::before { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: #e4e4e7; }
+.aum-switch-button[aria-checked="true"], .aum-switch-label input:checked { background: #176433; border-color: #22c55e; }
+.aum-switch-button[aria-checked="true"]::before, .aum-switch-label input:checked::before { transform: translateX(16px); }
+.aum-switch-button:focus-visible { outline: 2px solid var(--aum-green); outline-offset: 2px; }
+.aum-dialog .aum-switch-label { display: flex; justify-content: space-between; align-items: center; }
+.aum-account-list { list-style: none; margin: 0; padding: 0; }
+.aum-account-list li { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-top: 1px solid var(--aum-border); }
+.aum-account-list .aum-avatar { width: 34px; height: 34px; }
+.admin-ops .aum-feedback { padding: 6px clamp(14px, 2.5vw, 24px) 0; }
+.admin-ops .aum-feedback[data-error] { color: #fca5a5; }
+.admin-ops > .aum-confirm { width: min(440px, 90vw); padding: 18px; }
+.aum-confirm p { margin: 8px 0 16px; }
+.aum-confirm .aum-actions { justify-content: flex-end; }
+@media (min-width: 720px) {
+  .aum-general { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+  .aum-plan-grid, .aum-general .aum-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

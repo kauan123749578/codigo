@@ -1,0 +1,20 @@
+<section class="aum-card aum-stack" aria-label="Contas vinculadas">
+  <h3>Contas Instagram</h3>
+  <p>{{ ig_count }} conectadas · {{ limit if limit is not none else 'Ilimitado' }} de limite{% if limit is not none %} · {{ [limit - ig_count, 0]|max }} vagas disponíveis{% endif %}</p>
+  {% if limit %}<progress value="{{ [ig_count, limit]|min }}" max="{{ limit }}" aria-label="Uso do limite de contas"></progress>{% endif %}
+  {% if accounts %}
+  <ul class="aum-account-list">
+    {% for account in accounts %}
+    <li>
+      {% if account.profile_pic_url and account.profile_pic_url.lower().startswith(('https://', 'http://')) %}
+      <img class="aum-avatar" src="{{ account.profile_pic_url }}" loading="lazy" alt="" referrerpolicy="no-referrer" width="34" height="34">
+      {% else %}<span class="aum-avatar" aria-hidden="true">{{ account.username[0]|upper }}</span>{% endif %}
+      <div><strong>@{{ account.username }}</strong><p>{{ status_label(account.status) }} · {{ account.created_at | localtime('%d/%m/%Y') }}{% if account.followers_count is not none %} · {{ format_count(account.followers_count) }} seguidores{% endif %}</p></div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Nenhuma conta Instagram conectada</p>
+  {% endif %}
+  <a class="aum-button" href="/admin/users/{{ target.id }}/accounts">Ver contas da API oficial e opções de repasse <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+</section>
