@@ -931,3 +931,35 @@ textarea {
     display: none !important;
   }
 }
+
+/* Login: órbita dos ícones (CSS é o fallback; com JS o ângulo vem do relógio) */
+.mf-orbit {
+  transform-origin: center;
+  animation: mfOrbit 70s linear infinite;
+}
+.mf-orbit-icon {
+  transform-origin: center;
+  animation: mfOrbit 70s linear infinite reverse;
+}
+.mf-orbit[data-js],
+.mf-orbit[data-js] .mf-orbit-icon {
+  animation: none;
+}
+.mf-star-glow {
+  animation: mfStarGlow 4.5s ease-in-out infinite;
+}
+@keyframes mfOrbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mfStarGlow {
+  50% {
+    opacity: 0.82;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-star-glow {
+    animation: none;
+  }
+}

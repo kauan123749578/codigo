@@ -1,142 +1,112 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { Inter } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AuthStar } from "@/components/auth-star";
+import { AuthDust, AuthOrbit, AuthParticleStar } from "@/components/auth-orbit";
 
-const AuthDust = dynamic(
-  () => import("@/components/auth-orbit").then((m) => m.AuthDust),
-  { ssr: false }
-);
-const AuthOrbit = dynamic(
-  () => import("@/components/auth-orbit").then((m) => m.AuthOrbit),
-  { ssr: false }
-);
-const AuthFloatingBrands = dynamic(
-  () =>
-    import("@/components/auth-floating-brands").then((m) => m.AuthFloatingBrands),
-  { ssr: false }
-);
+const inter = Inter({ subsets: ["latin"], display: "swap" });
+const wide = { fontFamily: "var(--font-syne), sans-serif" };
+
+/** Preenchimento pontilhado do destaque, na mesma textura da estrela. */
+const halftone = {
+  color: "transparent",
+  backgroundImage:
+    "radial-gradient(circle, #f4f4f5 1px, transparent 1.35px), linear-gradient(180deg, rgba(212,212,216,0.5), rgba(161,161,170,0.22))",
+  backgroundSize: "3px 3px, 100% 100%",
+  WebkitBackgroundClip: "text",
+  backgroundClip: "text",
+};
 
 export function AuthShell({
   title,
   subtitle,
   children,
   footer,
-  tagline = (
-    <>
-      Códigos no
-      <br />
-      fluxo.
-    </>
-  ),
+  tagline = "Código no",
+  highlight = "seu fluxo",
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   footer: ReactNode;
-  tagline?: ReactNode;
+  tagline?: string;
+  highlight?: string;
 }) {
   return (
-    <div className="relative flex min-h-screen min-h-dvh w-full flex-col overflow-hidden bg-black lg:flex-row">
-      {/* Visual — topo no mobile, esquerda no desktop */}
-      <section className="relative flex min-h-[260px] h-[36dvh] w-full shrink-0 flex-col justify-between overflow-hidden px-5 py-[22px] sm:px-6 lg:h-auto lg:min-h-screen lg:w-[52%] lg:px-10 lg:py-10 xl:w-[54%] xl:px-14">
-        <div className="pointer-events-none absolute inset-0" aria-hidden>
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "radial-gradient(circle at 50% 42%, rgba(255,255,255,0.09) 0%, transparent 42%), radial-gradient(ellipse 70% 55% at 48% 42%, rgba(255,255,255,0.05) 0%, transparent 58%), linear-gradient(165deg, #050505 0%, #000 48%, #080808 100%)",
-            }}
-          />
-          <div
-            className="absolute inset-0 opacity-[0.12] lg:opacity-[0.18]"
-            style={{
-              backgroundImage:
-                "linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)",
-              backgroundSize: "64px 64px",
-              maskImage:
-                "radial-gradient(ellipse 65% 55% at 50% 42%, black 10%, transparent 72%)",
-              transform: "perspective(900px) rotateX(58deg) scale(1.35)",
-              transformOrigin: "50% 40%",
-            }}
-          />
-          <div className="absolute left-1/2 top-[46%] h-[min(68vw,280px)] w-[min(68vw,280px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/[0.06] mf-login-ring lg:top-[42%] lg:h-[min(88%,620px)] lg:w-[min(88%,620px)]" />
-          <div className="absolute left-1/2 top-[46%] h-[min(45vw,180px)] w-[min(45vw,180px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/[0.08] mf-login-ring-delay lg:top-[42%] lg:h-[min(58%,400px)] lg:w-[min(58%,400px)]" />
-          <div
-            className="absolute left-1/2 top-[46%] z-[1] h-[min(68vw,280px)] w-[min(68vw,280px)] -translate-x-1/2 -translate-y-1/2 rounded-full mf-login-aura lg:top-[42%] lg:h-[min(78%,560px)] lg:w-[min(78%,560px)]"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.06) 28%, rgba(255,255,255,0.02) 48%, transparent 70%)",
-            }}
-          />
-          <div
-            className="absolute inset-0 z-[2]"
-            style={{
-              background:
-                "radial-gradient(ellipse 75% 70% at 50% 42%, transparent 35%, rgba(0,0,0,0.55) 100%), linear-gradient(180deg, rgba(0,0,0,0.35) 0%, transparent 18%, transparent 72%, rgba(0,0,0,0.55) 100%)",
-            }}
-          />
-          <AuthDust />
-        </div>
+    <div
+      className={`${inter.className} relative flex min-h-dvh w-full flex-col overflow-x-hidden bg-[#060608] lg:flex-row`}
+    >
+      <section className="relative flex h-[46dvh] min-h-[330px] w-full shrink-0 flex-col overflow-hidden px-6 py-5 lg:sticky lg:top-0 lg:h-dvh lg:min-h-[560px] lg:w-[55%] lg:self-start lg:py-9 lg:pl-11 lg:pr-[6vw]">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_48%_40%,rgba(255,255,255,0.07),transparent_55%)]"
+          aria-hidden
+        />
+        <AuthDust />
 
-        <div className="relative z-10 flex items-center gap-3">
-          <AuthStar size={22} className="drop-shadow-[0_0_10px_rgba(255,255,255,0.35)]" />
-          <span
-            className="text-base font-extrabold tracking-[0.06em] text-[#f0f0f0] drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]"
-            style={{ fontFamily: "var(--font-orbitron), sans-serif" }}
-          >
+        <div className="relative z-10 flex items-center gap-2.5 text-white">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
+            <path fill="currentColor" d="M12 0c1.1 7 5 10.9 12 12-7 1.1-10.9 5-12 12-1.1-7-5-10.9-12-12C7 10.9 10.9 7 12 0Z" />
+          </svg>
+          <span className="text-[1.05rem] font-bold tracking-wide" style={wide}>
             ZayonOTP
           </span>
         </div>
 
-        <div className="pointer-events-none absolute left-1/2 top-[46%] z-[3] grid h-[min(68vw,280px)] w-[min(68vw,280px)] -translate-x-1/2 -translate-y-1/2 place-items-center drop-shadow-[0_0_28px_rgba(255,255,255,0.08)] lg:top-[42%] lg:h-[min(70%,500px)] lg:w-[min(70%,500px)]">
-          <AuthOrbit />
+        {/* palco quadrado: tudo dentro é proporcional, sem distorcer */}
+        <div className="relative z-10 min-h-0 flex-1 [container-type:size]">
+          <div className="absolute left-1/2 top-1/2 aspect-square w-[min(88cqw,88cqh)] -translate-x-1/2 -translate-y-1/2">
+            <div className="absolute inset-0 rounded-full border border-white/[0.09]" aria-hidden />
+            <div className="absolute inset-[23%] rounded-full border border-white/[0.11]" aria-hidden />
+            <AuthParticleStar className="mf-star-glow absolute left-[12%] top-[12%] h-[76%] w-[76%]" />
+            <AuthOrbit />
+          </div>
         </div>
 
-        {/* acima da estrela pra aparecer no mobile também */}
-        <AuthFloatingBrands />
-
-        <h1
-          className="relative z-10 mf-login-fade max-w-[12ch] text-[clamp(1.65rem,7vw,2.15rem)] font-extrabold leading-[0.98] tracking-tight lg:max-w-[12ch] lg:text-[clamp(2.35rem,4.8vw,3.9rem)]"
-          style={{
-            fontFamily: "var(--font-syne), sans-serif",
-            letterSpacing: "-0.045em",
-            color: "transparent",
-            backgroundImage:
-              "radial-gradient(circle, #f2f2f2 0.85px, transparent 0.95px)",
-            backgroundSize: "3px 3px",
-            backgroundColor: "#6e6e6e",
-            WebkitBackgroundClip: "text",
-            backgroundClip: "text",
-          }}
-        >
-          {tagline}
-        </h1>
+        <div className="relative z-10 mf-login-fade">
+          <h1
+            className="text-[clamp(1.6rem,min(4.4vw,7vh),4.25rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-white"
+            style={wide}
+          >
+            <span className="block">{tagline}</span>
+            <span className="block pb-[0.08em]" style={halftone}>
+              {highlight}
+            </span>
+          </h1>
+          <p className="mt-2 text-[10px] font-medium tracking-[0.24em] text-[#9A9AA3] lg:mt-4 lg:text-xs">
+            RÁPIDO&ensp;•&ensp;SEGURO&ensp;•&ensp;SEM COMPLICAÇÃO
+          </p>
+        </div>
       </section>
 
-      {/* Formulário — sheet branco embaixo no mobile */}
-      <section className="relative flex w-full flex-1 flex-col items-stretch justify-start border-t border-zinc-200 bg-white px-[22px] pb-12 pt-8 sm:px-8 lg:min-h-screen lg:w-[48%] lg:items-center lg:justify-center lg:border-t-0 lg:px-14 lg:py-10 xl:w-[46%] xl:px-20">
-        <div className="relative mx-auto w-full max-w-[400px]">
+      <section className="relative flex w-full flex-1 flex-col items-center bg-white px-6 pb-12 pt-8 selection:bg-[#0A0A0C] selection:text-white lg:min-h-dvh lg:w-[45%] lg:justify-center lg:px-14 lg:py-10">
+        {/* borda curva que avança sobre o painel preto */}
+        <svg
+          className="pointer-events-none absolute inset-y-0 right-full hidden h-full w-[5.5vw] translate-x-px text-white lg:block"
+          viewBox="0 0 62 660"
+          preserveAspectRatio="none"
+          aria-hidden
+        >
+          <path
+            fill="currentColor"
+            d="M28 0C45 60 58 120 58 190C58 300 4 400 4 510C4 570 13 620 20 660H62V0Z"
+          />
+        </svg>
+
+        <div className="w-full max-w-[380px]">
           <h2
-            className="mf-login-fade text-[2.15rem] font-extrabold tracking-tight text-[#0a0a0a] sm:text-[2.35rem] lg:text-[2.5rem]"
-            style={{ fontFamily: "var(--font-syne), sans-serif" }}
+            className="mf-login-fade text-[2.25rem] font-extrabold tracking-tight text-[#0A0A0C] lg:text-[2.6rem]"
+            style={wide}
           >
             {title}
           </h2>
-          <p
-            className="mf-login-fade mt-2 text-[0.98rem] text-[#6b6b73]"
-            style={{ animationDelay: "50ms" }}
-          >
+          <p className="mf-login-fade mt-2 text-[0.95rem] text-[#52525B]" style={{ animationDelay: "50ms" }}>
             {subtitle}
           </p>
-
-          <div className="mf-login-fade mt-7 lg:mt-8" style={{ animationDelay: "100ms" }}>
+          <div className="mf-login-fade mt-8" style={{ animationDelay: "100ms" }}>
             {children}
           </div>
-
-          <div className="mf-login-fade mt-7 lg:mt-8" style={{ animationDelay: "140ms" }}>
+          <div className="mf-login-fade mt-8" style={{ animationDelay: "140ms" }}>
             {footer}
           </div>
         </div>
@@ -145,26 +115,50 @@ export function AuthShell({
   );
 }
 
+const fieldIcons = {
+  mail: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm-.5 1.5L12 13l8.500-6.500",
+  lock: "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm2 0V7.500a4 4 0 0 1 8 0V11",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7.500 8c.8-3.500 3.800-5 7.500-5s6.700 1.500 7.500 5",
+};
+
 export function AuthField({
   label,
   hint,
+  icon,
   children,
 }: {
   label: string;
   hint?: string;
+  icon?: keyof typeof fieldIcons;
   children: ReactNode;
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-semibold text-[#111]">{label}</label>
-      {children}
+      <label className="mb-1.5 block text-sm font-semibold text-[#1F2937]">{label}</label>
+      <div className={`relative ${icon ? "[&_input]:pl-11" : ""}`}>
+        {children}
+        {icon ? (
+          <svg
+            className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#6B7280]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d={fieldIcons[icon]} />
+          </svg>
+        ) : null}
+      </div>
       {hint ? <p className="mt-1.5 text-[11px] text-zinc-500">{hint}</p> : null}
     </div>
   );
 }
 
 export const authInputClassName =
-  "h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-[15px] text-[#111] outline-none transition placeholder:text-zinc-400 focus:border-zinc-900 focus:shadow-[0_0_0_3px_rgba(24,24,27,0.08)]";
+  "h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-[15px] text-[#0A0A0C] outline-none transition placeholder:text-zinc-400 focus:border-zinc-900 focus:shadow-[0_0_0_3px_rgba(24,24,27,0.08)] autofill:shadow-[inset_0_0_0_40px_#fff]";
 
 export function AuthPrimaryButton({
   loading,
@@ -177,7 +171,7 @@ export function AuthPrimaryButton({
     <button
       type="submit"
       disabled={loading}
-      className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0a0a0a] text-[0.98rem] font-semibold text-white transition hover:bg-[#18181b] hover:shadow-[0_10px_28px_rgba(0,0,0,0.18)] disabled:opacity-60"
+      className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0C] text-[0.98rem] font-semibold text-white transition hover:bg-[#18181b] hover:shadow-[0_10px_28px_rgba(0,0,0,0.18)] disabled:opacity-60"
     >
       {children}
     </button>

@@ -45,13 +45,6 @@ export default function RegisterPage() {
     <AuthShell
       title="Criar conta"
       subtitle="Comece a comprar códigos em minutos."
-      tagline={
-        <>
-          Código no
-          <br />
-          seu fluxo
-        </>
-      }
       footer={
         <AuthLinks
           leftHref="/login"
@@ -61,7 +54,7 @@ export default function RegisterPage() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <AuthField label="Nome">
+        <AuthField label="Nome" icon="user">
           <input
             className={authInputClassName}
             value={name}
@@ -73,7 +66,7 @@ export default function RegisterPage() {
           />
         </AuthField>
 
-        <AuthField label="E-mail">
+        <AuthField label="E-mail" icon="mail">
           <input
             className={authInputClassName}
             type="email"
@@ -85,7 +78,7 @@ export default function RegisterPage() {
           />
         </AuthField>
 
-        <AuthField label="Senha">
+        <AuthField label="Senha" icon="lock">
           <div className="relative">
             <input
               className={`${authInputClassName} pr-20`}

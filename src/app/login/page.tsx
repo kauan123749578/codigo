@@ -47,19 +47,12 @@ function LoginForm() {
     <AuthShell
       title="Entrar"
       subtitle="Acesse sua conta para continuar."
-      tagline={
-        <>
-          Código no
-          <br />
-          seu fluxo
-        </>
-      }
       footer={
         <AuthLinks leftHref="/register" leftLabel="Crie sua conta" />
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <AuthField label="E-mail">
+        <AuthField label="E-mail" icon="mail">
           <input
             className={authInputClassName}
             type="email"
@@ -72,7 +65,7 @@ function LoginForm() {
           />
         </AuthField>
 
-        <AuthField label="Senha">
+        <AuthField label="Senha" icon="lock">
           <div className="relative">
             <input
               className={`${authInputClassName} pr-20`}
