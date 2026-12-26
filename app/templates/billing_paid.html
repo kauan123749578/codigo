@@ -50,7 +50,20 @@
       <h1 class="ok">Pagamento confirmado</h1>
       {% if extra_purchase %}
       <p>As contas extras já foram liberadas no seu plano. Você pode conectar mais contas agora.</p>
+      {% if extra_receipt %}
+      <dl style="font-variant-numeric:tabular-nums">
+        <dt>Valor pago via PIX</dt>
+        <dd>R$ {{ "%.2f"|format(extra_receipt.amount|float)|replace(".", ",") }}</dd>
+        {% if extra_receipt.paid_at %}
+        <dt>Data da confirmação</dt>
+        <dd>{{ extra_receipt.paid_at.strftime('%d/%m/%Y') }}</dd>
+        {% endif %}
+        <dt>Referência da recarga</dt>
+        <dd style="overflow-wrap:anywhere">{{ extra_receipt.external_id }}</dd>
+      </dl>
+      {% endif %}
       <a class="btn" href="/accounts">Adicionar conta</a>
+      <a class="btn btn-ghost" href="/billing/contas-extras">Voltar a Contas extras</a>
       {% else %}
       <p>Seu plano já está ativo. Entre no painel para continuar.</p>
       <a class="btn" href="/dashboard">Abrir painel</a>

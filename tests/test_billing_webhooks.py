@@ -221,6 +221,44 @@ def test_wiinpay_valid_webhook_activates_once(client, monkeypatch):
     assert user.extra_accounts == 2
 
 
+def test_extras_history_lists_only_confirmed_orders_of_current_user(client):
+    client.cookies.clear()
+    with SessionLocal() as db:
+        buyer = _user(db, "extras_history_buyer")
+        other = _user(db, "extras_history_other")
+        own_paid = _payment(db, buyer, external_id="extras-history-paid", tx_id="history-paid")
+        _payment(db, buyer, external_id="extras-history-pending", tx_id="history-pending")
+        other_paid = _payment(db, other, external_id="extras-history-other", tx_id="history-other")
+        own_paid.paid = other_paid.paid = True
+        buyer.extra_accounts = 2
+        db.commit()
+
+    login_page = client.get("/login", follow_redirects=False)
+    login = client.post(
+        "/login",
+        data={
+            "username": "extras_history_buyer",
+            "password": "pytest-pass",
+            "csrf_token": _csrf_token(login_page.text),
+        },
+        follow_redirects=False,
+    )
+    assert login.status_code == 303
+
+    page = client.get("/billing/contas-extras", follow_redirects=False)
+    assert page.status_code == 200
+    assert 'name="qty"' in page.text
+    assert "R$ 5,00" in page.text
+    assert "/billing/paid?ext=extras-history-paid" in page.text
+    assert "extras-history-pending" not in page.text
+    assert "extras-history-other" not in page.text
+
+    receipt = client.get("/billing/paid?ext=extras-history-paid")
+    assert "R$ 10,00" in receipt.text
+    assert "Referência da recarga" in receipt.text
+    client.cookies.clear()
+
+
 def test_wiinpay_concurrent_webhooks_add_extras_once(client, monkeypatch):
     monkeypatch.setattr(settings, "wiinpay_webhook_token", "")
     db = SessionLocal()

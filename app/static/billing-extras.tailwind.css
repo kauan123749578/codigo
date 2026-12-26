@@ -1,0 +1,121 @@
+﻿/* Build: npx tailwindcss@3.4.17 -i app/static/billing-extras.tailwind.css -o app/static/billing-extras.css --minify --content app/templates/billing_extras.html */
+body.premium-app:has(.billing-extras) { background: #060608 !important; }
+body.premium-app:has(.billing-extras) .shark-content {
+  @apply min-w-0 overflow-x-hidden;
+  background: #060608;
+}
+@media (min-width: 769px) {
+  body.premium-app:has(.billing-extras) .shark-content { padding-bottom: 0; }
+}
+body.premium-app:has(.billing-extras) .sidebar {
+  background: #09090c;
+  border-right: 1px solid #1c1c24;
+}
+body.premium-app:has(.billing-extras) .topbar {
+  background: #060608;
+  border-bottom: 1px solid #1c1c24;
+}
+body.premium-app:has(.billing-extras) .vz-greeting-date { text-transform: uppercase; }
+body:has(.billing-extras) .sidebar a[data-nav="/billing/contas-extras"] {
+  box-shadow: inset -2px 0 #22c55e;
+}
+body:has(.billing-extras) a[data-nav="/billing/contas-extras"] .lucide { color: #22c55e; }
+
+.billing-extras {
+  @apply w-full min-w-0 overflow-x-hidden tabular-nums;
+  --bx-border: #1c1c24;
+  --bx-muted: #a1a1aa;
+  --bx-inset: #141419;
+  color: #f4f4f5;
+  font-family: Inter, "SF Pro Display", system-ui, sans-serif;
+}
+.billing-extras :is(h1, h2, h3, p, dt, dd) { margin: 0; }
+.billing-extras p { color: var(--bx-muted); font-size: .8125rem; line-height: 1.55; }
+.billing-extras .bx-title { @apply mb-5; }
+.billing-extras h1 { @apply mb-1 flex items-center gap-2 text-2xl font-semibold; }
+.bx-title svg { @apply h-5 w-5; color: #22c55e; }
+.billing-extras h2 { @apply mb-1 text-base font-semibold; }
+.billing-extras h3 { @apply mb-3 text-sm font-semibold; }
+.bx-kpis { @apply m-0 mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3; }
+.bx-grid { @apply grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]; }
+.bx-card {
+  @apply min-w-0 rounded-xl p-4 sm:p-5;
+  background: #0c0c0f;
+  border: 1px solid var(--bx-border);
+}
+.bx-kpis dt { @apply flex items-center justify-between gap-2 text-xs uppercase; color: var(--bx-muted); }
+.bx-kpis svg { @apply h-4 w-4 shrink-0; }
+.bx-kpis dd:first-of-type { @apply mt-1 break-words text-xl font-semibold; }
+.bx-kpis dd:last-of-type { @apply mt-1 text-xs; color: var(--bx-muted); }
+.bx-shortcuts { @apply mb-4 mt-5 flex flex-wrap gap-2; }
+.bx-shortcuts button, .bx-stepper button {
+  @apply cursor-pointer text-sm font-medium;
+  border: 1px solid var(--bx-border);
+  color: inherit;
+  background: transparent;
+  font-family: inherit;
+}
+.bx-shortcuts button { @apply rounded-full px-3 py-1; }
+.bx-shortcuts button:hover, .bx-stepper button:hover:not(:disabled) { background: #232329; }
+.bx-form label { @apply text-sm; color: var(--bx-muted); }
+.bx-stepper {
+  @apply mt-2 flex items-center gap-2 rounded-lg p-2;
+  background: var(--bx-inset);
+  border: 1px solid var(--bx-border);
+}
+.bx-stepper button { @apply h-9 w-9 shrink-0 rounded-lg; border-color: #303038; }
+.bx-stepper button:disabled { @apply cursor-default opacity-40; }
+.bx-stepper input {
+  @apply min-w-0 flex-1 border-0 bg-transparent text-center text-lg font-semibold tabular-nums;
+  appearance: textfield;
+  color: inherit;
+  font-family: inherit;
+}
+.bx-stepper input::-webkit-inner-spin-button, .bx-stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.bx-summary {
+  @apply my-4 rounded-lg px-3 text-sm;
+  border: 1px solid var(--bx-border);
+  background: var(--bx-inset);
+}
+.bx-summary > div { @apply flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3; }
+.bx-summary > div + div { border-top: 1px solid var(--bx-border); }
+.billing-extras .bx-button {
+  @apply flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-0 px-3 py-3 text-sm font-semibold no-underline;
+  background: #fff;
+  color: #060608;
+  font-family: inherit;
+}
+.billing-extras .bx-button:hover { background: #e4e4e7; }
+.bx-button svg { @apply h-4 w-4 shrink-0; }
+.billing-extras .bx-note { @apply mt-2 text-center text-xs; }
+.billing-extras .bx-state { @apply my-4; }
+.bx-steps { @apply my-5 grid list-none gap-3 p-0; }
+.bx-steps li { @apply flex items-start gap-3 text-sm; }
+.bx-steps strong, .bx-history strong { @apply font-semibold; }
+.bx-steps li > span {
+  @apply grid h-7 w-7 shrink-0 place-items-center rounded-md text-xs;
+  border: 1px solid var(--bx-border);
+  background: var(--bx-inset);
+}
+.bx-history { @apply pt-4; border-top: 1px solid var(--bx-border); }
+.bx-empty {
+  @apply grid justify-items-center gap-1 rounded-lg px-3 py-5 text-center text-sm;
+  border: 1px dashed #303038;
+  background: var(--bx-inset);
+}
+.bx-empty svg { @apply mb-1 h-5 w-5; color: var(--bx-muted); }
+.bx-history ul { @apply m-0 grid list-none gap-2 p-0; }
+.bx-history a {
+  @apply flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm no-underline;
+  color: inherit;
+  background: var(--bx-inset);
+  border: 1px solid var(--bx-border);
+}
+.bx-history a:hover { border-color: #62626c; }
+.bx-history a span { @apply block text-xs; color: var(--bx-muted); }
+.billing-extras footer {
+  @apply mt-5 py-4 text-center text-xs;
+  color: var(--bx-muted);
+  border-top: 1px solid var(--bx-border);
+}
+.billing-extras :is(button, a, input):focus-visible { outline: 2px solid #f4f4f5; outline-offset: 2px; }

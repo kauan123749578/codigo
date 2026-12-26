@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select, update
 from sqlalchemy.orm import Session
 
 from app.billing import syncpay, tichupay, wiinpay
@@ -299,14 +299,18 @@ def _activate_payment(db: Session, payment: PlanPayment) -> None:
     payment.paid = True
     payment.status = "paid"
     payment.paid_at = dt.datetime.now(dt.timezone.utc)
-    user = db.get(User, payment.user_id)
-    if user:
-        qty = extra_qty_from_plan_id(payment.plan_id)
-        if qty is not None and (payment.cycle or "") == EXTRA_CYCLE:
-            user.extra_accounts = int(getattr(user, "extra_accounts", 0) or 0) + qty
-        else:
+    qty = extra_qty_from_plan_id(payment.plan_id)
+    if qty is not None and payment.cycle == EXTRA_CYCLE:
+        db.execute(
+            update(User)
+            .where(User.id == payment.user_id)
+            .values(extra_accounts=func.coalesce(User.extra_accounts, 0) + qty)
+        )
+    else:
+        user = db.get(User, payment.user_id)
+        if user:
             _apply_plan(user, payment.plan_id, payment.cycle)
-        db.add(user)
+            db.add(user)
     db.add(payment)
 
 
@@ -1102,6 +1106,7 @@ def billing_paid_page(
             "email_hint": email_hint,
             "plan_id": payment.plan_id if payment else "",
             "extra_purchase": bool(payment and extra_qty_from_plan_id(payment.plan_id)),
+            "extra_receipt": payment if allowed and payment and payment.paid and payment.cycle == EXTRA_CYCLE else None,
             "external_id": external_id,
         },
     )
@@ -1113,8 +1118,6 @@ def extras_page(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    from sqlalchemy import func
-
     from app.utils.account_health import VISIBLE_ACCOUNT_STATUSES
     from app.utils.account_limits import account_limit_label, resolve_account_limit
     from models.models import InstagramAccount
@@ -1132,6 +1135,17 @@ def extras_page(
     limit = resolve_account_limit(user)
     unit = extra_account_unit_price(getattr(user, "plan_id", None))
     unlimited = bool(getattr(user, "is_owner", False) or getattr(user, "is_admin", False))
+    gateway_ok = _pix_configured()
+    recargas = db.scalars(
+        select(PlanPayment)
+        .where(
+            PlanPayment.user_id == user.id,
+            PlanPayment.cycle == EXTRA_CYCLE,
+            PlanPayment.paid.is_(True),
+        )
+        .order_by(PlanPayment.paid_at.desc().nulls_last(), PlanPayment.id.desc())
+        .limit(10)
+    ).all()
     return templates.TemplateResponse(
         "billing_extras.html",
         {
@@ -1140,13 +1154,16 @@ def extras_page(
             "csrf_token": request.session.get("csrf_token", ""),
             "ig_count": int(ig_count),
             "account_limit_label": account_limit_label(limit),
+            "remaining": max(0, limit - ig_count) if limit is not None else None,
+            "recargas": [(payment, extra_qty_from_plan_id(payment.plan_id)) for payment in recargas],
             "extra_accounts": int(getattr(user, "extra_accounts", 0) or 0),
             "unit_price": unit,
             "unlimited": unlimited,
             "can_buy": (not unlimited) and unit is not None,
             "qty_max": EXTRA_QTY_MAX,
             "error": request.query_params.get("error") or "",
-            "gateway_ok": _pix_configured(),
+            "gateway_ok": gateway_ok,
+            "whatsapp_checkout": not gateway_ok and settings.checkout_via_whatsapp,
         },
     )
 
@@ -1172,13 +1189,13 @@ async def extras_create(
         return RedirectResponse("/billing/contas-extras?error=plan", status_code=303)
     amount = round(float(unit) * qty, 2)
     plan_id = f"extra-{qty}"
-    valor = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    wa = _whatsapp_checkout(
-        f"Oi! Quero comprar {qty} conta(s) extra(s) no ZayonFlow - R$ {valor}. Como faço o pagamento?"
-    )
-    if wa is not None:
-        return wa
     if not _pix_configured():
+        valor = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        wa = _whatsapp_checkout(
+            f"Oi! Quero comprar {qty} conta(s) extra(s) no ZayonFlow - R$ {valor}. Como faço o pagamento?"
+        )
+        if wa is not None:
+            return wa
         return RedirectResponse(
             f"/billing/checkout?ext=demo-extra-{qty}",
             status_code=303,

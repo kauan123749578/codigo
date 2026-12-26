@@ -1,55 +1,114 @@
 {% extends "base.html" %}
 {% block title %}Contas extras{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/billing-extras.css?v=1">
+{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h2><i data-lucide="plus-circle" class="inline-icon"></i> Contas extras</h2>
-  <p class="muted page-header-sub">Compre mais contas no seu plano. O PIX libera a quantidade automaticamente.</p>
-</div>
+{% macro money(value) -%}
+R$ {{ ("{:,.2f}".format(value|float)).replace(",", "_").replace(".", ",").replace("_", ".") }}
+{%- endmacro %}
+<div class="billing-extras">
+  <header class="bx-title">
+    <h1><i data-lucide="plus-circle" aria-hidden="true"></i> Contas extras</h1>
+    <p>Compre mais contas no seu plano. O PIX libera a quantidade automaticamente.</p>
+  </header>
 
-{% if error == 'qty' %}
-<div class="alert alert-error">Escolha uma quantidade entre 1 e {{ qty_max }}.</div>
-{% elif error == 'plan' %}
-<div class="alert alert-error">Contas extras valem nos planos Pro, Master e Creator.</div>
-{% elif error == 'unlimited' %}
-<div class="alert alert-error">Sua conta já tem contas ilimitadas.</div>
-{% elif error == 'pix' %}
-<div class="alert alert-error">Não foi possível gerar o PIX. Tente de novo em instantes.</div>
-{% endif %}
+  {% set errors = {
+    'qty': 'Escolha uma quantidade entre 1 e ' ~ qty_max ~ '.',
+    'plan': 'Contas extras estão disponíveis nos planos Pro, Master e Creator.',
+    'unlimited': 'Sua conta já tem vagas ilimitadas.',
+    'pix': 'Não foi possível gerar o PIX. Tente novamente em instantes.'
+  } %}
+  {% if error in errors %}<p class="alert alert-error" role="alert">{{ errors[error] }}</p>{% endif %}
 
-<section class="extras-card">
-  <div class="extras-stats">
-    <div>
-      <span>Contas conectadas</span>
-      <strong>{{ ig_count }} / {{ account_limit_label }}</strong>
+  <dl class="bx-kpis">
+    <div class="bx-card">
+      <dt>Contas conectadas <i data-lucide="users" aria-hidden="true"></i></dt>
+      <dd>{{ ig_count }} / {{ account_limit_label }}</dd>
+      <dd>{% if remaining is none %}Vagas ilimitadas{% elif remaining == 1 %}1 vaga disponível{% else %}{{ remaining }} vagas disponíveis{% endif %}</dd>
     </div>
-    <div>
-      <span>Extras já liberadas</span>
-      <strong>{{ extra_accounts }}</strong>
+    <div class="bx-card">
+      <dt>Extras já liberadas <i data-lucide="lock" aria-hidden="true"></i></dt>
+      <dd>{{ extra_accounts }}</dd>
+      <dd>Adicionais no plano</dd>
     </div>
-    <div>
-      <span>Preço por conta</span>
-      <strong>{% if unit_price is not none %}R$ {{ "%.2f"|format(unit_price) }}{% else %}—{% endif %}</strong>
+    <div class="bx-card">
+      <dt>Preço por conta <i data-lucide="tag" aria-hidden="true"></i></dt>
+      <dd>{{ money(unit_price) if unit_price is not none and not unlimited else "—" }}</dd>
+      <dd>Pagamento único · PIX</dd>
     </div>
+  </dl>
+
+  <div class="bx-grid">
+    <section class="bx-card" aria-labelledby="bx-checkout-title">
+      <h2 id="bx-checkout-title">Adicionar contas extras</h2>
+      <p>Selecione a quantidade de novas vagas que deseja liberar</p>
+      {% if unlimited %}
+      <p class="bx-state">Seu plano já tem vagas ilimitadas.</p>
+      {% elif not can_buy %}
+      <p class="bx-state">Assine Pro, Master ou Creator para comprar contas extras.</p>
+      <a class="bx-button" href="/planos">Ver planos</a>
+      {% else %}
+      <form class="bx-form" action="/billing/contas-extras" method="post"
+            data-unit-cents="{{ (unit_price * 100)|round|int }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="bx-shortcuts" aria-label="Atalhos de quantidade">
+          {% for shortcut in [1, 5, 10, 25, 50, 100] %}
+          <button type="button" data-qty="{{ shortcut }}" aria-label="Selecionar {{ shortcut }} {% if shortcut == 1 %}conta{% else %}contas{% endif %}">+{{ shortcut }}</button>
+          {% endfor %}
+        </div>
+        <label for="extras-qty">Quantidade de contas</label>
+        <div class="bx-stepper">
+          <button type="button" data-step="-1" aria-label="Diminuir quantidade" disabled>−</button>
+          <input id="extras-qty" name="qty" type="number" inputmode="numeric" min="1" max="{{ qty_max }}" step="1" value="1" required>
+          <button type="button" data-step="1" aria-label="Aumentar quantidade">+</button>
+        </div>
+        <div class="bx-summary" aria-live="polite">
+          <div><span><span data-extra-count>1 conta extra</span> × {{ money(unit_price) }}</span><span data-extra-total>{{ money(unit_price) }}</span></div>
+          <div><span>Total a pagar</span><strong data-extra-total>{{ money(unit_price) }}</strong></div>
+        </div>
+        <button type="submit" class="bx-button"><i data-lucide="{{ 'message-circle' if whatsapp_checkout else 'zap' }}" aria-hidden="true"></i> {{ 'Falar com o suporte' if whatsapp_checkout else 'Gerar PIX' }} · <span data-extra-total>{{ money(unit_price) }}</span></button>
+        <p class="bx-note">
+          {% if whatsapp_checkout %}O suporte orienta o pagamento neste ambiente.
+          {% elif not gateway_ok %}Checkout em modo demonstração. O PIX real está indisponível.
+          {% else %}Liberação imediata após a confirmação do pagamento via PIX.{% endif %}
+        </p>
+      </form>
+      {% endif %}
+    </section>
+
+    <section class="bx-card" aria-labelledby="bx-guide-title">
+      <h2 id="bx-guide-title">Como funciona &amp; Histórico</h2>
+      <p>Informações e comprovantes de recarga</p>
+      <ol class="bx-steps">
+        <li><span aria-hidden="true">1</span><div><strong>Escolha a quantidade</strong><p>Selecione quantas contas extras quer adicionar.</p></div></li>
+        <li><span aria-hidden="true">2</span><div><strong>Pague via PIX instantâneo</strong><p>Use o QR Code ou o código PIX copia e cola.</p></div></li>
+        <li><span aria-hidden="true">3</span><div><strong>Liberação automática no painel</strong><p>As vagas ficam disponíveis assim que o PIX for confirmado.</p></div></li>
+      </ol>
+      <div class="bx-history">
+        <h3>Últimas recargas</h3>
+        {% if recargas %}
+        <ul>
+          {% for payment, qty in recargas %}
+          <li><a href="/billing/paid?ext={{ payment.external_id|urlencode }}">
+            <div>
+              <strong>{% if qty == 1 %}1 conta extra{% elif qty %}{{ qty }} contas extras{% else %}Recarga PIX{% endif %}</strong>
+              <span>Comprovante{% if payment.paid_at %} · <time datetime="{{ payment.paid_at.isoformat() }}">{{ payment.paid_at.strftime('%d/%m/%Y') }}</time>{% endif %}</span>
+            </div>
+            <strong>{{ money(payment.amount) }}</strong>
+          </a></li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="bx-empty">
+          <i data-lucide="receipt-text" aria-hidden="true"></i>
+          <strong>Nenhuma compra avulsa realizada ainda</strong>
+          <p>Seu histórico de recargas PIX aparecerá aqui.</p>
+        </div>
+        {% endif %}
+      </div>
+    </section>
   </div>
-
-  {% if unlimited %}
-  <p class="muted">Dono e admin já têm contas ilimitadas. Não precisa comprar extras.</p>
-  {% elif not can_buy %}
-  <p class="muted">Assine Pro, Master ou Creator para comprar contas extras. Pro R$ 5,00 · Master R$ 3,50 · Creator R$ 2,65 por conta.</p>
-  <a class="btn" href="/planos">Ver planos</a>
-  {% else %}
-  <form method="post" action="/billing/contas-extras" class="extras-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="extras-qty">Quantidade de contas</label>
-    <input id="extras-qty" name="qty" type="number" min="1" max="{{ qty_max }}" value="1" required
-           data-unit="{{ unit_price }}"
-           oninput="(function(el){var q=parseInt(el.value,10)||0;var u=parseFloat(el.getAttribute('data-unit')||'0');var out=document.getElementById('extras-total');if(out){out.textContent=(q>0?(u*q).toFixed(2).replace('.',','):'0,00');}})(this)">
-    <p class="extras-total">Total: R$ <strong id="extras-total">{{ "%.2f"|format(unit_price)|replace('.', ',') }}</strong></p>
-    {% if not gateway_ok %}
-    <p class="muted">PIX ainda não está ativo neste ambiente. O checkout abre em modo demonstração e não libera contas.</p>
-    {% endif %}
-    <button type="submit" class="btn">Gerar PIX</button>
-  </form>
-  {% endif %}
-</section>
+  <footer>ZayonFlow v2.4.0 • Sistema de pagamentos integrado • Liberação automática via PIX</footer>
+</div>
 {% endblock %}
