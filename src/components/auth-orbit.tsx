@@ -1,22 +1,148 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import brandPaths from "@/lib/brand-paths.json";
 import { bindVisibilityRaf } from "@/lib/raf-visibility";
 
-const BRANDS = [
-  "telegram",
-  "facebook",
-  "whatsapp",
-  "discord",
-  "google",
-  "instagram",
-  "tiktok",
-  "x",
-] as const;
+type Dot = { x: number; y: number; base: number; r: number; phase: number };
+/** Estrela de 4 pontas côncavas + halftone — igual ao login Viralyze */
+function buildStarPath(cx: number, cy: number, size: number) {
+  const tip = size * 0.48;
+  const mid = size * 0.17;
+  const path = new Path2D();
+  path.moveTo(cx, cy - tip);
+  path.bezierCurveTo(cx + mid * 0.35, cy - mid, cx + mid, cy - mid * 0.35, cx + tip, cy);
+  path.bezierCurveTo(cx + mid, cy + mid * 0.35, cx + mid * 0.35, cy + mid, cx, cy + tip);
+  path.bezierCurveTo(cx - mid * 0.35, cy + mid, cx - mid, cy + mid * 0.35, cx - tip, cy);
+  path.bezierCurveTo(cx - mid, cy - mid * 0.35, cx - mid * 0.35, cy - mid, cx, cy - tip);
+  path.closePath();
+  return path;
+}
 
-/** radianos por segundo (uma volta a cada ~70s) */
-const ORBIT_SPEED = 0.09;
+export function AuthOrbit({ className = "" }: { className?: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
+
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    let W = 0;
+    let H = 0;
+    let t = 0;
+    let last = performance.now();
+    let dots: Dot[] = [];
+    let starPath: Path2D | null = null;
+
+    function rebuildDots() {
+      const cx = W * 0.5;
+      const cy = H * 0.5;
+      const size = Math.min(W, H) * 0.92;
+      starPath = buildStarPath(cx, cy, size);
+
+      // step maior = menos dots / menos CPU no mobile
+      const step = Math.min(W, H) < 320 ? 4.4 : 3.4;
+      const hit = document.createElement("canvas").getContext("2d");
+      dots = [];
+      if (!hit || !starPath) return;
+
+      for (let y = cy - size * 0.5; y <= cy + size * 0.5; y += step) {
+        for (let x = cx - size * 0.5; x <= cx + size * 0.5; x += step) {
+          const ox = ((Math.floor(y / step) % 2) * step) * 0.5;
+          const px = x + ox;
+          const py = y;
+          if (!hit.isPointInPath(starPath, px, py)) continue;
+
+          const nx = (px - cx) / (size * 0.5);
+          const ny = (py - cy) / (size * 0.5);
+          const lit = Math.max(0, -nx * 0.55 - ny * 0.75 + 0.35);
+          const edge =
+            1 -
+            Math.min(
+              1,
+              Math.hypot(nx, ny) * 0.55 + Math.abs(Math.abs(nx) - Math.abs(ny)) * 0.15
+            );
+
+          dots.push({
+            x: px,
+            y: py,
+            base: 0.22 + lit * 0.55 + edge * 0.2,
+            r: 0.75 + lit * 0.85,
+            phase: (px * 0.07 + py * 0.05) % (Math.PI * 2),
+          });
+        }
+      }
+    }
+
+    function resize() {
+      const stage = canvas!.parentElement;
+      const css = Math.max(240, Math.min(stage ? stage.clientWidth : 480, 480));
+      W = css;
+      H = css;
+      canvas!.style.width = `${css}px`;
+      canvas!.style.height = `${css}px`;
+      canvas!.width = Math.floor(css * dpr);
+      canvas!.height = Math.floor(css * dpr);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rebuildDots();
+    }
+
+    function draw(now: number) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (!reduce) t += dt;
+
+      const pulse = reduce ? 1 : 0.92 + 0.08 * Math.sin(t * 0.65);
+      ctx!.clearRect(0, 0, W, H);
+
+      const cx = W * 0.5;
+      const cy = H * 0.5;
+      const g = ctx!.createRadialGradient(cx, cy, 4, cx, cy, W * 0.48);
+      g.addColorStop(0, `rgba(255,255,255,${0.1 * pulse})`);
+      g.addColorStop(0.45, `rgba(255,255,255,${0.03 * pulse})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx!.fillStyle = g;
+      ctx!.fillRect(0, 0, W, H);
+
+      for (const d of dots) {
+        const shimmer = reduce ? 1 : 0.88 + 0.12 * Math.sin(t * 1.1 + d.phase);
+        const a = Math.min(1, d.base * pulse * shimmer);
+        ctx!.beginPath();
+        ctx!.fillStyle = `rgba(255,255,255,${a})`;
+        ctx!.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx!.fill();
+      }
+    }
+
+    const onResize = () => resize();
+    resize();
+    window.addEventListener("resize", onResize);
+
+    if (reduce) {
+      draw(performance.now());
+      return () => window.removeEventListener("resize", onResize);
+    }
+
+    const stop = bindVisibilityRaf({ tick: draw });
+    return () => {
+      stop();
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className={`block h-full w-full ${className}`}
+      width={640}
+      height={640}
+      aria-hidden
+    />
+  );
+}
+
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -26,125 +152,6 @@ function seeded(seed: number) {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-}
-
-/** Estrela de 4 pontas côncavas, malha de micropartículas. */
-export function AuthParticleStar({ className = "" }: { className?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-
-    function draw() {
-      const size = canvas!.clientWidth;
-      if (size < 2) return;
-      const dpr = pixelRatio();
-      canvas!.width = Math.round(size * dpr);
-      canvas!.height = Math.round(size * dpr);
-      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const c = size / 2;
-      const R = size / 2;
-      const a = R * 0.07;
-      const b = R * 0.42;
-      const star = new Path2D();
-      star.moveTo(c, c - R);
-      star.bezierCurveTo(c + a, c - b, c + b, c - a, c + R, c);
-      star.bezierCurveTo(c + b, c + a, c + a, c + b, c, c + R);
-      star.bezierCurveTo(c - a, c + b, c - b, c + a, c - R, c);
-      star.bezierCurveTo(c - b, c - a, c - a, c - b, c, c - R);
-
-      // isPointInPath recebe pixels do canvas, por isso o teste usa um canvas sem escala
-      const hit = document.createElement("canvas").getContext("2d");
-      if (!hit) return;
-      const rand = seeded(7);
-      const step = Math.max(2.1, size / 120);
-
-      ctx!.fillStyle = "#fff";
-      for (let row = 0, y = 0; y <= size; row++, y += step) {
-        for (let x = (row % 2) * step * 0.5; x <= size; x += step) {
-          if (!hit.isPointInPath(star, x, y)) continue;
-          const d = Math.min(1, Math.hypot(x - c, y - c) / R);
-          const core = Math.exp(-d * d * 7);
-          const tip = Math.max(0, (d - 0.55) / 0.45);
-          ctx!.globalAlpha = Math.min(1, (0.38 + core * 0.62 + tip * 0.45) * (0.7 + rand() * 0.45));
-          ctx!.beginPath();
-          ctx!.arc(x, y, step * (0.31 + core * 0.13 + tip * 0.06), 0, Math.PI * 2);
-          ctx!.fill();
-        }
-      }
-    }
-
-    const observer = new ResizeObserver(draw);
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, []);
-
-  return <canvas ref={ref} className={className} aria-hidden />;
-}
-
-/**
- * Ícones no anel externo. Sem JS, o CSS (.mf-orbit) faz o giro;
- * com JS, o ângulo vem do relógio, igual em 60, 120 ou 144Hz.
- * Gira em todos os aparelhos, mesmo com "reduzir movimento" ligado (decisão do dono).
- */
-export function AuthOrbit() {
-  const ringRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const ring = ringRef.current;
-    if (!ring) return;
-    const icons = Array.from(ring.querySelectorAll<HTMLElement>("[data-orbit-icon]"));
-
-    // continua de onde a animação CSS estava, para não dar salto
-    const matrix = new DOMMatrixReadOnly(getComputedStyle(ring).transform);
-    let angle = Math.atan2(matrix.b, matrix.a);
-    let last = performance.now();
-    ring.dataset.js = "true";
-
-    const stop = bindVisibilityRaf({
-      tick: (now) => {
-        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-        last = now;
-        angle = (angle + dt * ORBIT_SPEED) % (Math.PI * 2);
-        ring.style.transform = `rotate(${angle}rad)`;
-        for (const icon of icons) icon.style.transform = `rotate(${-angle}rad)`;
-      },
-    });
-    return () => {
-      stop();
-      delete ring.dataset.js;
-    };
-  }, []);
-
-  return (
-    <div ref={ringRef} className="mf-orbit absolute inset-0" aria-hidden>
-      {BRANDS.map((key, i) => {
-        const angle = ((i + 0.35) / BRANDS.length) * Math.PI * 2;
-        return (
-          <div
-            key={key}
-            className="absolute aspect-square w-[9.4%] -translate-x-1/2 -translate-y-1/2"
-            style={{
-              left: `${(50 + 50 * Math.cos(angle)).toFixed(3)}%`,
-              top: `${(50 + 50 * Math.sin(angle)).toFixed(3)}%`,
-            }}
-          >
-            <div
-              data-orbit-icon
-              className="mf-orbit-icon flex h-full w-full items-center justify-center rounded-full border border-white/20 bg-[#121216] shadow-[0_6px_20px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)]"
-            >
-              <svg width="50%" height="50%" viewBox="0 0 24 24">
-                <path fill="#f4f4f5" d={brandPaths[key]} />
-              </svg>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 /** Poeira estelar discreta no painel preto. */

@@ -1,9 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Inter } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AuthDust, AuthOrbit, AuthParticleStar } from "@/components/auth-orbit";
+import { AuthDust, AuthOrbit } from "@/components/auth-orbit";
+import { AuthStar } from "@/components/auth-star";
+
+const AuthFloatingBrands = dynamic(
+  () => import("@/components/auth-floating-brands").then((m) => m.AuthFloatingBrands),
+  { ssr: false }
+);
 
 const inter = Inter({ subsets: ["latin"], display: "swap" });
 const wide = { fontFamily: "var(--font-syne), sans-serif" };
@@ -44,11 +51,12 @@ export function AuthShell({
         />
         <AuthDust />
 
-        <div className="relative z-10 flex items-center gap-2.5 text-white">
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
-            <path fill="currentColor" d="M12 0c1.1 7 5 10.9 12 12-7 1.1-10.9 5-12 12-1.1-7-5-10.9-12-12C7 10.9 10.9 7 12 0Z" />
-          </svg>
-          <span className="text-[1.05rem] font-bold tracking-wide" style={wide}>
+        <div className="relative z-10 flex items-center gap-3">
+          <AuthStar size={22} className="drop-shadow-[0_0_10px_rgba(255,255,255,0.35)]" />
+          <span
+            className="text-base font-extrabold tracking-[0.06em] text-[#f0f0f0] drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]"
+            style={{ fontFamily: "var(--font-orbitron), sans-serif" }}
+          >
             ZayonOTP
           </span>
         </div>
@@ -58,9 +66,12 @@ export function AuthShell({
           <div className="absolute left-1/2 top-1/2 aspect-square w-[min(88cqw,88cqh)] -translate-x-1/2 -translate-y-1/2">
             <div className="absolute inset-0 rounded-full border border-white/[0.09]" aria-hidden />
             <div className="absolute inset-[23%] rounded-full border border-white/[0.11]" aria-hidden />
-            <AuthParticleStar className="mf-star-glow absolute left-[12%] top-[12%] h-[76%] w-[76%]" />
+          </div>
+          <div className="pointer-events-none absolute left-1/2 top-1/2 z-[3] grid aspect-square w-[min(80cqw,80cqh,480px)] -translate-x-1/2 -translate-y-1/2 place-items-center drop-shadow-[0_0_28px_rgba(255,255,255,0.08)]">
             <AuthOrbit />
           </div>
+          {/* os ícones alternam entre z atrás e à frente da estrela */}
+          <AuthFloatingBrands />
         </div>
 
         <div className="relative z-10 mf-login-fade">
