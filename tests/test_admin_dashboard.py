@@ -40,7 +40,8 @@ def test_admin_filters_and_demo_isolation():
         rank = _top_platform_players(db, start, end, db.get(User, owner_id))
         assert paid_id in {row["user_id"] for row in rank}
         demo_entry = next(row for row in rank if row["user_id"] == demo_id)
-        assert demo_entry["tier"] == "Demo · Simulado"
+        assert demo_entry["is_demo"] is True
+        assert demo_entry["tier"] == next(row for row in rank if row["user_id"] == paid_id)["tier"]
         assert _viewer_rank_entry(db, start, end, db.get(User, paid_id))["rank"] == 1
 
     with TestClient(app) as client:

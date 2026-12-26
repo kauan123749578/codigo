@@ -822,7 +822,8 @@ def _top_platform_players(
             "avatar_url": signed_media_path(r.avatar_key) if r.avatar_key else None,
             "post_count": int(r.post_count),
             "view_count": int(r.view_count or 0),
-            "tier": "Demo · Simulado" if r.is_demo else _rank_tier(int(r.post_count)),
+            "tier": _rank_tier(int(r.post_count)),
+            "is_demo": bool(r.is_demo),
         }
         for r in rows
     ]
@@ -952,6 +953,7 @@ def api_dashboard_rank(
                 "username": p["username"],
                 "avatar_url": p.get("avatar_url"),
                 "tier": p["tier"],
+                "is_demo": p["is_demo"],
                 "posts_today": p["posts_today"],
             }
             for p in top_players

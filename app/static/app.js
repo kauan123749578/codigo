@@ -3024,11 +3024,17 @@
     return "";
   }
 
+  function renderRankDisclosure(players) {
+    return players.some((player) => player.is_demo)
+      ? '<p class="muted">Inclui atividade de demonstração.</p>'
+      : "";
+  }
+
   function renderRankListHtml(players) {
     if (!players || !players.length) {
       return '<div class="og-rank-empty">Nenhum player no ranking ainda hoje.</div>';
     }
-    let html = '<ol class="og-rank-list og-rank-list--card">';
+    let html = renderRankDisclosure(players) + '<ol class="og-rank-list og-rank-list--card">';
     players.forEach((item, i) => {
       const index = i + 1;
       const rankName = item.username ? ("@" + item.username) : (item.display_name || "?");
@@ -3076,7 +3082,7 @@
         `<div class="rank-podium-block"><span>${pos}</span></div></div>`
       );
     };
-    let html = '<div class="rank-podium">' + slot(p2, 2, "") + slot(p1, 1, "") + slot(p3, 3, "") + "</div>";
+    let html = renderRankDisclosure(players) + '<div class="rank-podium">' + slot(p2, 2, "") + slot(p1, 1, "") + slot(p3, 3, "") + "</div>";
     if (players.length > 3) {
       html += '<ol class="rank-modal-list">';
       players.slice(3).forEach((item, i) => {
