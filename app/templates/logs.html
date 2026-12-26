@@ -1,106 +1,150 @@
-﻿{% extends "base.html" %}
-{% block title %}Logs — zayonflow{% endblock %}
+{% extends "base.html" %}
+{% block title %}Logs de publicação{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/publication-logs.css?v=1">
+{% endblock %}
+{% macro number(value) -%}
+{{ "{:,}".format(value).replace(",", ".") }}
+{%- endmacro %}
 {% block content %}
-<div class="page-header">
-  <h2><i data-lucide="scroll-text" class="inline-icon"></i> Logs de publicação</h2>
-  <p class="muted page-header-sub">Histórico completo — pesquisa, filtros e paginação. O card do dashboard mostra só os últimos eventos.</p>
-</div>
+<div class="publication-logs">
+  <header class="pl-header">
+    <h1><i data-lucide="scroll-text" aria-hidden="true"></i> Logs de publicação</h1>
+    <p>Histórico completo — pesquisa, filtros e paginação. O card do dashboard mostra só os últimos eventos.</p>
+  </header>
 
-{% if ok == 'cleared' %}
-<div class="alert alert-ok">Logs da aba limpos. O ranking e as views continuam intactos.</div>
-{% endif %}
-{% if request.query_params.get('watch') == '1' %}
-<div class="alert alert-ok">Publicação na fila — esta página atualiza sozinha a cada poucos segundos.</div>
-{% endif %}
+  {% if ok == 'cleared' %}
+  <div class="alert alert-ok" role="status">Histórico da aba limpo. O ranking e as visualizações foram preservados.</div>
+  {% endif %}
+  {% if watch %}
+  <div class="alert alert-ok" role="status">Publicação na fila. Esta página atualiza automaticamente quando chegam novos eventos.</div>
+  {% endif %}
 
-<div class="logs-stats">
-  <span class="og-badge badge-green">{{ counts.get('success', 0) }} sucesso</span>
-  <span class="og-badge badge-red">{{ counts.get('failed', 0) }} erro</span>
-  <span class="og-badge badge-yellow">{{ counts.get('skipped', 0) }} ignorada</span>
-  <span class="og-muted" style="margin-left:8px;font-size:12px">{{ total }} resultado{{ 's' if total != 1 else '' }}</span>
-</div>
+  <dl class="pl-kpis">
+    <div class="pl-card">
+      <dt>Total de eventos</dt>
+      <dd>{{ number(total_events) }}</dd>
+      <dd class="pl-hint"><i data-lucide="scroll-text" aria-hidden="true"></i> Histórico total</dd>
+    </div>
+    <div class="pl-card">
+      <dt>Sucesso</dt>
+      <dd>{{ number(counts.get('success', 0)) }}</dd>
+      <dd class="pl-hint pl-success"><span class="pl-dot" aria-hidden="true"></span> {{ "%.1f"|format(success_rate)|replace(".", ",") }}% taxa</dd>
+    </div>
+    <div class="pl-card">
+      <dt>Erro</dt>
+      <dd>{{ number(counts.get('failed', 0)) }}</dd>
+      <dd class="pl-hint pl-failed"><span class="pl-dot" aria-hidden="true"></span> {% if rate_limit %}Rate limit #4{% elif counts.get('failed') %}Falhas de publicação{% else %}Sem erros{% endif %}</dd>
+    </div>
+    <div class="pl-card">
+      <dt>Ignoradas</dt>
+      <dd>{{ number(counts.get('skipped', 0)) }}</dd>
+      <dd class="pl-hint pl-skipped"><span class="pl-dot" aria-hidden="true"></span> {{ 'Eventos pulados na fila' if counts.get('skipped') else 'Sem pulos de fila' }}</dd>
+    </div>
+  </dl>
 
-<div class="logs-filters form-card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
-<form method="get" action="/logs" class="logs-filters" style="flex:1;margin:0;padding:0;border:none;background:transparent;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
-  <label>Buscar
-    <input type="search" name="q" value="{{ q or '' }}" placeholder="@conta, automação, erro…" maxlength="120" style="min-width:180px">
-  </label>
-  <label>Status
-    <select name="status">
-      <option value="">Todos</option>
-      <option value="success" {% if status_filter == 'success' %}selected{% endif %}>Sucesso</option>
-      <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Erro</option>
-      <option value="skipped" {% if status_filter == 'skipped' %}selected{% endif %}>Ignorada</option>
-    </select>
-  </label>
-  <label>Conta
-    <select name="account_id">
-      <option value="">Todas</option>
-      {% for acc in accounts %}
-      <option value="{{ acc.id }}" {% if account_filter == acc.id %}selected{% endif %}>@{{ acc.username }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
-  <a href="/logs" class="btn btn-sm">Resetar filtros</a>
-</form>
-<form method="post" action="/logs/clear" id="logs-clear-form" class="logs-clear-form">
-  <button type="submit" class="btn btn-sm btn-danger" id="logs-clear-btn">Limpar</button>
-</form>
-</div>
-
-<div class="og-glass-card og-table-panel" style="margin-top:16px" data-latest-id="{{ logs[0].id if logs else 0 }}">
-  <div class="og-table-wrap hide-scrollbar">
-    {% if logs %}
-    <table class="og-table">
-    <thead>
-        <tr>
-          <th>Quando</th>
-          <th>Conta</th>
-          <th>Automação</th>
-          <th>Status</th>
-          <th>Detalhe</th>
-        </tr>
-    </thead>
-      <tbody>
-        {% for log in logs %}
-        <tr data-log-id="{{ log.id }}">
-          <td class="og-muted">{{ log.created_at | localtime('%d/%m/%Y %H:%M:%S') }}</td>
-          <td><strong class="ig-handle">@{{ log.account.username }}</strong></td>
-          <td class="og-muted">
-            {% if log.automation %}{{ log.automation.name }}{% else %}Post imediato{% endif %}
-          </td>
-          <td><span class="og-badge {{ status_badge_class(log.status) }}">{{ status_label(log.status) }}</span></td>
-          <td>
-            {% if log.media_url %}
-            <a href="{{ log.media_url }}" target="_blank" rel="noopener">Abrir post</a>
-            {% endif %}
-            {% if log.error %}
-            <span class="og-muted log-error-cell"{% if log.media_url %} style="display:block;margin-top:4px"{% endif %}>{{ log.error }}</span>
-            {% elif not log.media_url %}
-            —
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <p class="og-empty" style="padding:24px">Nenhum log encontrado.</p>
+  <div class="pl-card pl-filters">
+    <form method="get" action="/logs" class="pl-filter-form" aria-label="Filtros de logs">
+      <input type="hidden" name="per_page" value="{{ per_page }}">
+      {% if watch %}<input type="hidden" name="watch" value="1">{% endif %}
+      <label class="pl-search">Buscar
+        <span><i data-lucide="search" aria-hidden="true"></i>
+          <input type="search" name="q" value="{{ q }}" placeholder="@conta, automação, erro…" maxlength="120">
+        </span>
+      </label>
+      <label>Status
+        <select name="status">
+          <option value="">Todos</option>
+          {% for status in ['success', 'failed', 'skipped'] %}
+          <option value="{{ status }}"{% if status_filter == status %} selected{% endif %}>{{ status_label(status) }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Conta
+        <select name="account_id">
+          <option value="">Todas</option>
+          {% for account in accounts %}
+          <option value="{{ account.id }}"{% if account_filter == account.id %} selected{% endif %}>@{{ account.username }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="pl-filter-actions">
+        <button type="submit" class="pl-button pl-primary">Filtrar</button>
+        <a href="/logs" class="pl-button">Resetar filtros</a>
+      </div>
+    </form>
+    {% if not request.state.view_as_active %}
+    <form method="post" action="/logs/clear" id="logs-clear-form">
+      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+      <button type="submit" class="pl-button pl-danger" id="logs-clear-btn">Limpar</button>
+    </form>
     {% endif %}
   </div>
-</div>
 
-{% if pages > 1 %}
-<nav class="logs-pager" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:16px" aria-label="Paginação">
-  {% set qs_base = 'q=' ~ (q|urlencode) ~ '&status=' ~ (status_filter|urlencode) ~ '&account_id=' ~ (account_filter if account_filter else '') %}
-  {% if page > 1 %}
-  <a class="btn btn-sm" data-nav="/logs?{{ qs_base }}&page={{ page - 1 }}" href="/logs?{{ qs_base }}&page={{ page - 1 }}">Anterior</a>
-  {% endif %}
-  <span class="og-muted" style="font-size:13px">Página {{ page }} de {{ pages }}</span>
-  {% if page < pages %}
-  <a class="btn btn-sm" data-nav="/logs?{{ qs_base }}&page={{ page + 1 }}" href="/logs?{{ qs_base }}&page={{ page + 1 }}">Próxima</a>
-  {% endif %}
-</nav>
-{% endif %}
+  <section class="pl-card pl-panel" aria-label="Resultados dos logs"{% if watch %} data-watch-after="{{ latest_id }}"{% endif %}>
+    <div class="pl-scroll" tabindex="0" role="region" aria-label="Tabela de logs de publicação">
+      <table class="pl-table">
+        <thead>
+          <tr>
+            <th scope="col">Quando</th>
+            <th scope="col">Conta</th>
+            <th scope="col">Automação</th>
+            <th scope="col">Status</th>
+            <th scope="col">Detalhe</th>
+            <th scope="col">Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          {% set post_url = log.media_url if log.media_url and log.media_url.lower().startswith(('https://', 'http://')) else '' %}
+          <tr>
+            <td><time>{{ log.created_at | localtime('%d/%m/%Y %H:%M:%S') }}</time></td>
+            <td><strong class="ig-handle">@{{ log.account.username }}</strong></td>
+            <td>{{ log.automation.name if log.automation else 'Post imediato' }}</td>
+            <td><span class="pl-status pl-{{ log.status }}">{{ status_label(log.status) }}</span></td>
+            <td>
+              {% if log.error %}
+              <span class="pl-trace" data-log-trace>{{ log.error }}</span>
+              {% endif %}
+              {% if post_url %}
+              <a class="pl-post" href="{{ post_url }}" target="_blank" rel="noopener noreferrer">Abrir post <span aria-hidden="true">↗</span></a>
+              {% elif not log.error %}
+              {{ 'Link do post indisponível' if log.status == 'success' else '—' }}
+              {% endif %}
+            </td>
+            <td>
+              {% if log.status == 'failed' and log.error %}
+              <button type="button" class="pl-button" data-copy-trace>Copiar trace</button>
+              {% elif log.status == 'success' and post_url %}
+              <a class="pl-button" href="{{ post_url }}" target="_blank" rel="noopener noreferrer">Ver post</a>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="pl-empty">Nenhum log encontrado.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <span class="pl-sr-only" role="status" data-copy-feedback></span>
+    <div class="pl-pagination">
+      <p>Mostrando {{ number(offset + 1) ~ '-' ~ number(offset + logs|length) if logs else '0' }} de {{ number(total) }} {{ 'resultado' if total == 1 else 'resultados' }}</p>
+      <nav aria-label="Paginação dos logs">
+        {% if page > 1 %}
+        <a class="pl-button" href="{{ page_url }}{{ page - 1 }}" rel="prev">Previous</a>
+        {% else %}<span class="pl-button" aria-disabled="true">Previous</span>{% endif %}
+        {% for item in pager %}
+          {% if item is none %}<span class="pl-ellipsis" aria-hidden="true">…</span>
+          {% elif item == page %}<span class="pl-button" aria-current="page">{{ number(item) }}</span>
+          {% else %}<a class="pl-button" href="{{ page_url }}{{ item }}" aria-label="Página {{ number(item) }}">{{ number(item) }}</a>{% endif %}
+        {% endfor %}
+        {% if page < pages %}
+        <a class="pl-button" href="{{ page_url }}{{ page + 1 }}" rel="next">Next</a>
+        {% else %}<span class="pl-button" aria-disabled="true">Next</span>{% endif %}
+      </nav>
+    </div>
+  </section>
+
+  <footer>ZayonFlow v2.4.0 • Monitoramento de logs em tempo real • Operação ativa</footer>
+</div>
 {% endblock %}
