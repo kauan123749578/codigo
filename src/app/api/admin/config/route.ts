@@ -41,8 +41,6 @@ const schema = z.object({
   minDepositBrl: z.number().int().min(2000),
   emailMarkupPercent: z.number().min(0).max(2000),
   emailMinBrl: z.number().int().min(1),
-  smsMarkupPercent: z.number().min(0).max(2000),
-  smsMinBrl: z.number().int().min(1),
 });
 
 export async function PUT(req: Request) {

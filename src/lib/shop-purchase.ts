@@ -3,7 +3,7 @@ import { debitWallet } from "./wallet";
 
 export async function chargeAndRecordShopOrder(input: {
   userId: string;
-  kind: "lote" | "mailshop" | "proxy" | "phone";
+  kind: "mailshop" | "proxy";
   title: string;
   quantity: number;
   priceBrl: number;

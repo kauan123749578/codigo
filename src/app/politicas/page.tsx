@@ -39,15 +39,14 @@ export default function PoliticasPage() {
 
         <Section id="termos" title="1. Termos de uso">
           <p>
-            A ZayonOTP (zayonotp.com) oferece o aluguel temporário de caixas de e-mail (Gmail e iCloud) e de números de
-            telefone virtuais para o recebimento de códigos de verificação (OTP). Ao criar uma conta ou usar a plataforma,
+            A ZayonOTP (zayonotp.com) oferece o aluguel temporário de caixas de e-mail (Gmail e iCloud) para o recebimento de códigos de verificação (OTP). Ao criar uma conta ou usar a plataforma,
             você concorda com estes termos.
           </p>
           <ul>
             <li>Você precisa ter pelo menos 18 anos e fornecer um e-mail válido. A conta é pessoal e intransferível.</li>
             <li>Você é responsável por manter sua senha e suas chaves de API em sigilo e por tudo que for feito com elas.</li>
             <li>
-              As caixas e números são temporários: cada um fica disponível pelo período informado no momento da compra
+              As caixas são temporárias: cada uma fica disponível pelo período informado no momento da compra
               (prazo para o primeiro código e período do aluguel). Depois disso, o acesso termina.
             </li>
             <li>
@@ -55,7 +54,7 @@ export default function PoliticasPage() {
               número limitado de códigos, ilimitado por algumas horas ou vários códigos em 24h).
             </li>
             <li>
-              Não garantimos que um serviço de terceiros (Instagram, WhatsApp, etc.) vá aceitar a caixa ou o número, nem que
+              Não garantimos que um serviço de terceiros (Instagram, WhatsApp, etc.) vá aceitar a caixa, nem que
               uma conta criada continue ativa. Esses serviços têm regras próprias e podem bloquear contas a qualquer momento.
             </li>
           </ul>
@@ -87,10 +86,6 @@ export default function PoliticasPage() {
               cancelar e receber o reembolso.
             </li>
             <li>
-              <strong>Número SMS sem código:</strong> se nenhum SMS chegar em até 20 minutos, o número é cancelado
-              automaticamente com reembolso de 100% no saldo.
-            </li>
-            <li>
               Depois que um código é recebido, o pedido é considerado entregue e não é reembolsável, mesmo que o serviço de
               terceiros não aceite a conta criada.
             </li>
@@ -120,7 +115,7 @@ export default function PoliticasPage() {
           <h3>Com quem compartilhamos</h3>
           <p>
             Apenas com os parceiros necessários para o funcionamento: o processador de pagamentos PIX, o fornecedor das
-            caixas e números (que não recebe seus dados de cadastro) e a infraestrutura de hospedagem. Não vendemos seus dados.
+            caixas (que não recebe seus dados de cadastro) e a infraestrutura de hospedagem. Não vendemos seus dados.
           </p>
           <h3>Cookies</h3>
           <p>Usamos apenas cookies essenciais para manter você conectado. Não usamos cookies de publicidade.</p>

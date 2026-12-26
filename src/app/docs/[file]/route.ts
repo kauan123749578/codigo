@@ -9,7 +9,7 @@ function originOf(req: Request) {
   return `${proto}://${host}`;
 }
 
-/** /docs/api-v1.md, /docs/api-v1-gmail.md, /docs/api-v1-phone.md (ou .txt). */
+/** /docs/api-v1.md, /docs/api-v1-gmail.md (ou .txt). */
 export async function GET(req: Request, { params }: Params) {
   const { file } = await params;
   const match = /^api-v1(?:-([a-z]+))?\.(md|txt)$/.exec(file);

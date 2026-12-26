@@ -5,7 +5,7 @@ export function getOpenApiSpec(baseUrl: string) {
       title: "ZayonOTP Public API",
       version: "1.1.0",
       description:
-        "API pública ZayonOTP para (1) alugar caixas Gmail/iCloud e receber códigos OTP por e-mail e (2) alugar números virtuais e receber códigos por SMS (WhatsApp, Telegram, Instagram etc.). Preços em BRL. Ideal para automações, bots e agentes de IA.",
+        "API pública ZayonOTP para alugar caixas Gmail/iCloud e receber códigos OTP por e-mail. Preços em BRL. Ideal para automações, bots e agentes de IA.",
       contact: { name: "ZayonOTP", email: "suporte@zayonotp.com" },
     },
     servers: [{ url: `${baseUrl}/api/v1`, description: "API v1" }],
@@ -14,7 +14,6 @@ export function getOpenApiSpec(baseUrl: string) {
       { name: "Account", description: "Saldo e conta" },
       { name: "Catalog", description: "Serviços e preços" },
       { name: "Orders", description: "Gmail/iCloud: aluguel de caixas e OTP por e-mail" },
-      { name: "Phone", description: "Números virtuais: aluguel e OTP por SMS" },
     ],
     paths: {
       "/balance": {
@@ -239,133 +238,6 @@ export function getOpenApiSpec(baseUrl: string) {
           },
         },
       },
-      "/phone/services": {
-        get: {
-          tags: ["Phone"],
-          summary: "Serviços, países e opções de número",
-          operationId: "listPhoneServices",
-          description:
-            "Sem parâmetros: lista serviços SMS (code, name, fromPrice). Com ?service=wa: países (country ISO, price, stock). Com ?service=wa&country=BR: opções de provedor (provider, price, stock).",
-          parameters: [
-            { name: "service", in: "query", schema: { type: "string", example: "wa" } },
-            { name: "country", in: "query", schema: { type: "string", example: "BR" } },
-            { name: "q", in: "query", schema: { type: "string" }, description: "Busca por nome do serviço" },
-          ],
-          responses: {
-            "200": { description: "Lista conforme os parâmetros" },
-            "401": { $ref: "#/components/responses/Unauthorized" },
-            "502": { $ref: "#/components/responses/Error" },
-          },
-        },
-      },
-      "/phone/orders": {
-        get: {
-          tags: ["Phone"],
-          summary: "Listar números alugados",
-          operationId: "listPhoneOrders",
-          parameters: [
-            {
-              name: "status",
-              in: "query",
-              schema: {
-                type: "string",
-                enum: ["pending", "waiting", "received", "completed", "cancelled", "expired", "failed"],
-              },
-            },
-            { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 50 } },
-            { name: "offset", in: "query", schema: { type: "integer", minimum: 0, default: 0 } },
-          ],
-          responses: {
-            "200": { description: "Página de números" },
-            "401": { $ref: "#/components/responses/Unauthorized" },
-          },
-        },
-        post: {
-          tags: ["Phone"],
-          summary: "Alugar número virtual",
-          operationId: "createPhoneOrder",
-          description:
-            "Cobra o saldo e retorna o pedido. O número pode vir null com status=pending por alguns segundos; consulte GET /phone/orders/{orderId} até phone e depois code aparecerem.",
-          parameters: [
-            {
-              name: "Idempotency-Key",
-              in: "header",
-              required: true,
-              schema: { type: "string", format: "uuid" },
-              description: "UUID único por compra. Reutilize só em retry da mesma tentativa.",
-            },
-          ],
-          requestBody: {
-            required: true,
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CreatePhoneOrderRequest" },
-                example: { service: "wa", country: "BR" },
-              },
-            },
-          },
-          responses: {
-            "200": {
-              description: "Número alugado",
-              content: {
-                "application/json": { schema: { $ref: "#/components/schemas/PhoneOrderResponse" } },
-              },
-            },
-            "400": { $ref: "#/components/responses/Error" },
-            "401": { $ref: "#/components/responses/Unauthorized" },
-            "402": { $ref: "#/components/responses/Error" },
-            "404": { $ref: "#/components/responses/Error" },
-            "409": { $ref: "#/components/responses/Error" },
-            "502": { $ref: "#/components/responses/Error" },
-          },
-        },
-      },
-      "/phone/orders/{orderId}": {
-        get: {
-          tags: ["Phone"],
-          summary: "Consultar número e código SMS",
-          operationId: "getPhoneOrder",
-          description: "Sincroniza com o fornecedor. Faça poll a cada 3–5s até code != null.",
-          parameters: [{ name: "orderId", in: "path", required: true, schema: { type: "string" } }],
-          responses: {
-            "200": {
-              description: "Número",
-              content: {
-                "application/json": { schema: { $ref: "#/components/schemas/PhoneOrderResponse" } },
-              },
-            },
-            "404": { $ref: "#/components/responses/Error" },
-          },
-        },
-      },
-      "/phone/orders/{orderId}/cancel": {
-        post: {
-          tags: ["Phone"],
-          summary: "Cancelar número e reembolsar",
-          operationId: "cancelPhoneOrder",
-          description: "Só enquanto nenhum SMS chegou (canCancel=true). Reembolso 100%. scheduled=true quando o fornecedor conclui o cancelamento em seguida.",
-          parameters: [{ name: "orderId", in: "path", required: true, schema: { type: "string" } }],
-          responses: {
-            "200": { description: "Cancelado ou agendado" },
-            "404": { $ref: "#/components/responses/Error" },
-            "409": { $ref: "#/components/responses/Error" },
-          },
-        },
-      },
-      "/phone/orders/{orderId}/next": {
-        post: {
-          tags: ["Phone"],
-          summary: "Pedir outro SMS no mesmo número",
-          operationId: "nextPhoneCode",
-          description: "Grátis. Só quando canRequestNextCode=true (status=received). Depois faça poll até code mudar.",
-          parameters: [{ name: "orderId", in: "path", required: true, schema: { type: "string" } }],
-          responses: {
-            "200": { description: "Pedido atualizado" },
-            "404": { $ref: "#/components/responses/Error" },
-            "409": { $ref: "#/components/responses/Error" },
-          },
-        },
-      },
     },
     components: {
       securitySchemes: {
@@ -433,52 +305,6 @@ export function getOpenApiSpec(baseUrl: string) {
               maximum: 50,
               default: 1,
             },
-          },
-        },
-        PhoneOrder: {
-          type: "object",
-          properties: {
-            orderId: { type: "string" },
-            service: { type: "string", nullable: true, example: "wa" },
-            serviceName: { type: "string", nullable: true, example: "WhatsApp" },
-            country: {
-              type: "object",
-              properties: {
-                iso: { type: "string", nullable: true, example: "BR" },
-                name: { type: "string", nullable: true },
-                callingCode: { type: "string", nullable: true, example: "55" },
-              },
-            },
-            phone: { type: "string", nullable: true, example: "+5511982147402" },
-            status: {
-              type: "string",
-              enum: ["pending", "waiting", "received", "completed", "cancelled", "expired", "failed"],
-            },
-            code: { type: "string", nullable: true, description: "Último código SMS recebido" },
-            codes: { type: "array", items: { type: "string" }, description: "Todos os códigos, o mais recente por último" },
-            canCancel: { type: "boolean" },
-            canRequestNextCode: { type: "boolean" },
-            waitingNextCode: { type: "boolean" },
-            price: { type: "number", description: "Preço em BRL" },
-            currency: { type: "string", enum: ["BRL"] },
-            expiresAt: { type: "integer", nullable: true, description: "Unix — quando o número expira" },
-            createdAt: { type: "integer" },
-          },
-        },
-        CreatePhoneOrderRequest: {
-          type: "object",
-          required: ["service", "country"],
-          properties: {
-            service: { type: "string", example: "wa" },
-            country: { type: "string", example: "BR", description: "ISO do país (de GET /phone/services?service=...)" },
-            provider: { type: "string", description: "Opcional — chave de GET /phone/services?service=&country=" },
-          },
-        },
-        PhoneOrderResponse: {
-          type: "object",
-          properties: {
-            success: { type: "boolean" },
-            data: { $ref: "#/components/schemas/PhoneOrder" },
           },
         },
         BalanceResponse: {
@@ -609,9 +435,8 @@ export function getOpenApiSpec(baseUrl: string) {
 export function getLlmsTxt(baseUrl: string) {
   return `# ZayonOTP API
 
-> API pública para receber códigos de verificação (OTP) de duas formas:
-> 1. **Gmail/iCloud** — aluga uma caixa de e-mail e o código chega por e-mail.
-> 2. **Número virtual** — aluga um número de telefone e o código chega por SMS.
+> API pública para receber códigos de verificação (OTP) de e-mail:
+> **Gmail/iCloud** — aluga uma caixa de e-mail e o código chega por e-mail.
 > Preços em BRL (reais). Feita para automações, bots e agentes de IA.
 
 Base URL: ${baseUrl}/api/v1
@@ -630,13 +455,13 @@ Chave de API: ${baseUrl}/app/conta (prefixo mf_)
 
 ## Regras gerais
 - Moeda BRL; price é decimal (1.5 = R$ 1,50). Timestamps em Unix seconds.
-- Toda compra (POST /orders e POST /phone/orders) exige header Idempotency-Key (UUID novo por compra; reutilize só em retry).
+- Toda compra (POST /orders) exige header Idempotency-Key (UUID novo por compra; reutilize só em retry).
 - Faça poll a cada 3–5 segundos, nunca mais rápido.
 - Confira o saldo em GET /balance antes de comprar. Sem saldo → 402 INSUFFICIENT_BALANCE.
 
 ---
 
-## Produto 1 — Gmail/iCloud (OTP por e-mail)
+## Gmail/iCloud (OTP por e-mail)
 
 ### Fluxo
 1. GET /services → escolha o code do serviço (ex.: ig = Instagram). Veja price, stock e icloud.
@@ -681,56 +506,6 @@ async function gmailOtp(service = "ig") {
     const { data: o } = await fetch(\`\${BASE}/orders/\${orderId}\`, { headers: h }).then((r) => r.json());
     if (o.otp.length) return { email, code: o.otp[o.otp.length - 1].code };
     if (o.status !== "waiting_code") throw new Error(o.status);
-  }
-}
-\`\`\`
-
----
-
-## Produto 2 — Número virtual (OTP por SMS)
-
-### Fluxo
-1. GET /phone/services → serviços SMS (code, name, fromPrice). Ex.: wa = WhatsApp.
-2. GET /phone/services?service=wa → países (country ISO, price, stock). Escolha um com stock > 0.
-3. (Opcional) GET /phone/services?service=wa&country=BR → opções de provedor (provider, price, stock).
-4. POST /phone/orders  headers: Idempotency-Key  body: { "service": "wa", "country": "BR", "provider"?: "..." }
-5. Guarde data.orderId. O número pode vir phone=null com status=pending por alguns segundos.
-6. Poll: GET /phone/orders/{orderId} até phone != null (use o número no cadastro) e depois até code != null.
-7. Código recebido → status=received e code tem o último SMS. codes[] tem todos.
-8. Precisa de outro código no mesmo número? Se canRequestNextCode=true → POST /phone/orders/{orderId}/next (grátis) e volte ao poll até code mudar.
-9. Desistir antes do SMS: se canCancel=true → POST /phone/orders/{orderId}/cancel (reembolso 100%). Se expirar sem SMS, o reembolso é automático.
-
-### Endpoints
-| Método | Caminho | Descrição |
-| GET | /phone/services | Serviços SMS; ?service= países; ?service=&country= provedores |
-| POST | /phone/orders | Alugar número — Idempotency-Key obrigatório |
-| GET | /phone/orders | Listar números (?status&limit&offset) |
-| GET | /phone/orders/{orderId} | Detalhe + sincroniza SMS |
-| POST | /phone/orders/{orderId}/cancel | Cancelar + reembolso 100% (sem SMS) |
-| POST | /phone/orders/{orderId}/next | Pedir outro SMS no mesmo número (grátis) |
-
-### PhoneOrder
-{ orderId, service, serviceName, country: { iso, name, callingCode }, phone, status, code, codes[], canCancel, canRequestNextCode, waitingNextCode, price, currency, expiresAt, createdAt }
-status: pending (buscando número) | waiting (aguardando SMS) | received (código chegou) | completed | cancelled | expired | failed
-Reembolso automático em cancelled, expired e failed sem código.
-
-### Exemplo (Node)
-\`\`\`js
-async function smsOtp(service = "wa", country = "BR") {
-  const res = await fetch(\`\${BASE}/phone/orders\`, {
-    method: "POST",
-    headers: { ...h, "Idempotency-Key": crypto.randomUUID() },
-    body: JSON.stringify({ service, country }),
-  }).then((r) => r.json());
-  if (!res.success) throw new Error(res.error.code);
-  const orderId = res.data.orderId;
-  let phone = res.data.phone;
-  for (;;) {
-    await sleep(4000);
-    const { data: o } = await fetch(\`\${BASE}/phone/orders/\${orderId}\`, { headers: h }).then((r) => r.json());
-    if (!phone && o.phone) phone = o.phone; // use o número no cadastro agora
-    if (o.code) return { phone, code: o.code };
-    if (["cancelled", "expired", "failed"].includes(o.status)) throw new Error(o.status);
   }
 }
 \`\`\`

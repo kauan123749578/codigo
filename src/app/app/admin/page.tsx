@@ -6,13 +6,12 @@ import { formatBRL } from "@/lib/format";
 import { AdminNotifications } from "@/components/admin-notifications";
 import { PushToggle } from "@/components/push-toggle";
 import { AdminSales, type AdminSale } from "@/components/admin-sales";
-import { emailPriceCentavos, smsPriceCentavos } from "@/lib/pricing";
+import { emailPriceCentavos } from "@/lib/pricing";
 
 const PRICE_EXAMPLES = [
   { label: "Instagram Gmail · armazém 1", vnd: 2500, kind: "email" },
   { label: "Instagram Gmail · armazém 4", vnd: 1860, kind: "email" },
   { label: "Discord Gmail · armazém 1", vnd: 250, kind: "email" },
-  { label: "WhatsApp SMS (país mais barato)", vnd: 2760, kind: "sms" },
 ] as const;
 
 type AdminUser = {
@@ -39,8 +38,6 @@ export default function AdminPage() {
   const [minDepositBrl, setMinDepositBrl] = useState(2000);
   const [emailMarkupPercent, setEmailMarkupPercent] = useState(300);
   const [emailMinBrl, setEmailMinBrl] = useState(150);
-  const [smsMarkupPercent, setSmsMarkupPercent] = useState(200);
-  const [smsMinBrl, setSmsMinBrl] = useState(100);
   const [providerBalance, setProviderBalance] = useState<number | null>(null);
   const [stats, setStats] = useState({
     users: 0,
@@ -75,8 +72,6 @@ export default function AdminPage() {
     setMinDepositBrl(configData.config.minDepositBrl);
     setEmailMarkupPercent(configData.config.emailMarkupPercent);
     setEmailMinBrl(configData.config.emailMinBrl);
-    setSmsMarkupPercent(configData.config.smsMarkupPercent);
-    setSmsMinBrl(configData.config.smsMinBrl);
     setProviderBalance(configData.providerBalance);
     setStats(overview.stats);
     setUsers(overview.users || []);
@@ -100,8 +95,6 @@ export default function AdminPage() {
         minDepositBrl,
         emailMarkupPercent,
         emailMinBrl,
-        smsMarkupPercent,
-        smsMinBrl,
       }),
     });
     const data = await res.json();
@@ -273,23 +266,19 @@ export default function AdminPage() {
             <h2 className="font-semibold">Preços de venda</h2>
             <p className="text-sm text-zinc-500">
               Preço = custo do fornecedor ÷ taxa × (1 + margem), arredondado para cima de 10 em 10
-              centavos e nunca abaixo do mínimo. Vale por armazém (e-mail) e por país/operadora (SMS).
+              centavos e nunca abaixo do mínimo. Vale por armazém de e-mail.
             </p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Margem e-mail %" value={emailMarkupPercent} onChange={setEmailMarkupPercent} />
               <Field label="Mínimo e-mail (centavos)" value={emailMinBrl} onChange={setEmailMinBrl} />
-              <Field label="Margem SMS %" value={smsMarkupPercent} onChange={setSmsMarkupPercent} />
-              <Field label="Mínimo SMS (centavos)" value={smsMinBrl} onChange={setSmsMinBrl} />
             </div>
             <div className="grid gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-3 text-xs text-zinc-400 sm:grid-cols-2">
               {PRICE_EXAMPLES.map((ex) => {
-                const cfg = { vndToBrlRate, emailMarkupPercent, emailMinBrl, smsMarkupPercent, smsMinBrl };
+                const cfg = { vndToBrlRate, emailMarkupPercent, emailMinBrl };
                 const cost = Math.ceil((ex.vnd / (vndToBrlRate || 1)) * 100);
                 const sale =
                   vndToBrlRate > 0
-                    ? ex.kind === "email"
-                      ? emailPriceCentavos(ex.vnd, cfg)
-                      : smsPriceCentavos(ex.vnd, cfg)
+                    ? emailPriceCentavos(ex.vnd, cfg)
                     : 0;
                 return (
                   <p key={ex.label}>

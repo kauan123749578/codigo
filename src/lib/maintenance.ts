@@ -1,5 +1,5 @@
 /**
- * Manutenção: pausa depósitos e novos pedidos (e-mail, lote, número) e mostra aviso no painel.
+ * Manutenção: pausa depósitos e novos pedidos (e-mail e serviços) e mostra aviso no painel.
  * MAINTENANCE_MODE=0 desliga e =1 liga sem novo deploy de código; sem a variável vale MAINTENANCE_DEFAULT.
  */
 const MAINTENANCE_DEFAULT = false;

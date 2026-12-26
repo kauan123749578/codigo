@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatBRL } from "@/lib/format";
 import { ServiceIcon } from "@/lib/service-icons";
@@ -146,18 +145,6 @@ export default function ComprarPage() {
           <RefreshIcon spinning={refreshing} />
           Atualizar estoque
         </button>
-      </div>
-
-      <div className="grid max-w-xl grid-cols-2 gap-2">
-        <span className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/[0.06] px-4 py-2.5 text-sm font-medium text-white">
-          <MailIcon /> Aluguel de Gmail / iCloud
-        </span>
-        <Link
-          href="/app/sms"
-          className="flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-400 transition hover:border-white/25 hover:text-white"
-        >
-          <PhoneIcon /> Aluguel de números
-        </Link>
       </div>
 
       {error && (
@@ -402,24 +389,6 @@ function SearchIcon() {
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
       <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
       <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function MailIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
-      <path d="m4 7 8 6 8-6" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
-}
-
-function PhoneIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="7" y="3" width="10" height="18" rx="2" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M10 18h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }

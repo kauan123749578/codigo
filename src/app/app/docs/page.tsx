@@ -10,46 +10,14 @@ import {
   type CodeSample,
   type DocEndpoint,
   type DocProduct,
-  type DocProductId,
   type DocRow,
 } from "@/lib/api-docs";
-
-const TAB_ICONS: Record<DocProductId, ReactNode> = {
-  inbox: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m3 7 9 6 9-6" />
-    </svg>
-  ),
-  phone: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
-      <path d="M11 18h2" />
-    </svg>
-  ),
-};
 
 const noopSubscribe = () => () => {};
 
 export default function DocsPage() {
   const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => "http://localhost:3000");
-  const urlTab = useSyncExternalStore(
-    noopSubscribe,
-    () => new URLSearchParams(window.location.search).get("tab"),
-    () => null
-  );
-  const [picked, setPicked] = useState<DocProductId | null>(null);
-  const tab: DocProductId = picked ?? (urlTab === "phone" ? "phone" : "inbox");
-
-  const products = useMemo(() => getDocProducts(origin), [origin]);
-  const product = products.find((p) => p.id === tab) ?? products[0];
-
-  function selectTab(id: DocProductId) {
-    setPicked(id);
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", id);
-    window.history.replaceState(null, "", url);
-  }
+  const product = useMemo(() => getDocProducts(origin)[0], [origin]);
 
   return (
     <div className="w-full space-y-6 animate-fade-up">
@@ -59,7 +27,7 @@ export default function DocsPage() {
             Documentação API
           </h1>
           <p className="mt-1 text-[var(--text-secondary)]">
-            Escolha o produto que você vai integrar — cada aba tem tudo o que é preciso para ele.
+            Tudo o que é preciso para integrar o aluguel de caixas e receber os códigos.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -86,24 +54,6 @@ export default function DocsPage() {
             Minha chave API
           </a>
         </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {products.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => selectTab(p.id)}
-            className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition ${
-              p.id === product.id
-                ? "border-white/40 bg-white/[0.08] text-white shadow-[0_0_0_1px_rgba(255,255,255,0.08)]"
-                : "border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200"
-            }`}
-          >
-            {TAB_ICONS[p.id]}
-            {p.tab}
-          </button>
-        ))}
       </div>
 
       <ProductDoc key={product.id} product={product} origin={origin} />
