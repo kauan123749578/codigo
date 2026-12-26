@@ -41,8 +41,9 @@ export async function applyPhoneState(order: ShopOrderRow, remote: ProviderPhone
   }
 
   if (next !== order.status || payloadJson !== order.payloadJson) {
-    await prisma.shopOrder.update({
-      where: { id: order.id },
+    // não sobrescreve um pedido que mudou desde a leitura (evita reembolso em dobro)
+    await prisma.shopOrder.updateMany({
+      where: { id: order.id, status: order.status },
       data: { status: next, payloadJson },
     });
   }

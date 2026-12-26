@@ -77,7 +77,7 @@ export default function AccountPage() {
       }
       setCurrent("");
       setNext("");
-      setPassMsg({ ok: true, text: "Senha atualizada." });
+      setPassMsg({ ok: true, text: "Senha atualizada. Sua chave de API antiga foi revogada — copie a nova." });
     } catch {
       setPassMsg({ ok: false, text: "Erro de conexão" });
     } finally {

@@ -305,7 +305,7 @@ function quickStart(origin: string) {
     "## Início rápido para agentes",
     "",
     `- Base URL: \`${API}\` — os caminhos abaixo já incluem \`/api/v1\` (\`GET /api/v1/balance\` = \`GET ${API}/balance\`).`,
-    `- Auth: header \`Authorization: Bearer <API_KEY>\` (ou query \`?api_key=<API_KEY>\`). As chaves começam com \`mf_\`; o dono da conta copia a dele em ${origin}/app/conta. Use só no servidor.`,
+    `- Auth: header \`Authorization: Bearer <API_KEY>\`. As chaves começam com \`mf_\`; o dono da conta copia a dele em ${origin}/app/conta. Use só no servidor.`,
     '- Toda resposta é JSON: sucesso `{"success": true, "data": ...}`, erro `{"success": false, "error": {"code": "...", "message": "...", "retryable": false, "retryAfterSec": null}}`. Decida pelo `error.code` (estável); `error.retryable` = true => espere `error.retryAfterSec` segundos e repita a mesma chamada.',
     "- Dinheiro em reais (BRL, decimal: `2.5` = R$ 2,50); horários em Unix seconds.",
     "- A mesma chave e o mesmo saldo valem para todos os produtos (`GET /api/v1/balance`).",

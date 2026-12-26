@@ -8,10 +8,8 @@ function hashKey(key: string) {
 
 export async function authenticateApiKey(req: Request) {
   const header = req.headers.get("authorization") || "";
-  const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  const url = new URL(req.url);
-  const queryKey = url.searchParams.get("api_key") || "";
-  const raw = bearer || queryKey;
+  // só pelo header: chave na URL fica gravada em logs
+  const raw = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!raw) return null;
 
   const ipKey = `apikey:fail:${clientIp(req)}`;

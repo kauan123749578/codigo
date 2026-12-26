@@ -30,9 +30,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Senha atual incorreta" }, { status: 400 });
   }
 
-  await prisma.user.update({
-    where: { id: session.user.id },
-    data: { passwordHash: await bcrypt.hash(parsed.data.next, 12) },
-  });
+  const passwordHash = await bcrypt.hash(parsed.data.next, 12);
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: session.user.id }, data: { passwordHash } }),
+    // quem tinha uma chave de API antiga perde o acesso junto com a senha antiga
+    prisma.apiKey.updateMany({
+      where: { userId: session.user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+  ]);
   return NextResponse.json({ ok: true });
 }

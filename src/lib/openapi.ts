@@ -9,7 +9,7 @@ export function getOpenApiSpec(baseUrl: string) {
       contact: { name: "ZayonOTP", email: "suporte@zayonotp.com" },
     },
     servers: [{ url: `${baseUrl}/api/v1`, description: "API v1" }],
-    security: [{ bearerAuth: [] }, { apiKeyQuery: [] }],
+    security: [{ bearerAuth: [] }],
     tags: [
       { name: "Account", description: "Saldo e conta" },
       { name: "Catalog", description: "Serviços e preços" },
@@ -246,12 +246,6 @@ export function getOpenApiSpec(baseUrl: string) {
           scheme: "bearer",
           description: "Authorization: Bearer mf_xxx",
         },
-        apiKeyQuery: {
-          type: "apiKey",
-          in: "query",
-          name: "api_key",
-          description: "Alternativa: ?api_key=mf_xxx",
-        },
       },
       schemas: {
         Order: {
@@ -446,7 +440,6 @@ Chave de API: ${baseUrl}/app/conta (prefixo mf_)
 
 ## Autenticação
 - Header: Authorization: Bearer mf_SUA_CHAVE
-- Alternativa (menos segura): ?api_key=mf_SUA_CHAVE
 
 ## Envelope de resposta
 - Sucesso: { "success": true, "data": ... }

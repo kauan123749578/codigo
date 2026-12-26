@@ -317,30 +317,32 @@ export default function AdminPage() {
             </button>
           </div>
 
-          <div className="mf-panel space-y-4 p-5">
-            <h2 className="font-semibold">Crédito / débito manual</h2>
-            <input
-              className="mf-input"
-              placeholder="email do usuário"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <input
-              className="mf-input"
-              type="number"
-              placeholder="valor em R$"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <button className="mf-btn mf-btn-primary" onClick={() => credit("credit")}>
-                Creditar
-              </button>
-              <button className="mf-btn mf-btn-ghost" onClick={() => credit("debit")}>
-                Debitar
-              </button>
+          {isOwner && (
+            <div className="mf-panel space-y-4 p-5">
+              <h2 className="font-semibold">Crédito / débito manual</h2>
+              <input
+                className="mf-input"
+                placeholder="email do usuário"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <input
+                className="mf-input"
+                type="number"
+                placeholder="valor em R$"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <button className="mf-btn mf-btn-primary" onClick={() => credit("credit")}>
+                  Creditar
+                </button>
+                <button className="mf-btn mf-btn-ghost" onClick={() => credit("debit")}>
+                  Debitar
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       ) : null}
 

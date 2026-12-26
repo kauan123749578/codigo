@@ -61,6 +61,9 @@ export async function GET(req: Request) {
   });
 }
 
+/** Compras em andamento (o app roda em uma única instância, como no rate limit). */
+const inFlight = new Set<string>();
+
 /** Aluga caixa(s) Gmail/iCloud para receber OTP. */
 export async function POST(req: Request) {
   const user = await requireApiUser(req);
@@ -79,10 +82,28 @@ export async function POST(req: Request) {
     });
   }
 
+  // Duas requisições simultâneas com a mesma chave não podem debitar duas vezes
+  const lock = `${user.id}:${idempotencyKey}`;
+  if (inFlight.has(lock)) {
+    return apiErr("IDEMPOTENCY_IN_PROGRESS", 409, {
+      message: "Esta compra ainda está sendo processada",
+      retryable: true,
+      retryAfterSec: 3,
+    });
+  }
+  inFlight.add(lock);
+  try {
+    return await purchase(req, user.id, idempotencyKey);
+  } finally {
+    inFlight.delete(lock);
+  }
+}
+
+async function purchase(req: Request, userId: string, idempotencyKey: string) {
   // Replay idempotente: mesma chave ⇒ mesmos pedidos
   const existing = await prisma.order.findMany({
     where: {
-      userId: user.id,
+      userId,
       idempotencyKey: { startsWith: `${idempotencyKey}:` },
     },
     orderBy: { createdAt: "asc" },
@@ -120,7 +141,7 @@ export async function POST(req: Request) {
 
     try {
       await debitWallet({
-        userId: user.id,
+        userId,
         amount: total,
         type: "purchase",
         description: `API ${body.quantity}x ${service.name} (${body.domain})`,
@@ -165,7 +186,7 @@ export async function POST(req: Request) {
       }
     } catch (e) {
       await creditWallet({
-        userId: user.id,
+        userId,
         amount: total,
         type: "refund",
         description: "Reembolso API — falha fornecedor",
@@ -185,7 +206,7 @@ export async function POST(req: Request) {
       const unused = (body.quantity - delivered) * unit;
       if (unused > 0) {
         await creditWallet({
-          userId: user.id,
+          userId,
           amount: unused,
           type: "refund",
           description: `Reembolso parcial API (${body.quantity - delivered} não entregues)`,
@@ -198,7 +219,7 @@ export async function POST(req: Request) {
     for (const po of providerOrders) {
       const order = await prisma.order.create({
         data: {
-          userId: user.id,
+          userId,
           providerOrderId: po.orderId,
           serviceCode: body.service,
           serviceName: service.name,

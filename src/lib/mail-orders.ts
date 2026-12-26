@@ -25,7 +25,7 @@ export async function applyMailOrderState(order: Order, remote: ProviderOrder): 
 
   if (remote.status === "cancelled" && otp.length === 0 && order.status === "waiting_code") {
     const claimed = await prisma.order.updateMany({
-      where: { id: order.id, status: "waiting_code" },
+      where: { id: order.id, status: "waiting_code", otpJson: "[]" },
       data: { ...data, cancelledAt: new Date() },
     });
     if (claimed.count === 1) {
@@ -40,7 +40,13 @@ export async function applyMailOrderState(order: Order, remote: ProviderOrder): 
     return (await prisma.order.findUnique({ where: { id: order.id } })) ?? order;
   }
 
-  return prisma.order.update({ where: { id: order.id }, data });
+  // Só grava se o pedido não mudou desde a leitura: uma consulta atrasada não pode
+  // reabrir um pedido já reembolsado (e gerar um segundo reembolso).
+  await prisma.order.updateMany({
+    where: { id: order.id, status: order.status, otpJson: order.otpJson },
+    data,
+  });
+  return (await prisma.order.findUnique({ where: { id: order.id } })) ?? order;
 }
 
 /**

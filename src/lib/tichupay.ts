@@ -117,8 +117,9 @@ export function verifyTichuSignature(rawBody: string, header: string | null) {
   if (Math.abs(Date.now() / 1000 - t) > 300) return false;
 
   const expected = createHmac("sha256", secret).update(`${fields.t}.${rawBody}`).digest("hex");
-  if (fields.v1.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(fields.v1, "hex"), Buffer.from(expected, "hex"));
+  const received = Buffer.from(fields.v1, "hex");
+  const wanted = Buffer.from(expected, "hex");
+  return received.length === wanted.length && timingSafeEqual(received, wanted);
 }
 
 /** URL pública do app — webhook só funciona com HTTPS acessível pela internet */
