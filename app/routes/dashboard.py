@@ -794,13 +794,13 @@ def _top_platform_players(
             User.username,
             User.display_name,
             User.avatar_key,
+            User.is_demo,
             func.count(PublishLog.id).label("post_count"),
             func.coalesce(func.sum(PublishLog.play_count), 0).label("view_count"),
         )
         .join(InstagramAccount, InstagramAccount.user_id == User.id)
         .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
         .where(
-            User.is_demo.is_not(True),
             PublishLog.status == "success",
             PublishLog.created_at >= _utc_naive(start),
             PublishLog.created_at < _utc_naive(end),
@@ -810,7 +810,7 @@ def _top_platform_players(
         query = query.where(User.owner_private.isnot(True))
     rows = db.execute(
         query
-        .group_by(User.id, User.username, User.display_name, User.avatar_key)
+        .group_by(User.id, User.username, User.display_name, User.avatar_key, User.is_demo)
         .order_by(desc(func.count(PublishLog.id)))
         .limit(max(1, min(int(limit or 50), 100)))
     ).all()
@@ -822,7 +822,7 @@ def _top_platform_players(
             "avatar_url": signed_media_path(r.avatar_key) if r.avatar_key else None,
             "post_count": int(r.post_count),
             "view_count": int(r.view_count or 0),
-            "tier": _rank_tier(int(r.post_count)),
+            "tier": "Demo · Simulado" if r.is_demo else _rank_tier(int(r.post_count)),
         }
         for r in rows
     ]

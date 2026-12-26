@@ -4,7 +4,7 @@ import re
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.routes.dashboard import _top_platform_players
+from app.routes.dashboard import _top_platform_players, _viewer_rank_entry
 from app.security import hash_password
 from core.database import SessionLocal, init_db
 from models.models import InstagramAccount, PlanPayment, PublishLog, SignupRequest, User
@@ -30,14 +30,18 @@ def test_admin_filters_and_demo_isolation():
         db.flush()
         db.add_all([
             PublishLog(account_id=demo_account.id, status="success"),
+            PublishLog(account_id=demo_account.id, status="success"),
             PublishLog(account_id=real_account.id, status="success"),
         ])
         owner_id, paid_id, demo_id = owner.id, paid.id, demo.id
         db.commit()
         now = dt.datetime.now(dt.timezone.utc)
-        real_rank = _top_platform_players(db, now - dt.timedelta(days=1), now + dt.timedelta(days=1), db.get(User, owner_id))
-        assert paid_id in {row["user_id"] for row in real_rank}
-        assert demo_id not in {row["user_id"] for row in real_rank}
+        start, end = now - dt.timedelta(days=1), now + dt.timedelta(days=1)
+        rank = _top_platform_players(db, start, end, db.get(User, owner_id))
+        assert paid_id in {row["user_id"] for row in rank}
+        demo_entry = next(row for row in rank if row["user_id"] == demo_id)
+        assert demo_entry["tier"] == "Demo · Simulado"
+        assert _viewer_rank_entry(db, start, end, db.get(User, paid_id))["rank"] == 1
 
     with TestClient(app) as client:
         assert client.get("/admin", follow_redirects=False).status_code != 200
