@@ -304,45 +304,41 @@ export default function AdminPage() {
                 onChange={setMinDepositBrl}
               />
             </div>
-            {isOwner && (
-              <div className="text-sm text-zinc-500">
-                Saldo fornecedor OTPGmail:{" "}
-                {providerBalance === null
-                  ? "não disponível (configure OTPGMAIL_API_KEY)"
-                  : `${providerBalance.toLocaleString("pt-BR")} VND`}
-              </div>
-            )}
+            <div className="text-sm text-zinc-500">
+              Saldo fornecedor OTPGmail:{" "}
+              {providerBalance === null
+                ? "não disponível (configure OTPGMAIL_API_KEY)"
+                : `${providerBalance.toLocaleString("pt-BR")} VND`}
+            </div>
             <button className="mf-btn mf-btn-primary" onClick={saveConfig}>
               Salvar config
             </button>
           </div>
 
-          {isOwner && (
-            <div className="mf-panel space-y-4 p-5">
-              <h2 className="font-semibold">Crédito / débito manual</h2>
-              <input
-                className="mf-input"
-                placeholder="email do usuário"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <input
-                className="mf-input"
-                type="number"
-                placeholder="valor em R$"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-              <div className="flex gap-2">
-                <button className="mf-btn mf-btn-primary" onClick={() => credit("credit")}>
-                  Creditar
-                </button>
-                <button className="mf-btn mf-btn-ghost" onClick={() => credit("debit")}>
-                  Debitar
-                </button>
-              </div>
+          <div className="mf-panel space-y-4 p-5">
+            <h2 className="font-semibold">Crédito / débito manual</h2>
+            <input
+              className="mf-input"
+              placeholder="email do usuário"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <input
+              className="mf-input"
+              type="number"
+              placeholder="valor em R$"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+            <div className="flex gap-2">
+              <button className="mf-btn mf-btn-primary" onClick={() => credit("credit")}>
+                Creditar
+              </button>
+              <button className="mf-btn mf-btn-ghost" onClick={() => credit("debit")}>
+                Debitar
+              </button>
             </div>
-          )}
+          </div>
         </div>
       ) : null}
 
@@ -357,7 +353,7 @@ export default function AdminPage() {
           <StatCard label="Valor das vendas" value={formatBRL(stats.salesTotal)} />
           <StatCard label="Depósitos pagos" value={formatBRL(stats.depositsTotal)} />
         </div>
-        {isOwner && <ProviderBalanceCard vnd={providerBalance} onRefresh={load} />}
+        <ProviderBalanceCard vnd={providerBalance} onRefresh={load} />
         <PushToggle />
       </div>
     </div>
@@ -377,7 +373,7 @@ function ProviderBalanceCard({ vnd, onRefresh }: { vnd: number | null; onRefresh
       }`}
     >
       <div>
-        <div className="text-xs text-zinc-500">Saldo OTPGmail · visível só para você</div>
+        <div className="text-xs text-zinc-500">Saldo OTPGmail · visível para os sócios</div>
         {vnd === null ? (
           <div className="mt-1 text-sm text-zinc-400">Não disponível (verifique OTPGMAIL_API_KEY)</div>
         ) : (
