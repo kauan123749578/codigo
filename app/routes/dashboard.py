@@ -800,6 +800,7 @@ def _top_platform_players(
         .join(InstagramAccount, InstagramAccount.user_id == User.id)
         .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
         .where(
+            User.is_demo.is_not(True),
             PublishLog.status == "success",
             PublishLog.created_at >= _utc_naive(start),
             PublishLog.created_at < _utc_naive(end),
@@ -895,6 +896,7 @@ def _viewer_rank_entry(
     my_views = int(my_views)
 
     better_filters = [
+        User.is_demo.is_not(True),
         PublishLog.status == "success",
         PublishLog.created_at >= _utc_naive(start),
         PublishLog.created_at < _utc_naive(end),

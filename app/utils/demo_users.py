@@ -433,25 +433,24 @@ def list_demo_users_with_posts(db: Session) -> list[dict]:
     demos = db.scalars(
         select(User).where(User.is_demo.is_(True)).order_by(User.created_at.desc())
     ).all()
-    out = []
-    for u in demos:
-        posts = (
-            db.scalar(
-                select(func.count(PublishLog.id))
-                .select_from(PublishLog)
-                .join(InstagramAccount, InstagramAccount.id == PublishLog.account_id)
-                .where(
-                    InstagramAccount.user_id == u.id,
-                    PublishLog.status == "success",
-                    PublishLog.created_at >= start_n,
-                    PublishLog.created_at < end_n,
-                )
-            )
-            or 0
+    if not demos:
+        return []
+    counts = dict(db.execute(
+        select(InstagramAccount.user_id, func.count(PublishLog.id))
+        .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
+        .where(
+            InstagramAccount.user_id.in_([user.id for user in demos]),
+            PublishLog.status == "success",
+            PublishLog.created_at >= start_n,
+            PublishLog.created_at < end_n,
         )
-        out.append({
+        .group_by(InstagramAccount.user_id)
+    ).all())
+    return [
+        {
             "user": u,
-            "posts_today": int(posts),
+            "posts_today": int(counts.get(u.id, 0)),
             "avatar_url": signed_media_path(u.avatar_key) if u.avatar_key else None,
-        })
-    return out
+        }
+        for u in demos
+    ]

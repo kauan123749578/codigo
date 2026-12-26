@@ -1,0 +1,102 @@
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+{%- endmacro %}
+{% macro avatar_field(required=false) -%}
+<div class="ad-upload" data-admin-avatar>
+  <label><span>Foto de perfil</span>
+    <span class="ad-button"><i data-lucide="image" aria-hidden="true"></i> Selecionar foto</span>
+    <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp"{% if required %} required{% endif %}>
+  </label>
+  <img alt="Prévia da foto selecionada" width="44" height="44" hidden>
+  <button type="button" class="ad-button" data-admin-clear-avatar hidden>Remover seleção</button>
+</div>
+{%- endmacro %}
+<section class="ad-card ad-section ad-demos" id="admin-demo-marketing" aria-labelledby="ad-demo-heading">
+  <header class="ad-section-head">
+    <div><h2 id="ad-demo-heading"><i data-lucide="sparkles" aria-hidden="true"></i> Gerenciamento de demos</h2>
+    <p>Gerencie os perfis e dados de demonstração da plataforma. {{ demo_rows|length }} perfis cadastrados.</p></div>
+    <a class="ad-button" href="{{ admin_url(demos=0) }}">Fechar demos</a>
+  </header>
+  <p class="ad-demo-note"><span class="ad-badge ad-badge-green">Demo</span> As publicações desta seção são simuladas.</p>
+  <form method="post" action="/admin/demo/create" enctype="multipart/form-data" class="ad-demo-create">
+    {{ csrf() }}
+    <label>Quantidade <input type="number" name="count" min="1" max="30" value="5"></label>
+    <label>Posts iniciais simulados <input type="number" name="posts_today" min="0" max="{{ demo_posts_max }}" value="22"></label>
+    <label>Nome do primeiro (opcional) <input type="text" name="display_name" maxlength="80"></label>
+    <label>Usuário do primeiro (opcional) <input type="text" name="username" maxlength="30"></label>
+    {{ avatar_field() }}
+    <button type="submit" class="ad-button ad-primary"><i data-lucide="plus" aria-hidden="true"></i> Criar demos</button>
+  </form>
+
+  {% if demo_edit_row %}
+  {% set d = demo_edit_row.user %}
+  <section id="admin-demo-profile" class="ad-card ad-section ad-demo-edit" aria-labelledby="ad-demo-profile-title">
+    <header class="ad-section-head">
+      <h3 id="ad-demo-profile-title">Gerenciar @{{ d.username }} <span class="ad-badge ad-badge-green">Demo</span></h3>
+      <a class="ad-button" href="{{ admin_url(demos=1) }}#admin-demo-marketing">Fechar edição</a>
+    </header>
+    <div class="ad-demo-edit-grid">
+      <form method="post" action="/admin/demo/{{ d.id }}/profile">
+        {{ csrf() }}
+        <label>Nome <input name="display_name" maxlength="80" value="{{ d.display_name or '' }}"></label>
+        <label>Nome de usuário <input name="username" maxlength="30" value="{{ d.username }}" required pattern="[A-Za-z0-9._@]{3,31}"></label>
+        <button class="ad-button ad-primary" type="submit">Salvar alterações</button>
+      </form>
+      <form method="post" action="/admin/demo/{{ d.id }}/avatar" enctype="multipart/form-data">
+        {{ csrf() }}
+        {{ avatar_field(true) }}
+        <button class="ad-button" type="submit">Alterar foto</button>
+      </form>
+      <form method="post" action="/admin/demo/{{ d.id }}/set-posts">
+        {{ csrf() }}
+        <label>Publicações simuladas hoje <input type="number" name="posts_today" min="0" max="{{ demo_posts_max }}" value="{{ demo_edit_row.posts_today }}"></label>
+        <button class="ad-button" type="submit">Salvar quantidade</button>
+      </form>
+      <form method="post" action="/admin/demo/{{ d.id }}/boost">
+        {{ csrf() }}
+        <label>Mínimo <input type="number" name="add_min" min="1" max="{{ demo_posts_max }}" value="5"></label>
+        <label>Máximo <input type="number" name="add_max" min="1" max="{{ demo_posts_max }}" value="30"></label>
+        <button class="ad-button" type="submit">Adicionar quantidade aleatória</button>
+      </form>
+    </div>
+    <form method="post" action="/admin/demo/{{ d.id }}/delete" onsubmit="return confirm('Excluir este perfil demo e suas publicações simuladas?');">
+      {{ csrf() }}
+      <button class="ad-button ad-danger" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Excluir perfil</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if demo_rows %}
+  <div class="ad-section-head ad-demo-list-head">
+    <h3>Perfis cadastrados</h3>
+    <form method="post" action="/admin/demo/wipe"
+          onsubmit="return confirm('Excluir os {{ demo_rows|length }} perfis demo e suas publicações simuladas?');">
+      {{ csrf() }}
+      <button type="submit" class="ad-button ad-danger"><i data-lucide="trash-2" aria-hidden="true"></i> Limpar todos</button>
+    </form>
+  </div>
+  <div class="ad-table-wrap" role="region" aria-label="Perfis demo" tabindex="0">
+    <table class="ad-table ad-demo-table">
+      <thead><tr><th scope="col">Usuário</th><th scope="col">Nome</th><th scope="col">Identificação</th><th scope="col">Posts simulados hoje</th><th scope="col">Ações</th></tr></thead>
+      <tbody>
+        {% for row in demo_rows %}
+        {% set demo = row.user %}
+        <tr>
+          <td><div class="ad-user">
+            {% if row.avatar_url %}<img class="ad-avatar" src="{{ row.avatar_url }}" alt="" loading="lazy" width="30" height="30">
+            {% else %}<span class="ad-avatar" aria-hidden="true">{{ (demo.display_name or demo.username)[0]|upper }}</span>{% endif %}
+            <strong>@{{ demo.username }}</strong>
+          </div></td>
+          <td>{{ demo.display_name or '—' }}</td>
+          <td><span class="ad-badge ad-badge-green">Demo</span></td>
+          <td>{{ row.posts_today }}</td>
+          <td><a class="ad-button" href="{{ admin_url(demos=1, demo_edit=demo.id) }}#admin-demo-profile"><i data-lucide="more-horizontal" aria-hidden="true"></i> Gerenciar</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>Nenhum perfil de demonstração cadastrado.</p>
+  {% endif %}
+</section>

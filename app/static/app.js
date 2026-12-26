@@ -5409,7 +5409,7 @@
   }
 })();
 
-(function initAdminMoreMenus() {
+(function initAdminControls() {
   if (window.__zfAdminMoreBound) return;
   window.__zfAdminMoreBound = true;
 
@@ -5444,6 +5444,21 @@
   }
 
   document.addEventListener("click", function (e) {
+    const filterButton = e.target.closest(".admin-ops [data-admin-filters]");
+    if (filterButton) {
+      const filters = document.getElementById(filterButton.getAttribute("aria-controls"));
+      filters.hidden = !filters.hidden;
+      filterButton.setAttribute("aria-expanded", String(!filters.hidden));
+      return;
+    }
+    const clearAvatar = e.target.closest(".admin-ops [data-admin-clear-avatar]");
+    if (clearAvatar) {
+      const input = clearAvatar.closest("[data-admin-avatar]").querySelector('input[type="file"]');
+      input.value = "";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.focus();
+      return;
+    }
     var btn = e.target.closest(".admin-more-summary");
     if (btn && btn.tagName === "BUTTON") {
       e.preventDefault();
@@ -5460,6 +5475,30 @@
       return;
     }
     if (!e.target.closest(".admin-more-panel")) closeAll();
+  });
+
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    if (input.matches(".admin-ops [data-admin-page-size]")) {
+      window.location.assign(input.value);
+      return;
+    }
+    if (!input.matches('.admin-ops [data-admin-avatar] input[type="file"]')) return;
+    const wrap = input.closest("[data-admin-avatar]");
+    const preview = wrap.querySelector("img");
+    const clear = wrap.querySelector("[data-admin-clear-avatar]");
+    const file = input.files[0];
+    preview.hidden = true;
+    preview.removeAttribute("src");
+    clear.hidden = !file;
+    if (!file) return;
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      if (input.files[0] !== file) return;
+      preview.src = reader.result;
+      preview.hidden = false;
+    }, { once: true });
+    reader.readAsDataURL(file);
   });
 
   document.addEventListener("keydown", function (e) {

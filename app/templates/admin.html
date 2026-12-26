@@ -1,14 +1,16 @@
-﻿{% extends "base.html" %}
-{% block title %}Admin — zayonflow{% endblock %}
+{% extends "base.html" %}
+{% block title %}Painel Admin — ZayonFlow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/dash-v2.css?v=74">
+<link rel="stylesheet" href="/static/admin.css?v=1">
+{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h2><i data-lucide="shield" class="inline-icon"></i> Painel Admin</h2>
-  {% if is_owner %}
-  <p class="muted page-header-sub">Gerencie usuários. “Meu usuário” esconde a conta da lista dos outros admins.</p>
-  {% else %}
-  <p class="muted page-header-sub">Usuários visíveis para você. Usuários “Meu” do owner não aparecem aqui.</p>
-  {% endif %}
-</div>
+<div class="admin-ops">
+  <div class="ib2-stars" aria-hidden="true"></div>
+  <header class="ad-heading">
+    <h1><i data-lucide="shield" aria-hidden="true"></i> Painel Admin</h1>
+    <p>Gerencie usuários, assinaturas e operações da plataforma.</p>
+  </header>
 
 {% if ok == 'ban' %}
 <div class="alert alert-ok">Usuário banido — não consegue mais entrar na plataforma.</div>
@@ -110,48 +112,8 @@
 <div class="alert alert-error">O dono já tem plano ilimitado.</div>
 {% endif %}
 
-<div class="og-kpi-row admin-kpi-row">
-  <article class="og-glass-card og-kpi-card">
-    <div class="og-kpi-top">
-      <div class="og-kpi-icon og-kpi-icon--purple"><i data-lucide="users"></i></div>
-    </div>
-    <div class="og-kpi-value">{{ users_total }}</div>
-    <div class="og-kpi-label">Usuários na plataforma</div>
-  </article>
-  <article class="og-glass-card og-kpi-card">
-    <div class="og-kpi-top">
-      <div class="og-kpi-icon og-kpi-icon--green"><i data-lucide="user-check"></i></div>
-    </div>
-    <div class="og-kpi-value">{{ users_active }}</div>
-    <div class="og-kpi-label">Ativos</div>
-  </article>
-  <article class="og-glass-card og-kpi-card">
-    <div class="og-kpi-top">
-      <div class="og-kpi-icon og-kpi-icon--orange"><i data-lucide="user-x"></i></div>
-    </div>
-    <div class="og-kpi-value">{{ users_banned }}</div>
-    <div class="og-kpi-label">Banidos / inativos</div>
-  </article>
-  <article class="og-glass-card og-kpi-card">
-    <div class="og-kpi-top">
-      <div class="og-kpi-icon og-kpi-icon--pink"><i data-lucide="instagram"></i></div>
-    </div>
-    <div class="og-kpi-value">{{ ig_total }}</div>
-    <div class="og-kpi-label">Contas IG · {{ auto_total }} automações</div>
-  </article>
-</div>
-
 {% if ok == 'limit' %}
 <div class="alert alert-ok">Limite de contas atualizado.</div>
-{% endif %}
-{% if ok == 'plan' %}
-<div class="alert alert-ok">Plano aplicado. A conta ficou liberada como se tivesse pago.</div>
-{% endif %}
-{% if error == 'plan_invalid' %}
-<div class="alert alert-error">Escolha um plano válido para aplicar.</div>
-{% endif %}
-{% if error == 'plan_owner' %}
-<div class="alert alert-error">O dono já tem plano ilimitado.</div>
 {% endif %}
 {% if ok == 'signup_approved' %}
 <div class="alert alert-ok">Pedido aprovado — conta criada e e-mail enviado ao usuário.</div>
@@ -172,10 +134,66 @@
 <div class="alert alert-error">Não foi possível aprovar: e-mail já está em uso.</div>
 {% endif %}
 
-<div class="og-glass-card" style="margin-bottom:16px;padding:18px" id="admin-signup-requests">
+
+
+  <section class="ad-kpis" aria-label="Indicadores administrativos">
+    {% for icon, label, count, accent in [
+      ('users', 'Total de usuários', users_total, false),
+      ('user-check', 'Usuários ativos', users_active, true),
+      ('user-x', 'Banidos / inativos', users_banned, false),
+      ('credit-card', 'Clientes pagantes', global_counts.pagantes, true),
+      ('user', 'Usuários Free', global_counts.free, false),
+      ('instagram', 'Contas Instagram', ig_total, true)
+    ] %}
+    <article class="ad-card ad-kpi{% if accent %} ad-highlight{% endif %}">
+      <span class="ad-icon{% if accent %} ad-accent{% endif %}"><i data-lucide="{{ icon }}" aria-hidden="true"></i></span>
+      <div><strong>{{ count }}</strong><p>{{ label }}</p>{% if loop.last %}<small>{{ auto_total }} automações</small>{% endif %}</div>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="ad-operation" aria-label="Visão operacional">
+    <article class="ad-card ad-section ad-distribution">
+      <header class="ad-section-head">
+        <h2><i data-lucide="pie-chart" aria-hidden="true"></i> Distribuição de usuários</h2><span>{{ users_total }} usuários</span>
+      </header>
+      {% set other = users_total - global_counts.pagantes - global_counts.free %}
+      <div class="ad-segments" aria-hidden="true">
+        {% if global_counts.pagantes %}<span class="ad-paid" style="flex-grow:{{ global_counts.pagantes }}"></span>{% endif %}
+        {% if global_counts.free %}<span class="ad-free" style="flex-grow:{{ global_counts.free }}"></span>{% endif %}
+        {% if other %}<span class="ad-other" style="flex-grow:{{ other }}"></span>{% endif %}
+      </div>
+      <ul class="ad-legend">
+        {% for label, count, style in [('Pagantes', global_counts.pagantes, 'ad-paid'), ('Free', global_counts.free, 'ad-free'), ('Outros', other, 'ad-other')] %}
+          {% if style != 'ad-other' or count %}
+          <li><span class="{{ style }}" aria-hidden="true"></span>{{ label }} · {{ '%.1f'|format(count * 100 / users_total if users_total else 0)|replace('.', ',') }}% ({{ count }})</li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+    </article>
+    <article class="ad-card ad-section ad-operation-item">
+      <i data-lucide="user-plus" aria-hidden="true"></i>
+      <div><h2>Pedidos de conta</h2><strong>{{ signup_count }}</strong>
+      <p>{{ 'Solicitações pendentes' if signup_count else 'Nenhum pedido pendente' }}</p>
+      {% if signup_count %}
+      <a class="ad-button ad-outline" href="{{ admin_url(pedidos=1) }}#admin-signup-requests">Ver solicitações <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+      {% endif %}</div>
+    </article>
+    <article class="ad-card ad-section ad-operation-item ad-marketing">
+      <i data-lucide="sparkles" aria-hidden="true"></i>
+      <div>
+        <header class="ad-section-head"><h2>Marketing</h2><span class="ad-badge ad-badge-green">Demo</span></header>
+        <strong>{{ demo_count }}</strong><p>Perfis de demonstração ativos</p>
+        <a class="ad-button ad-outline ad-demo-cta" href="{{ admin_url(demos=1) }}#admin-demo-marketing"><i data-lucide="settings" aria-hidden="true"></i> Configurar demos <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+      </div>
+    </article>
+  </section>
+
+  {% if show_signups %}
+<section class="ad-card ad-section" id="admin-signup-requests">
   <h3 style="margin:0 0 4px;font-size:15px">
     <i data-lucide="user-plus" class="inline-icon"></i> Pedidos de conta
-  </h3>
+  </h3><a class="ad-button" href="{{ admin_url(pedidos=0) }}">Fechar solicitações</a>
   <p class="muted" style="margin:0 0 12px;font-size:12px;line-height:1.5">
     Novos cadastros pela tela <a href="/register" target="_blank" rel="noopener">Solicitar acesso</a>.
     Ao aprovar, criamos o usuário e enviamos e-mail{% if not smtp_ready %} <strong>(SMTP não configurado)</strong>{% endif %}.
@@ -218,150 +236,11 @@
   {% else %}
   <p class="muted" style="margin:0;font-size:12px">Nenhum pedido pendente.</p>
   {% endif %}
-</div>
-
-<div class="og-glass-card" style="margin-bottom:16px;padding:18px" id="admin-demo-marketing">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-    <h3 style="margin:0;font-size:15px">
-      <i data-lucide="sparkles" class="inline-icon"></i> Marketing — usuários demo no Top do Dia
-      <span class="og-badge" style="margin-left:6px">{{ demo_count }}</span>
-    </h3>
-    {% if show_demos %}
-    <a class="btn btn-sm" href="/admin">Ocultar demos</a>
-    {% else %}
-    <a class="btn btn-sm" href="/admin?demos=1#admin-demo-marketing">Mostrar demos</a>
-    {% endif %}
-  </div>
-  {% if show_demos %}
-  <div style="margin-top:12px"></div>
-  <p class="muted" style="margin:0 0 14px;font-size:12px;line-height:1.5">
-    Cria contas fictícias com publicações de sucesso <strong>hoje (BRT)</strong> para aparecerem no ranking.
-    Coloque uma <strong>foto de perfil</strong> para parecer usuário real no Top do Dia.
-    Os demos <strong>continuam “postando”</strong> sozinhos ao longo do dia (rank muda com as horas).
-    Teto: {{ demo_posts_max|default(5000) }} posts/dia por demo. Use só para prints/vendas. Não conseguem logar de verdade.
-  </p>
-  <form method="post" action="/admin/demo/create" enctype="multipart/form-data" class="form-grid"
-        style="display:flex;flex-direction:row;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:16px">
-    <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-    <label>Quantidade
-      <input type="number" name="count" min="1" max="30" value="5" style="width:90px">
-    </label>
-    <label>Posts iniciais (cada um)
-      <input type="number" name="posts_today" min="0" max="{{ demo_posts_max|default(5000) }}" value="22" style="width:110px">
-    </label>
-    <label style="flex:1;min-width:140px">Nome (opcional, 1º só)
-      <input type="text" name="display_name" maxlength="80" placeholder="Ex.: Marina Costa">
-    </label>
-    <label style="min-width:120px">@ (opcional)
-      <input type="text" name="username" maxlength="30" placeholder="marina">
-    </label>
-    <label style="min-width:160px">Foto de perfil (1º)
-      <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
-    </label>
-    <button type="submit" class="btn btn-primary">
-      <i data-lucide="user-plus"></i> Gerar demos
-    </button>
-  </form>
-
-  {% if demo_rows %}
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-    <strong style="font-size:13px">{{ demo_rows|length }} demo(s) ativo(s)</strong>
-    <form method="post" action="/admin/demo/wipe"
-          onsubmit="return confirm('Apagar TODOS os usuários demo e posts fictícios?');">
-      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-      <button type="submit" class="btn btn-sm btn-danger">
-        <i data-lucide="trash-2"></i> Limpar todos
-      </button>
-    </form>
-  </div>
-  <div class="og-table-wrap" style="margin:0">
-    <table class="og-table" style="margin:0">
-      <thead>
-        <tr>
-          <th></th>
-          <th>Usuário</th>
-          <th>Nome</th>
-          <th>Posts hoje</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in demo_rows %}
-        {% set d = row.user %}
-        <tr>
-          <td style="width:48px">
-            {% if row.avatar_url %}
-            <img src="{{ row.avatar_url }}" alt="" width="36" height="36"
-                 style="width:36px;height:36px;border-radius:50%;object-fit:cover;display:block">
-            {% else %}
-            <span style="width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);font-size:13px;font-weight:600">
-              {{ (d.display_name or d.username)[0]|upper }}
-            </span>
-            {% endif %}
-          </td>
-          <td>
-            <div style="display:flex;gap:6px;align-items:center">
-              <span class="og-muted">@</span>
-              <input type="text" name="username" form="demo-profile-{{ d.id }}" value="{{ d.username }}"
-                     maxlength="30" required pattern="[A-Za-z0-9._@]{3,31}" style="width:150px">
-              <span class="og-badge badge-yellow">Demo</span>
-            </div>
-          </td>
-          <td>
-            <input type="text" name="display_name" form="demo-profile-{{ d.id }}" value="{{ d.display_name or '' }}"
-                   maxlength="80" placeholder="Nome" style="width:140px">
-          </td>
-          <td>{{ row.posts_today }}</td>
-          <td>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center">
-              <form method="post" action="/admin/demo/{{ d.id }}/profile" id="demo-profile-{{ d.id }}">
-                <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-                <button type="submit" class="btn btn-sm">Salvar perfil</button>
-              </form>
-              <form method="post" action="/admin/demo/{{ d.id }}/avatar" enctype="multipart/form-data"
-                    style="display:flex;gap:4px;align-items:center">
-                <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-                <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required
-                       style="max-width:140px;font-size:11px">
-                <button type="submit" class="btn btn-sm" title="Foto de perfil">
-                  <i data-lucide="image"></i>
-                </button>
-              </form>
-              <form method="post" action="/admin/demo/{{ d.id }}/set-posts" style="display:flex;gap:4px;align-items:center">
-                <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-                <input type="number" name="posts_today" min="0" max="{{ demo_posts_max|default(5000) }}" value="{{ row.posts_today }}" style="width:80px">
-                <button type="submit" class="btn btn-sm">Definir</button>
-              </form>
-              <form method="post" action="/admin/demo/{{ d.id }}/boost" style="display:flex;gap:4px;align-items:center">
-                <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-                <input type="number" name="add_min" min="1" max="{{ demo_posts_max|default(5000) }}" value="5"
-                       title="Mínimo" style="width:56px">
-                <span class="og-muted">a</span>
-                <input type="number" name="add_max" min="1" max="{{ demo_posts_max|default(5000) }}" value="30"
-                       title="Máximo" style="width:56px">
-                <button type="submit" class="btn btn-sm btn-primary" title="Adiciona um número aleatório entre o mínimo e o máximo">+ aleatório</button>
-              </form>
-              <form method="post" action="/admin/demo/{{ d.id }}/delete"
-                    onsubmit="return confirm('Apagar demo @{{ d.username }}?');">
-                <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-                <button type="submit" class="btn btn-sm btn-danger">
-                  <i data-lucide="trash-2"></i>
-                </button>
-              </form>
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="muted" style="margin:0;font-size:12px">Nenhum demo ainda — gere alguns acima e abra o Dashboard → Top do Dia.</p>
+</section>
   {% endif %}
-  {% endif %}
-</div>
+  {% if show_demos %}{% include "partials/admin_demos.html" %}{% endif %}
 
-<dialog id="admin-broadcast" class="admin-broadcast">
+<dialog id="admin-broadcast" class="admin-broadcast ad-dialog">
   <form method="post" action="/admin/broadcast" class="form-grid"
         onsubmit="return confirm('Enviar esta notificação para TODOS os usuários?');">
     <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
@@ -382,35 +261,55 @@
   </form>
 </dialog>
 
-<div class="admin-users-bar">
-  <nav class="admin-tabs" aria-label="Filtrar usuários">
-    {% set tab_labels = {'todos': 'Todos', 'pagantes': 'Pagantes', 'free': 'Free', 'banidos': 'Banidos'} %}
-    {% for t in ['todos', 'pagantes', 'free', 'banidos'] %}
-    <a class="admin-tab{% if tab == t %} is-active{% endif %}"
-       href="/admin?tab={{ t }}{% if q %}&q={{ q|urlencode }}{% endif %}">
-      {{ tab_labels[t] }} <span>{{ tab_counts[t] }}</span>
-    </a>
-    {% endfor %}
-  </nav>
-  <button type="button" class="btn btn-sm" onclick="document.getElementById('admin-broadcast').showModal()">
-    <i data-lucide="megaphone"></i> Notificar todos
-  </button>
-</div>
 
-<form class="admin-user-search" method="get" action="/admin" role="search">
-  <input type="hidden" name="tab" value="{{ tab }}">
-  <label for="admin-user-search">Buscar usuário ou Gmail</label>
-  <div class="admin-user-search__row">
-    <input id="admin-user-search" name="q" type="search" value="{{ q or '' }}"
-           placeholder="usuário ou e-mail" autocomplete="off">
-    <button type="submit" class="btn btn-sm">Buscar</button>
-    {% if q %}<a class="btn btn-sm" href="/admin?tab={{ tab }}">Limpar</a>{% endif %}
-  </div>
-</form>
 
-<div class="og-glass-card og-table-panel">
-  <div class="og-table-wrap">
-    <table class="og-table">
+  <section class="ad-card ad-users" aria-labelledby="ad-user-title">
+    <header class="ad-users-head ad-section-head">
+      <div><h2 id="ad-user-title"><i data-lucide="users" aria-hidden="true"></i> Gerenciamento de usuários</h2><p>Lista de todos os usuários da plataforma.</p></div>
+      <button type="button" class="ad-button ad-outline" onclick="document.getElementById('admin-broadcast').showModal()"><i data-lucide="megaphone" aria-hidden="true"></i> Notificar todos</button>
+    </header>
+    <form method="get" action="/admin" class="ad-filter-form" role="search">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <input type="hidden" name="per_page" value="{{ per_page }}">
+      {% if show_demos %}<input type="hidden" name="demos" value="1">{% endif %}
+      {% if show_signups %}<input type="hidden" name="pedidos" value="1">{% endif %}
+      <div class="ad-filter-row">
+        <nav class="ad-tabs" aria-label="Filtrar usuários">
+          {% for key, label in [('todos', 'Todos'), ('pagantes', 'Pagantes'), ('free', 'Free'), ('banidos', 'Banidos')] %}
+          <a class="ad-button" href="{{ admin_url(tab=key, page=1) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }} <span>{{ tab_counts[key] }}</span></a>
+          {% endfor %}
+        </nav>
+        <div class="ad-search">
+          <i data-lucide="search" aria-hidden="true"></i>
+          <input name="q" type="search" value="{{ q }}" aria-label="Buscar usuário ou e-mail" placeholder="Buscar usuário ou e-mail…">
+        </div>
+        <button class="ad-button" type="submit">Buscar</button>
+        <button type="button" class="ad-button" aria-controls="ad-extra-filters" aria-expanded="{{ 'true' if filters.values()|select|list else 'false' }}" data-admin-filters>
+          <i data-lucide="list-filter" aria-hidden="true"></i> Filtros
+        </button>
+      </div>
+      <div class="ad-extra-filters" id="ad-extra-filters"{% if not filters.values()|select|list %} hidden{% endif %}>
+        <label>Plano
+          <select name="plan"><option value="">Todos</option>{% for value, label in [('free', 'Free'), ('pro', 'Pro'), ('master', 'Master'), ('creator', 'Creator')] %}<option value="{{ value }}"{% if filters.plan == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        </label>
+        <label>Status da conta
+          <select name="account_status"><option value="">Todos</option><option value="active"{% if filters.account_status == 'active' %} selected{% endif %}>Ativo</option><option value="inactive"{% if filters.account_status == 'inactive' %} selected{% endif %}>Inativo</option></select>
+        </label>
+        <label>Último pagamento
+          <select name="payment"><option value="">Todos</option>{% for value, label in [('paid', 'Pago'), ('unpaid', 'Não pago'), ('none', 'Sem registro')] %}<option value="{{ value }}"{% if filters.payment == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        </label>
+        <label>Data de cadastro <input type="date" name="registered" value="{{ filters.registered }}"></label>
+        <label>Ordenar
+          <select name="sort"><option value="">Mais recentes</option><option value="oldest"{% if filters.sort == 'oldest' %} selected{% endif %}>Mais antigos</option><option value="username"{% if filters.sort == 'username' %} selected{% endif %}>Usuário (A–Z)</option></select>
+        </label>
+        <div class="ad-filter-actions">
+          <button class="ad-button ad-outline" type="submit">Aplicar filtros</button>
+          <a class="ad-button" href="{{ admin_url(q='', tab='todos', plan='', account_status='', payment='', registered='', sort='', page=1) }}">Limpar filtros</a>
+        </div>
+      </div>
+    </form>
+    <div class="ad-table-wrap" role="region" aria-label="Tabela de usuários" tabindex="0">
+    <table class="ad-table ad-user-table" aria-label="Usuários da plataforma">
       <thead>
         <tr>
           <th>Usuário</th>
@@ -426,16 +325,16 @@
       <tbody id="admin-user-rows">
         {% for row in rows %}
         {% set u = row.user %}
-        <tr data-user-search="{{ ((u.username or '') ~ ' ' ~ (u.email or '') ~ ' ' ~ (u.display_name or ''))|lower }}">
+        <tr>
           <td>
-            <strong>@{{ u.username }}</strong>
-            {% if u.is_owner %} <span class="og-badge badge-yellow">Owner</span>
-            {% elif u.is_admin %} <span class="og-badge badge-yellow">Admin</span>{% endif %}
+            <div class="ad-user">{% set avatar = user_avatar_url(u) %}{% if avatar %}<img class="ad-avatar" src="{{ avatar }}" alt="" width="28" height="28" loading="lazy">{% else %}<span class="ad-avatar" aria-hidden="true">{{ u.username[0]|upper }}</span>{% endif %}<strong>@{{ u.username }}</strong></div>
+            {% if u.is_owner %} <span class="ad-badge">Owner</span>
+            {% elif u.is_admin %} <span class="ad-badge">Admin</span>{% endif %}
             {% if is_owner and u.owner_private %}
-              <span class="og-badge badge-red">Meu</span>
+              <span class="ad-badge ad-badge-red">Meu</span>
             {% endif %}
             {% if is_owner and u.id != user.id and not u.is_owner and u.billing_blocked %}
-              <span class="og-badge badge-red" title="Painel bloqueado até pagar a mensalidade">Mensalidade</span>
+              <span class="ad-badge ad-badge-red" title="Painel bloqueado até pagar a mensalidade">Mensalidade</span>
             {% endif %}
           </td>
           <td class="og-muted">
@@ -451,25 +350,25 @@
           <td class="og-muted">
             {% if row.last_payment %}
               {% if row.last_payment.paid %}
-              <span class="og-badge badge-green">pago</span>
+              <span class="ad-badge ad-badge-green">pago</span>
               {% else %}
-              <span class="og-badge">{{ row.last_payment.status }}</span>
+              <span class="ad-badge">{{ row.last_payment.status }}</span>
               {% endif %}
               <div style="font-size:11px;opacity:.7">R$ {{ row.last_payment.amount }}</div>
             {% else %}—{% endif %}
             {% if u.must_set_password %}
-            <div><span class="og-badge badge-yellow">aguardando senha</span></div>
+            <div><span class="ad-badge">aguardando senha</span></div>
             {% endif %}
             {% if row.email_fail_count %}
-            <div><span class="og-badge badge-red">e-mail falhou ×{{ row.email_fail_count }}</span></div>
+            <div><span class="ad-badge ad-badge-red">e-mail falhou ×{{ row.email_fail_count }}</span></div>
             {% endif %}
           </td>
-          <td>{{ row.ig_count }}{% if u.account_limit is not none %} / {{ u.account_limit }}{% endif %}</td>
+          <td><span>{{ row.ig_count }} / {{ row.limit if row.limit is not none else "∞" }}</span>{% if row.limit %}<progress aria-label="Uso do limite de contas Instagram" value="{{ [row.ig_count, row.limit]|min }}" max="{{ row.limit }}"></progress>{% endif %}</td>
           <td>
             {% if u.is_active %}
-            <span class="og-badge badge-green">Ativo</span>
+            <span class="ad-badge ad-badge-green">Ativo</span>
             {% else %}
-            <span class="og-badge badge-red">Inativo</span>
+            <span class="ad-badge ad-badge-red">Inativo</span>
             {% endif %}
           </td>
           <td class="og-muted">{{ u.created_at | localtime('%d/%m/%Y') }}</td>
@@ -481,7 +380,7 @@
               <span class="og-muted admin-actions-self">owner</span>
               {% else %}
               <div class="admin-more" data-admin-more>
-                <button type="button" class="btn btn-sm admin-more-summary" aria-expanded="false" aria-haspopup="true">
+                <button type="button" class="ad-button admin-more-summary" aria-expanded="false" aria-haspopup="true">
                   <i data-lucide="more-horizontal"></i> Gerenciar
                 </button>
                 <div class="admin-more-panel" hidden>
@@ -593,26 +492,31 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="8" class="og-muted">{% if q %}Nenhum usuário encontrado para “{{ q }}”.{% else %}Nenhum usuário visível nesta lista.{% endif %}</td>
+          <td colspan="8" class="og-muted ad-empty">{% if q %}Nenhum usuário encontrado para “{{ q }}”.{% else %}Nenhum usuário visível nesta lista.{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% if pages > 1 %}
-  {% set base_qs = 'tab=' ~ tab ~ ('&q=' ~ (q|urlencode) if q else '') %}
-  <nav class="admin-pager" aria-label="Páginas">
-    {% if page > 1 %}<a class="btn btn-sm" href="/admin?{{ base_qs }}&page={{ page - 1 }}">‹ Anterior</a>{% endif %}
-    {% for p in range(1, pages + 1) %}
-      {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
-      <a class="admin-pager__n{% if p == page %} is-active{% endif %}" href="/admin?{{ base_qs }}&page={{ p }}">{{ p }}</a>
-      {% elif (p - page)|abs == 3 %}
-      <span class="admin-pager__gap">…</span>
-      {% endif %}
-    {% endfor %}
-    {% if page < pages %}<a class="btn btn-sm" href="/admin?{{ base_qs }}&page={{ page + 1 }}">Próxima ›</a>{% endif %}
-    <span class="muted admin-pager__info">{{ filtered_total }} usuário(s)</span>
-  </nav>
-  {% endif %}
+
+    <footer class="ad-footer">
+      <p>{% if rows %}Mostrando {{ offset + 1 }}–{{ offset + rows|length }} de {{ filtered_total }} usuários{% else %}0 usuários encontrados{% endif %}</p>
+      <div>
+        {% if pages > 1 %}
+        <nav class="ad-pagination" aria-label="Páginas">
+          {% if page > 1 %}<a class="ad-button" aria-label="Página anterior" href="{{ admin_url(page=page-1) }}"><i data-lucide="chevron-left" aria-hidden="true"></i></a>{% endif %}
+          {% for number in pager %}
+            {% if not loop.first and number > loop.previtem + 1 %}<span aria-hidden="true">…</span>{% endif %}
+            <a class="ad-button" href="{{ admin_url(page=number) }}"{% if number == page %} aria-current="page"{% endif %}>{{ number }}</a>
+          {% endfor %}
+          {% if page < pages %}<a class="ad-button" aria-label="Próxima página" href="{{ admin_url(page=page+1) }}"><i data-lucide="chevron-right" aria-hidden="true"></i></a>{% endif %}
+        </nav>
+        {% endif %}
+        <select aria-label="Usuários por página" data-admin-page-size>
+          {% for size in page_sizes %}<option value="{{ admin_url(page=1, per_page=size) }}"{% if size == per_page %} selected{% endif %}>{{ size }} por página</option>{% endfor %}
+        </select>
+      </div>
+    </footer>
+  </section>
 </div>
 {% endblock %}

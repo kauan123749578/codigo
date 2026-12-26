@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import random
 import uuid
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import RedirectResponse
@@ -11,7 +12,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.deps import get_admin_user, get_owner_user, get_auth_user
-from app.utils.account_limits import account_limit_label, resolve_account_limit
+from app.utils.account_limits import resolve_account_limit
 from app.utils.account_health import VISIBLE_ACCOUNT_STATUSES
 from app.templating import templates
 from app.config import settings
@@ -25,6 +26,7 @@ from app.utils.invite_codes import (
 )
 from app.utils.mail import email_configured, send_signup_approved_email
 from app.utils.signup_requests import approve_signup_request, list_pending_signup_requests, reject_signup_request
+from app.utils.timezone import BRT
 from core.database import get_db
 from models.models import (
     Automation,
@@ -91,7 +93,7 @@ def _require_visible(viewer: User, target: User | None) -> User:
     return target
 
 
-ADMIN_PAGE_SIZE = 25
+ADMIN_PAGE_SIZES = (10, 25, 50, 100)
 ADMIN_TABS = ("todos", "pagantes", "free", "banidos")
 PAID_PLAN_IDS = ("pro", "master", "creator")
 
@@ -113,6 +115,28 @@ def _count_by_user(db: Session, column, user_col, *where) -> dict[int, int]:
     return {int(uid): int(n) for uid, n in db.execute(stmt).all() if uid is not None}
 
 
+def _last_admin_payments(db: Session, user_ids: list[int]) -> dict[int, PlanPayment]:
+    if not user_ids:
+        return {}
+    ranked = (
+        select(
+            PlanPayment.id,
+            func.row_number().over(
+                partition_by=PlanPayment.user_id,
+                order_by=(PlanPayment.created_at.desc(), PlanPayment.id.desc()),
+            ).label("position"),
+        )
+        .where(PlanPayment.user_id.in_(user_ids))
+        .subquery()
+    )
+    return {
+        payment.user_id: payment
+        for payment in db.scalars(
+            select(PlanPayment).join(ranked, ranked.c.id == PlanPayment.id).where(ranked.c.position == 1)
+        )
+    }
+
+
 @router.get("")
 def admin_dashboard(
     request: Request,
@@ -120,17 +144,36 @@ def admin_dashboard(
     tab: str = "todos",
     page: int = 1,
     demos: int = 0,
+    demo_edit: int = 0,
+    pedidos: int = 0,
+    per_page: int = 10,
+    plan: str = "",
+    account_status: str = "",
+    payment: str = "",
+    registered: str = "",
+    sort: str = "",
     db: Session = Depends(get_db),
     admin: User = Depends(get_admin_user),
 ):
     is_owner = _is_owner(admin)
-    query = (q or "").strip().lower()
+    q = q.strip()
+    query = q.lower().removeprefix("@")
     tab = tab if tab in ADMIN_TABS else "todos"
+    per_page = per_page if per_page in ADMIN_PAGE_SIZES else ADMIN_PAGE_SIZES[0]
+    plan = plan if plan in ("free", *PAID_PLAN_IDS) else ""
+    account_status = account_status if account_status in ("active", "inactive") else ""
+    payment = payment if payment in ("paid", "unpaid", "none") else ""
+    sort = sort if sort in ("oldest", "username") else ""
+    try:
+        registered_date = dt.date.fromisoformat(registered) if registered else None
+    except ValueError:
+        registered_date = None
+        registered = ""
 
     users = [
         u
         for u in db.scalars(
-            select(User).where(User.is_demo.is_not(True)).order_by(User.created_at.desc())
+            select(User).where(User.is_demo.is_not(True)).order_by(User.created_at.desc(), User.id.desc())
         ).all()
         if _admin_can_see(admin, u)
     ]
@@ -144,12 +187,17 @@ def admin_dashboard(
     )
     auto_counts = _count_by_user(db, Automation.id, Automation.user_id)
 
+    if sort == "oldest":
+        users.reverse()
+    elif sort == "username":
+        users.sort(key=lambda u: u.username.casefold())
     tab_counts = {t: 0 for t in ADMIN_TABS}
+    global_counts = {t: 0 for t in ADMIN_TABS}
     users_active = 0
     users_banned = 0
     ig_total = 0
     auto_total = 0
-    filtered: list[User] = []
+    candidates: list[User] = []
     for u in users:
         if u.is_active:
             users_active += 1
@@ -157,9 +205,33 @@ def admin_dashboard(
             users_banned += 1
         ig_total += ig_counts.get(u.id, 0)
         auto_total += auto_counts.get(u.id, 0)
+        for t in ADMIN_TABS:
+            global_counts[t] += _admin_tab_match(t, u)
         if query:
             hay = " ".join(p for p in (u.username or "", u.email or "", u.display_name or "") if p).lower()
             if query not in hay:
+                continue
+        if plan and (u.plan_id or "free") != plan:
+            continue
+        if account_status and bool(u.is_active) != (account_status == "active"):
+            continue
+        if registered_date:
+            created_at = u.created_at
+            if not created_at:
+                continue
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=dt.timezone.utc)
+            if created_at.astimezone(BRT).date() != registered_date:
+                continue
+        candidates.append(u)
+
+    last_pay_by_user = _last_admin_payments(db, [u.id for u in candidates]) if payment else {}
+    filtered = []
+    for u in candidates:
+        last_payment = last_pay_by_user.get(u.id)
+        if payment:
+            payment_state = "none" if last_payment is None else "paid" if last_payment.paid else "unpaid"
+            if payment != payment_state:
                 continue
         for t in ADMIN_TABS:
             if _admin_tab_match(t, u):
@@ -167,27 +239,16 @@ def admin_dashboard(
         if _admin_tab_match(tab, u):
             filtered.append(u)
 
-    pages = max(1, (len(filtered) + ADMIN_PAGE_SIZE - 1) // ADMIN_PAGE_SIZE)
+    pages = max(1, (len(filtered) + per_page - 1) // per_page)
     page = min(max(1, int(page or 1)), pages)
-    page_users = filtered[(page - 1) * ADMIN_PAGE_SIZE : page * ADMIN_PAGE_SIZE]
+    offset = (page - 1) * per_page
+    page_users = filtered[offset : offset + per_page]
     page_ids = [u.id for u in page_users]
 
-    last_pay_by_user: dict[int, PlanPayment] = {}
     email_fail_by_user: dict[int, int] = {}
     if page_ids:
-        latest = (
-            select(PlanPayment.user_id, func.max(PlanPayment.created_at).label("mx"))
-            .where(PlanPayment.user_id.in_(page_ids))
-            .group_by(PlanPayment.user_id)
-            .subquery()
-        )
-        for pay in db.scalars(
-            select(PlanPayment).join(
-                latest,
-                (PlanPayment.user_id == latest.c.user_id) & (PlanPayment.created_at == latest.c.mx),
-            )
-        ).all():
-            last_pay_by_user[int(pay.user_id)] = pay
+        if not payment:
+            last_pay_by_user = _last_admin_payments(db, page_ids)
         email_fail_by_user = _count_by_user(
             db,
             EmailDeliveryLog.id,
@@ -201,7 +262,7 @@ def admin_dashboard(
             "user": u,
             "ig_count": ig_counts.get(u.id, 0),
             "auto_count": auto_counts.get(u.id, 0),
-            "limit_label": account_limit_label(resolve_account_limit(u)),
+            "limit": resolve_account_limit(u),
             "last_payment": last_pay_by_user.get(u.id),
             "email_fail_count": email_fail_by_user.get(u.id, 0),
         }
@@ -210,14 +271,22 @@ def admin_dashboard(
 
     ok_param = request.query_params.get("ok") or ""
     err_param = request.query_params.get("error") or ""
-    show_demos = bool(demos) or ok_param.startswith("demo") or err_param.startswith("demo")
+    show_demos = bool(demos or demo_edit) or ok_param.startswith("demo") or err_param.startswith("demo")
     demo_rows = list_demo_users_with_posts(db) if show_demos else []
-    demo_count = (
-        len(demo_rows)
-        if show_demos
-        else int(db.scalar(select(func.count(User.id)).where(User.is_demo.is_(True))) or 0)
-    )
+    demo_count = int(db.scalar(select(func.count(User.id)).where(User.is_demo.is_(True), User.is_active.is_(True))) or 0)
+    signup_count = int(db.scalar(select(func.count(SignupRequest.id)).where(SignupRequest.status == "pending")) or 0)
+    show_signups = bool(pedidos) or ok_param.startswith("signup") or err_param.startswith("signup")
     awaiting_activation = sum(1 for u in users if bool(getattr(u, "must_set_password", False)))
+    filters = {"plan": plan, "account_status": account_status, "payment": payment, "registered": registered, "sort": sort}
+    base_params = {"q": q, "tab": tab, "per_page": per_page, "page": page, **filters,
+                   "demos": int(show_demos), "pedidos": int(show_signups)}
+
+    def admin_url(**changes) -> str:
+        params = {**base_params, **changes}
+        query_string = urlencode({key: value for key, value in params.items() if value})
+        return "/admin" + (f"?{query_string}" if query_string else "")
+
+    pager = sorted({1, pages, *range(max(1, page - 2), min(pages, page + 2) + 1)})
 
     return templates.TemplateResponse(
         "admin.html",
@@ -226,15 +295,23 @@ def admin_dashboard(
             "user": admin,
             "is_owner": is_owner,
             "rows": rows,
-            "q": (q or "").strip(),
+            "q": q,
             "tab": tab,
             "tab_counts": tab_counts,
+            "global_counts": global_counts,
+            "admin_url": admin_url,
+            "filters": filters,
+            "per_page": per_page,
+            "page_sizes": ADMIN_PAGE_SIZES,
+            "offset": offset,
+            "pager": pager,
             "page": page,
             "pages": pages,
             "filtered_total": len(filtered),
             "show_demos": show_demos,
             "demo_count": demo_count,
             "demo_rows": demo_rows,
+            "demo_edit_row": next((row for row in demo_rows if row["user"].id == demo_edit), None),
             "demo_posts_max": MAX_DEMO_POSTS_TODAY,
             "users_total": len(users),
             "users_active": users_active,
@@ -247,7 +324,9 @@ def admin_dashboard(
             "invites": list_invites(db),
             "invite_base": str(request.base_url).rstrip("/"),
             "new_invite_url": request.query_params.get("link") or "",
-            "signup_requests": list_pending_signup_requests(db),
+            "signup_count": signup_count,
+            "show_signups": show_signups,
+            "signup_requests": list_pending_signup_requests(db) if show_signups else [],
             "smtp_ready": email_configured(),
         },
     )
@@ -587,7 +666,7 @@ def broadcast_notification(
     heading = title.strip() or "Aviso da plataforma"
 
     user_ids = db.scalars(
-        select(User.id).where(User.is_active.is_(True))
+        select(User.id).where(User.is_active.is_(True), User.is_demo.is_not(True))
     ).all()
     sent = 0
     for uid in user_ids:
