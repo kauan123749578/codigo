@@ -1,11 +1,11 @@
-﻿"use client";
+"use client";
 
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { LoginArtwork, LoginSurface } from "./login-artwork";
-import styles from "./login.module.css";
+import "./login.css";
 
 function Icon({ name }: { name: "mail" | "lock" | "eye" | "eyeOff" | "arrow" }) {
   const paths = {
@@ -69,26 +69,26 @@ function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className={styles.form} aria-busy={loading}>
-      <div className={styles.field}>
+    <form onSubmit={onSubmit} className="zl-form" aria-busy={loading}>
+      <div className="zl-field">
         <label htmlFor="login-email">E-mail</label>
-        <div className={styles.control}>
+        <div className="zl-control">
           <Icon name="mail" />
           <input id="login-email" name="email" type="email" placeholder="voce@loja.com" autoComplete="email" required />
         </div>
       </div>
-      <div className={styles.field}>
+      <div className="zl-field">
         <label htmlFor="login-password">Senha</label>
-        <div className={styles.control}>
+        <div className="zl-control">
           <Icon name="lock" />
-          <input id="login-password" name="password" className={styles.password} type={showPassword ? "text" : "password"} placeholder="••••••••" autoComplete="current-password" required />
-          <button className={styles.visibility} type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} aria-controls="login-password">
+          <input id="login-password" name="password" className="zl-password" type={showPassword ? "text" : "password"} placeholder="••••••••" autoComplete="current-password" required />
+          <button className="zl-visibility" type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} aria-controls="login-password">
             <Icon name={showPassword ? "eye" : "eyeOff"} />
           </button>
         </div>
       </div>
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      <button className={styles.submit} type="submit" disabled={loading}>
+      {error && <p className="zl-error" role="alert">{error}</p>}
+      <button className="zl-submit" type="submit" disabled={loading}>
         {loading ? "Entrando…" : <>Continuar <Icon name="arrow" /></>}
       </button>
     </form>
@@ -97,10 +97,10 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <main className={styles.page}>
-      <div className={styles.branding}>
+    <main className="zl-page">
+      <div className="zl-branding">
         <LoginArtwork />
-        <div className={styles.logo}>
+        <div className="zl-logo">
           <svg viewBox="0 0 32 36" width="29" height="33" aria-hidden="true">
             <defs>
               <linearGradient id="login-logo-silver" x1="0" y1="0" x2="1" y2="1">
@@ -112,20 +112,20 @@ export default function LoginPage() {
           </svg>
           <span>Zayon<span>OTP</span></span>
         </div>
-        <div className={styles.tagline}>
+        <div className="zl-tagline">
           <p>Código no<br />seu <em>fluxo</em></p>
-          <div className={styles.attributes}>Rápido <span>·</span> Seguro <span>·</span> Sem complicação</div>
+          <div className="zl-attributes">Rápido <span>·</span> Seguro <span>·</span> Sem complicação</div>
         </div>
       </div>
-      <section className={styles.panel} aria-labelledby="login-title">
+      <section className="zl-panel" aria-labelledby="login-title">
         <LoginSurface />
-        <div className={styles.content}>
-          <header className={styles.heading}>
+        <div className="zl-content">
+          <header className="zl-heading">
             <h1 id="login-title">Entrar</h1>
             <p>Acesse sua conta para continuar.</p>
           </header>
           <LoginForm />
-          <p className={styles.footer}>Não tem uma conta? <Link href="/register">Crie sua conta</Link></p>
+          <p className="zl-footer">Não tem uma conta? <Link href="/register">Crie sua conta</Link></p>
         </div>
       </section>
     </main>
