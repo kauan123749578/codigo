@@ -7,12 +7,11 @@ import { type FormEvent, useState } from "react";
 import { LoginArtwork, LoginSurface } from "./login-artwork";
 import "./login.css";
 
-function Icon({ name }: { name: "mail" | "lock" | "eye" | "eyeOff" | "arrow" }) {
+function Icon({ name }: { name: "mail" | "lock" | "eye" | "arrow" }) {
   const paths = {
     mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
     lock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></>,
     eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></>,
-    eyeOff: <><path d="m3 3 18 18M10.5 6.1A12 12 0 0 1 22 12a14 14 0 0 1-3 3.4M6.6 7.4A14 14 0 0 0 2 12s3.5 6 10 6c1.5 0 2.9-.3 4.1-.8" /></>,
     arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
   };
 
@@ -82,8 +81,8 @@ function LoginForm() {
         <div className="zl-control">
           <Icon name="lock" />
           <input id="login-password" name="password" className="zl-password" type={showPassword ? "text" : "password"} placeholder="••••••••" autoComplete="current-password" required />
-          <button className="zl-visibility" type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} aria-controls="login-password">
-            <Icon name={showPassword ? "eye" : "eyeOff"} />
+          <button className="zl-visibility" type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} aria-controls="login-password" aria-pressed={showPassword}>
+            <Icon name="eye" />
           </button>
         </div>
       </div>

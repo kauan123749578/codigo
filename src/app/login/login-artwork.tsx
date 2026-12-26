@@ -106,17 +106,16 @@ export function LoginSurface() {
       </svg>
       <svg className="zl-paper" viewBox="0 0 477 660" preserveAspectRatio="none">
         <defs>
-          <linearGradient id="zl-paper-wave" x1="1" y1="0" x2=".4" y2="1">
-            <stop stopColor="#e5e7eb" stopOpacity=".75" />
-            <stop offset="1" stopColor="#f8f9fa" stopOpacity="0" />
+          <linearGradient id="zl-paper-wave" x1="1" y1="0" x2=".3" y2="1">
+            <stop stopColor="#eceef2" />
+            <stop offset="1" stopColor="#f3f4f6" stopOpacity=".35" />
           </linearGradient>
         </defs>
-        <g fill="url(#zl-paper-wave)">
-          <path d="M385 0C340 75 250 125 130 135C300 165 430 110 477 40V0Z" opacity=".6" />
-          <path d="M477 30C440 105 340 140 230 140C340 175 440 150 477 105Z" />
-          <path d="M80 660C200 575 390 600 477 505V660Z" opacity=".55" />
-          <path d="M240 660C340 610 430 600 477 560V660Z" />
-        </g>
+        <path d="M300 0C330 95 410 150 477 160V0Z" fill="#f3f4f6" />
+        <path d="M365 0C385 62 430 98 477 108V0Z" fill="#eceef2" />
+        <path d="M30 660C130 560 300 610 477 470V660Z" fill="url(#zl-paper-wave)" />
+        <path d="M110 660C230 590 370 620 477 525V660Z" fill="#f3f4f6" />
+        <path d="M270 660C350 625 420 630 477 585V660Z" fill="#eceef2" />
       </svg>
     </div>
   );
