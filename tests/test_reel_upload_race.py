@@ -2,15 +2,19 @@
 from __future__ import annotations
 
 import secrets
+from io import BytesIO
 
 from fastapi.testclient import TestClient
+from kombu.exceptions import OperationalError
+from PIL import Image
 
 from app.main import app
 from app.routes import automations as automations_routes
 from app.security import hash_password
 from app.utils.automation_videos import parse_videos_json, videos_to_json
 from core.database import SessionLocal, init_db
-from models.models import Automation, User
+from core.storage import LocalStorage
+from models.models import Automation, InstagramAccount, User
 
 
 def _csrf(client) -> str:
@@ -72,3 +76,63 @@ def test_parallel_upload_keeps_video_saved_by_other_request(monkeypatch):
     finally:
         db.close()
     assert keys == ["videos/outro.mp4", "videos/este.mp4"]
+
+
+def test_reel_creation_reports_invalid_cover_and_preserves_upload_if_queue_fails(monkeypatch, tmp_path):
+    init_db()
+    with SessionLocal() as db:
+        user = User(username=f"draft_{secrets.token_hex(3)}", password_hash="unused", plan_id="pro", is_active=True)
+        db.add(user)
+        db.flush()
+        account = InstagramAccount(user_id=user.id, username="reel_draft_test")
+        db.add(account)
+        db.commit()
+        account_id = account.id
+        db.refresh(user)
+        db.expunge(user)
+
+    def queue_unavailable(*args, **kwargs):
+        raise OperationalError("test broker unavailable")
+
+    storage = LocalStorage(str(tmp_path))
+    monkeypatch.setattr(automations_routes, "get_storage", lambda: storage)
+    monkeypatch.setattr(automations_routes.publish_to_account, "apply_async", queue_unavailable)
+    monkeypatch.setitem(app.dependency_overrides, automations_routes.get_current_user, lambda: user)
+
+    cover = BytesIO()
+    Image.new("RGB", (90, 160)).save(cover, "PNG")
+    data = {"name": "Teste Reel", "schedule_mode": "now", "account_ids": str(account_id)}
+    with TestClient(app) as client:
+        headers = {"X-CSRF-Token": _csrf(client), "Accept": "application/json"}
+        invalid = client.post(
+            "/automations/new/reel-draft",
+            data=data,
+            files={"thumb": ("capa.png", b"corrupt", "image/png")},
+            headers=headers,
+        )
+        assert invalid.status_code == 400
+        assert "capa enviada não é uma imagem válida" in invalid.json()["detail"]
+
+        draft = client.post(
+            "/automations/new/reel-draft",
+            data=data,
+            files={"thumb": ("capa.png", cover.getvalue(), "image/png")},
+            headers=headers,
+        )
+        assert draft.status_code == 200, draft.text
+        auto_id = draft.json()["automation_id"]
+        upload = client.post(
+            f"/automations/{auto_id}/upload-batch",
+            files={"videos": ("video.mp4", b"test-media", "video/mp4")},
+            headers=headers,
+        )
+        assert upload.json()["saved"] == 1
+
+        finish = client.post(f"/automations/{auto_id}/upload-finish", headers=headers)
+        assert finish.status_code == 503
+        assert "fila de publicação" in finish.json()["error"]
+
+    with SessionLocal() as db:
+        automation = db.get(Automation, auto_id)
+        assert len(parse_videos_json(automation.videos_json)) == 1
+        assert automation.thumb_key

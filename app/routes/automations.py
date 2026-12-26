@@ -9,8 +9,11 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from boto3.exceptions import S3UploadFailedError
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from kombu.exceptions import OperationalError as BrokerOperationalError
 from PIL import Image, ImageOps
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, selectinload
@@ -237,9 +240,9 @@ def _save_thumb(storage, thumb: UploadFile | None) -> tuple[str | None, str | No
                 progressive=False,
             )
             output.seek(0)
-            return storage.save(output, suggested_ext=".jpg"), thumb.filename
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=400, detail="A capa enviada não é uma imagem válida.") from exc
+    return storage.save(output, suggested_ext=".jpg"), thumb.filename
 
 
 def _want_camouflage(enabled: str | None, cover: UploadFile | None) -> bool:
@@ -270,9 +273,9 @@ def _save_camouflage_cover(storage, cover: UploadFile | None) -> str | None:
             output = io.BytesIO()
             normalized.save(output, format="JPEG", quality=90, optimize=True)
             output.seek(0)
-            return storage.save(output, suggested_ext=".jpg")
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=400, detail="A capa de camuflagem não é uma imagem válida.") from exc
+    return storage.save(output, suggested_ext=".jpg")
 
 
 def _activation_next_run(automation: Automation) -> dt.datetime:
@@ -1664,7 +1667,6 @@ async def create_reel_upload_draft(
     caption_rotate_by_account = _form_str("caption_rotate_by_account")
     caption_rotate_by_reel = _form_str("caption_rotate_by_reel")
     camouflage_enabled = _form_str("camouflage_enabled")
-    camouflage_opacity_pct = _form_str("camouflage_opacity_pct", "15") or "15"
 
     account_ids: list[int] = []
     for raw in form.getlist("account_ids"):
@@ -1734,21 +1736,29 @@ async def create_reel_upload_draft(
         _form_str("interval_start_date"),
         _form_str("interval_start_time"),
     )
-    storage = get_storage()
-    thumb_key, thumb_original_name = _save_thumb(storage, thumb)
     want_camu = _want_camouflage(camouflage_enabled, camouflage_cover)
-    camouflage_cover_key = None
+    if want_camu and not camouflage_cover:
+        return JSONResponse(
+            {"error": "Marcou aplicar camuflagem — envie a imagem de camuflagem."},
+            status_code=400,
+        )
+    try:
+        storage = get_storage()
+        thumb_key, thumb_original_name = _save_thumb(storage, thumb)
+        camouflage_cover_key = _save_camouflage_cover(storage, camouflage_cover) if want_camu else None
+    except (OSError, BotoCoreError, ClientError, S3UploadFailedError):
+        log.exception("Falha de armazenamento ao criar rascunho de Reels user=%s", user.id)
+        return JSONResponse(
+            {"error": "Não foi possível salvar as imagens no armazenamento. Tente novamente em instantes."},
+            status_code=503,
+        )
     camouflage_opacity = 0.25
     if want_camu:
-        if not camouflage_cover or not getattr(camouflage_cover, "filename", None):
-            return JSONResponse(
-                {"error": "Marcou aplicar camuflagem — envie a imagem de camuflagem."},
-                status_code=400,
-            )
-        camouflage_cover_key = _save_camouflage_cover(storage, camouflage_cover)
-        camouflage_opacity = _clamp_camouflage_opacity(
-            float(camouflage_opacity_pct or "25") / 100.0
-        )
+        try:
+            opacity_pct = float(_form_str("camouflage_opacity_pct", "15") or "15")
+        except ValueError:
+            opacity_pct = 15
+        camouflage_opacity = _clamp_camouflage_opacity(opacity_pct / 100.0)
     log.info(
         "reel-draft camuflagem user=%s enabled=%s key=%s opacity=%.2f",
         user.id,
@@ -2069,11 +2079,18 @@ def finish_reel_batch_upload(
                     if use_stagger
                     else 0
                 )
-                publish_to_account.apply_async(
-                    args=[a.id, account.id, entry["video_key"], index],
-                    kwargs={"account_slot": account_index},
-                    countdown=countdown + stagger,
-                )
+                try:
+                    publish_to_account.apply_async(
+                        args=[a.id, account.id, entry["video_key"], index],
+                        kwargs={"account_slot": account_index},
+                        countdown=countdown + stagger,
+                    )
+                except BrokerOperationalError:
+                    log.exception("Fila indisponível ao finalizar Reels user=%s automation=%s", user.id, a.id)
+                    return JSONResponse(
+                        {"error": "A fila de publicação está indisponível. O envio à fila pode ter ficado incompleto."},
+                        status_code=503,
+                    )
             wave = (
                 account_publish_countdown(
                     max(n_accounts - 1, 0),

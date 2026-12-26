@@ -3671,8 +3671,10 @@
         let ok = false;
         for (let attempt = 1; attempt <= 4 && !ok; attempt += 1) {
           try {
-            const response = await fetch(upload.url, {
+            // A URL assinada vai direto ao storage, sem os cabeçalhos internos do painel.
+            const response = await _fetch(upload.url, {
               method: "PUT",
+              credentials: "omit",
               headers: { "Content-Type": upload.content_type },
               body: files[index],
             });
@@ -3770,16 +3772,26 @@
     }
 
     async function postForm(url, data, label) {
-      const res = await fetchStep(label || "enviar formulário", url, {
+      const res = await fetchStep(label, url, {
         method: "POST",
         body: data,
-        headers: { "X-Requested-With": "fetch" },
+        headers: { Accept: "application/json", "X-Requested-With": "fetch" },
       });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok || payload.error) {
-        throw new Error(payload.error || "Falha no envio. Tente novamente.");
+      const payload = await res.json().catch(() => null);
+      if (res.ok && payload?.ok === true) return payload;
+      const detail = typeof payload?.detail === "string" ? payload.detail : "";
+      let message;
+      if (res.status === 401 || (res.redirected && new URL(res.url).pathname === "/login") || payload?.error === "csrf_invalid") {
+        message = "Sua sessão precisa ser renovada. Abra o painel em outra aba, entre novamente e recarregue este formulário.";
+      } else if (res.status === 413) {
+        message = "O envio excedeu o tamanho aceito pelo servidor. Verifique o tamanho das imagens de capa.";
+      } else if (detail === "database_busy" || detail === "database_unavailable") {
+        message = "O banco de dados está temporariamente indisponível. Tente novamente em instantes.";
+      } else {
+        message = (typeof payload?.error === "string" && payload.error) || detail ||
+          (res.ok ? "O servidor não confirmou o envio." : `O servidor respondeu com HTTP ${res.status}.`);
       }
-      return payload;
+      throw new Error(`Não foi possível ${label}. ${message}`);
     }
 
     function draftFormData() {
@@ -3822,7 +3834,7 @@
         const camuCover = form.querySelector('[name="camouflage_cover"]');
         if (camuCover?.files?.[0]) data.append("camouflage_cover", camuCover.files[0]);
         const camuOpacity = form.querySelector('[name="camouflage_opacity_pct"]');
-      if (camuOpacity) data.append("camouflage_opacity_pct", camuOpacity.value || "25");
+        if (camuOpacity) data.append("camouflage_opacity_pct", camuOpacity.value || "25");
       }
       return data;
     }
@@ -3831,6 +3843,9 @@
       setSubmitState(true, "Criando rascunho…");
       const draft = await postForm("/automations/new/reel-draft", draftFormData(), "criar rascunho da automação");
       const automationId = draft.automation_id;
+      if (!Number.isSafeInteger(automationId) || automationId <= 0) {
+        throw new Error("O servidor não confirmou o número do rascunho. Confira a aba Automações.");
+      }
       const result = await uploadReelFiles(automationId, files, (done, totalFiles) => {
         setSubmitState(true, `Enviando vídeos: ${done}/${totalFiles}…`);
         if (videoName) {
@@ -3849,11 +3864,9 @@
       try {
         finished = await postForm(`/automations/${automationId}/upload-finish`, new FormData(), "finalizar automação");
       } catch (err) {
-        if (err && err.network) {
-          window.location.href = "/automations";
-          return;
-        }
-        throw err;
+        alert(`${err.message}\n\nOs vídeos já estão salvos na automação #${automationId}. Confira o status na aba Automações antes de criar outra.`);
+        window.location.href = "/automations";
+        return;
       }
       window.location.href = finished.redirect || "/automations?ok=draft";
     }
