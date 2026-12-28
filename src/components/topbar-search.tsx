@@ -13,6 +13,12 @@ type GmailOrder = {
   otp: Array<{ code: string }>;
 };
 
+type PhoneOrder = {
+  id: string;
+  title: string;
+  payload?: { phone?: string | null; code?: string | null; codes?: string[]; service?: { name?: string } };
+};
+
 export function TopbarSearch() {
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -24,7 +30,10 @@ export function TopbarSearch() {
   async function ensureLoaded() {
     if (items || loading.current) return;
     loading.current = true;
-    const g = await fetch("/api/orders").then((r) => r.json()).catch(() => ({}));
+    const [g, p] = await Promise.all([
+      fetch("/api/orders").then((r) => r.json()).catch(() => ({})),
+      fetch("/api/phone?orders=1").then((r) => r.json()).catch(() => ({})),
+    ]);
     const gmail: Result[] = ((g.orders || []) as GmailOrder[]).map((o) => ({
       id: o.id,
       title: o.email || "Gerando e-mail…",
@@ -32,7 +41,14 @@ export function TopbarSearch() {
       codes: o.otp.map((c) => c.code),
       href: "/app/pedidos",
     }));
-    setItems(gmail);
+    const phones: Result[] = ((p.orders || []) as PhoneOrder[]).map((o) => ({
+      id: o.id,
+      title: o.payload?.phone || "Buscando número…",
+      detail: `${o.payload?.service?.name || o.title} · SMS`,
+      codes: o.payload?.codes?.length ? o.payload.codes : o.payload?.code ? [o.payload.code] : [],
+      href: "/app/pedidos",
+    }));
+    setItems([...gmail, ...phones]);
     loading.current = false;
   }
 

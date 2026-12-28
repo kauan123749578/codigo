@@ -9,6 +9,7 @@ type Account = {
   email: string;
   createdAt: string;
   gmailCount: number;
+  numberCount: number;
   codeCount: number;
 };
 
@@ -125,9 +126,10 @@ export default function AccountPage() {
             <Message msg={nameMsg} />
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/[0.08] pt-4 sm:grid-cols-3">
+          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/[0.08] pt-4 sm:grid-cols-4">
             <Stat label="Cliente desde" value={account ? new Date(account.createdAt).toLocaleDateString("pt-BR") : "—"} />
             <Stat label="Gmails comprados" value={account ? String(account.gmailCount) : "—"} />
+            <Stat label="Números comprados" value={account ? String(account.numberCount) : "—"} />
             <Stat label="Códigos recebidos" value={account ? String(account.codeCount) : "—"} />
           </div>
         </form>
