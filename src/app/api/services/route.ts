@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getCatalogServices } from "@/lib/services-catalog";
 import { stripCost } from "@/lib/strip-cost";
+import { canBuyIcloud, hideIcloud } from "@/lib/roles";
 
 export async function GET() {
   const session = await auth();
@@ -10,5 +11,9 @@ export async function GET() {
   }
 
   const services = await getCatalogServices();
-  return NextResponse.json({ services: stripCost(services) });
+  const canIcloud = canBuyIcloud(session.user.role);
+  return NextResponse.json({
+    services: stripCost(canIcloud ? services : hideIcloud(services)),
+    canIcloud,
+  });
 }

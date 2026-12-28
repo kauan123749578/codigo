@@ -10,6 +10,7 @@ import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { creditWallet, debitWallet } from "@/lib/wallet";
 import { publicMailOrder } from "@/lib/mail-orders";
 import { isMaintenance, MAINTENANCE_ERROR } from "@/lib/maintenance";
+import { canBuyIcloud } from "@/lib/roles";
 import {
   isSelectableWarehouse,
   warehouseLabel,
@@ -54,6 +55,9 @@ export async function POST(req: Request) {
 
   try {
     const body = schema.parse(await req.json());
+    if (body.domain === "icloud.com" && !canBuyIcloud(session.user.role)) {
+      return NextResponse.json({ error: "iCloud não está disponível para a sua conta" }, { status: 403 });
+    }
     const catalog = await getCatalogServices();
     const service = catalog.find((s) => s.code === body.service);
     if (!service) {

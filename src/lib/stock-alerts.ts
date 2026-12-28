@@ -27,7 +27,6 @@ export async function checkRestocks() {
 
   for (const s of services) {
     const pairs: Array<[string, number]> = [["Gmail", s.gmail.stock]];
-    if (s.icloud) pairs.push(["iCloud", s.icloud.stock]);
     for (const [domain, stock] of pairs) {
       const key = `${s.code}:${domain}`;
       const before = state.last.get(key);

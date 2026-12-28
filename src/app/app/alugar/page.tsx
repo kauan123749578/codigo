@@ -25,6 +25,7 @@ const MAX_QTY = 20;
 
 export default function AlugarCaixaPage() {
   const [services, setServices] = useState<CatalogService[]>([]);
+  const [canIcloud, setCanIcloud] = useState(false);
   const [domain, setDomain] = useState<Domain>("gmail.com");
   const [code, setCode] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -35,13 +36,14 @@ export default function AlugarCaixaPage() {
   useEffect(() => {
     fetch("/api/services")
       .then((r) => r.json())
-      .then((d) =>
+      .then((d) => {
+        setCanIcloud(Boolean(d.canIcloud));
         setServices(
           [...(d.services || [])].sort(
             (a: CatalogService, b: CatalogService) => featuredRank(a.name) - featuredRank(b.name)
           )
-        )
-      );
+        );
+      });
   }, []);
 
   const available = services.filter((s) => (domain === "icloud.com" ? s.icloud : s.gmail));
@@ -92,7 +94,7 @@ export default function AlugarCaixaPage() {
           Alugar caixa
         </h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Gmail ou iCloud — escolha um serviço e receba seu código em segundos.
+          {canIcloud ? "Gmail ou iCloud" : "Gmail"} — escolha um serviço e receba seu código em segundos.
         </p>
       </div>
 
@@ -102,6 +104,7 @@ export default function AlugarCaixaPage() {
             <MailIcon /> Detalhes do aluguel
           </h2>
 
+          {canIcloud && (
           <div>
             <p className="mb-1.5 text-xs font-medium text-zinc-400">Tipo de caixa</p>
             <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-white/[0.03] p-1">
@@ -124,6 +127,7 @@ export default function AlugarCaixaPage() {
               ))}
             </div>
           </div>
+          )}
 
           <div style={{ zIndex: 30 }}>
             <p className="mb-1.5 text-xs font-medium text-zinc-400">Serviço</p>

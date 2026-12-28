@@ -37,6 +37,7 @@ export default function ComprarPage() {
   const router = useRouter();
   const [services, setServices] = useState<CatalogService[]>([]);
   const [loading, setLoading] = useState(true);
+  const [canIcloud, setCanIcloud] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -52,6 +53,7 @@ export default function ComprarPage() {
         .then((r) => r.json())
         .then((d) => {
           setServices(d.services || []);
+          setCanIcloud(Boolean(d.canIcloud));
           setUpdatedAt(Date.now());
           setNow(Date.now());
         })
@@ -134,7 +136,7 @@ export default function ComprarPage() {
           Serviços
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-zinc-400">
-          Preço e caixas restantes de cada serviço, por tipo de caixa (Gmail / iCloud). O estoque é
+          Preço e caixas restantes de cada serviço, por tipo de caixa ({canIcloud ? "Gmail / iCloud" : "Gmail"}). O estoque é
           atualizado a cada 30–60 segundos; clique em Atualizar estoque para ver os números mais recentes.
         </p>
         <button
@@ -150,7 +152,7 @@ export default function ComprarPage() {
 
       <div className="grid max-w-xl grid-cols-2 gap-2">
         <span className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/[0.06] px-4 py-2.5 text-sm font-medium text-white">
-          <MailIcon /> Aluguel de Gmail / iCloud
+          <MailIcon /> Aluguel de {canIcloud ? "Gmail / iCloud" : "Gmail"}
         </span>
         <Link
           href="/app/sms"
@@ -199,9 +201,9 @@ export default function ComprarPage() {
                   <SortTh label="Serviço" active={sort.key === "name"} dir={sort.dir} onClick={() => toggleSort("name")} className="pl-4 text-left" />
                   <th className="px-3 py-3 text-left">Código</th>
                   <th className="px-3 py-3 text-right">Preço Gmail</th>
-                  <th className="px-3 py-3 text-right">Preço iCloud</th>
+                  {canIcloud && <th className="px-3 py-3 text-right">Preço iCloud</th>}
                   <SortTh label="Estoque Gmail" active={sort.key === "gmailStock"} dir={sort.dir} onClick={() => toggleSort("gmailStock")} className="text-right" />
-                  <SortTh label="Estoque iCloud" active={sort.key === "icloudStock"} dir={sort.dir} onClick={() => toggleSort("icloudStock")} className="text-right" />
+                  {canIcloud && <SortTh label="Estoque iCloud" active={sort.key === "icloudStock"} dir={sort.dir} onClick={() => toggleSort("icloudStock")} className="text-right" />}
                   <th className="px-3 py-3 text-right">Códigos OTP</th>
                   <th className="px-3 py-3 text-right">Comprar</th>
                   <th className="px-4 py-3 text-left">Atualizado</th>
@@ -228,15 +230,19 @@ export default function ComprarPage() {
                       <td className="px-3 py-3 text-right">
                         <PriceCell price={s.gmail.priceBrlCentavos} warehouses={gmailWh} />
                       </td>
-                      <td className="px-3 py-3 text-right">
-                        {s.icloud ? <PriceCell price={s.icloud.priceBrlCentavos} warehouses={icloudWh} /> : <Dash />}
-                      </td>
+                      {canIcloud && (
+                        <td className="px-3 py-3 text-right">
+                          {s.icloud ? <PriceCell price={s.icloud.priceBrlCentavos} warehouses={icloudWh} /> : <Dash />}
+                        </td>
+                      )}
                       <td className="px-3 py-3 text-right">
                         <StockChip value={s.gmail.stock} tone="green" />
                       </td>
-                      <td className="px-3 py-3 text-right">
-                        {s.icloud ? <StockChip value={s.icloud.stock} tone="violet" /> : <Dash />}
-                      </td>
+                      {canIcloud && (
+                        <td className="px-3 py-3 text-right">
+                          {s.icloud ? <StockChip value={s.icloud.stock} tone="violet" /> : <Dash />}
+                        </td>
+                      )}
                       <td className="px-3 py-3 text-right">
                         <OtpPolicy value={s.otpPolicy || "Ilimitado"} />
                       </td>
@@ -266,7 +272,7 @@ export default function ComprarPage() {
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-10 text-center text-sm text-zinc-500">
+                    <td colSpan={canIcloud ? 9 : 7} className="px-4 py-10 text-center text-sm text-zinc-500">
                       Nenhum serviço encontrado.
                     </td>
                   </tr>

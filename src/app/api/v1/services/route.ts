@@ -1,11 +1,13 @@
 import { getCatalogServices } from "@/lib/services-catalog";
 import { apiOk, isApiUser, requireApiUser } from "@/lib/api-v1";
+import { canBuyIcloud, hideIcloud } from "@/lib/roles";
 
 export async function GET(req: Request) {
   const user = await requireApiUser(req);
   if (!isApiUser(user)) return user;
 
-  const services = await getCatalogServices();
+  const catalog = await getCatalogServices();
+  const services = canBuyIcloud(user.role) ? catalog : hideIcloud(catalog);
   return apiOk(
     services.map((s) => ({
       code: s.code,

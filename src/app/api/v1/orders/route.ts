@@ -6,6 +6,7 @@ import { createProviderOrders, OtpGmailError } from "@/lib/otpgmail";
 import { creditWallet, debitWallet } from "@/lib/wallet";
 import { prisma } from "@/lib/prisma";
 import { isMaintenance, MAINTENANCE_ERROR } from "@/lib/maintenance";
+import { canBuyIcloud } from "@/lib/roles";
 
 const createSchema = z.object({
   service: z.string().min(1),
@@ -93,13 +94,13 @@ export async function POST(req: Request) {
   }
   inFlight.add(lock);
   try {
-    return await purchase(req, user.id, idempotencyKey);
+    return await purchase(req, user.id, idempotencyKey, canBuyIcloud(user.role));
   } finally {
     inFlight.delete(lock);
   }
 }
 
-async function purchase(req: Request, userId: string, idempotencyKey: string) {
+async function purchase(req: Request, userId: string, idempotencyKey: string, allowIcloud: boolean) {
   // Replay idempotente: mesma chave ⇒ mesmos pedidos
   const existing = await prisma.order.findMany({
     where: {
@@ -114,6 +115,9 @@ async function purchase(req: Request, userId: string, idempotencyKey: string) {
 
   try {
     const body = createSchema.parse(await req.json());
+    if (body.domain === "icloud.com" && !allowIcloud) {
+      return apiErr("DOMAIN_UNAVAILABLE", 403, { message: "iCloud não está disponível para a sua conta" });
+    }
     const catalog = await getCatalogServices();
     const service = catalog.find((s) => s.code === body.service);
     if (!service) {
