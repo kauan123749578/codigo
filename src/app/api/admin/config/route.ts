@@ -4,7 +4,6 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAppConfig } from "@/lib/config";
-import { getProviderBalance } from "@/lib/otpgmail";
 
 export async function GET() {
   const session = await auth();
@@ -13,15 +12,6 @@ export async function GET() {
   }
 
   const config = await getAppConfig();
-  let providerBalance: number | null = null;
-  try {
-    if (process.env.OTPGMAIL_API_KEY) {
-      providerBalance = await getProviderBalance();
-    }
-  } catch {
-    providerBalance = null;
-  }
-
   const [users, orders, deposits] = await Promise.all([
     prisma.user.count(),
     prisma.order.count(),
@@ -30,7 +20,6 @@ export async function GET() {
 
   return NextResponse.json({
     config,
-    providerBalance,
     stats: { users, orders, deposits },
   });
 }
@@ -41,8 +30,6 @@ const schema = z.object({
   minDepositBrl: z.number().int().min(2000),
   emailMarkupPercent: z.number().min(0).max(2000),
   emailMinBrl: z.number().int().min(1),
-  smsMarkupPercent: z.number().min(0).max(2000),
-  smsMinBrl: z.number().int().min(1),
 });
 
 export async function PUT(req: Request) {

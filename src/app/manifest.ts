@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "ZayonOTP",
     short_name: "ZayonOTP",
-    description: "Gmail, iCloud e números virtuais para receber códigos de verificação.",
+    description: "Gmail e iCloud para receber códigos de verificação.",
     start_url: "/app",
     display: "standalone",
     background_color: "#050505",

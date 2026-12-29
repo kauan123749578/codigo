@@ -7,8 +7,6 @@ export type SalePricingConfig = {
   vndToBrlRate: number;
   emailMarkupPercent: number;
   emailMinBrl: number;
-  smsMarkupPercent: number;
-  smsMinBrl: number;
 };
 
 /** Converte preço VND do fornecedor em centavos BRL com markup */
@@ -33,10 +31,6 @@ function salePrice(priceVnd: number, rate: number, markupPercent: number, minCen
 
 export function emailPriceCentavos(priceVnd: number, config: SalePricingConfig) {
   return salePrice(priceVnd, config.vndToBrlRate, config.emailMarkupPercent, config.emailMinBrl);
-}
-
-export function smsPriceCentavos(priceVnd: number, config: SalePricingConfig) {
-  return salePrice(priceVnd, config.vndToBrlRate, config.smsMarkupPercent, config.smsMinBrl);
 }
 
 export function brlCentavosToReais(centavos: number): number {

@@ -10,7 +10,6 @@ const accountLinks = [
   { href: "/app", label: "Visão geral", icon: OverviewIcon },
   { href: "/app/alugar", label: "Alugar caixa", icon: GmailTempIcon },
   { href: "/app/comprar", label: "Serviços", icon: BuyIcon },
-  { href: "/app/sms", label: "Alugar número SMS", icon: SmsIcon },
   { href: "/app/historico", label: "Histórico", icon: HistoryIcon },
   { href: "/app/conta", label: "Minha conta", icon: AccountIcon },
 ];
@@ -445,15 +444,6 @@ function GmailTempIcon({ active }: { active: boolean }) {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
       <path d="M4 7.5 12 13l8-5.5V18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7.5Z" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
       <path d="M4 8l8 5 8-5" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function SmsIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="7" y="3" width="10" height="18" rx="2" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" />
-      <path d="M10 18h4" stroke={active ? "#fff" : "currentColor"} strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }

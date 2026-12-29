@@ -65,16 +65,24 @@ function otpPolicy(offers: ProviderService["offers"]) {
   return offer ? offerPolicy(offer) : "Ilimitado";
 }
 
+let lastProviderServices: ProviderService[] | null = null;
+
 async function loadCatalogServices(): Promise<CatalogService[]> {
   let raw: ProviderService[] = [];
   let demoMode = false;
 
   try {
     raw = await getProviderServices();
+    lastProviderServices = raw;
   } catch {
-    // Sem API key ou fornecedor offline — catálogo demo para UI
-    raw = getDemoServices();
-    demoMode = true;
+    if (lastProviderServices) {
+      // fornecedor lento ou fora: mantém o último catálogo real
+      raw = lastProviderServices;
+    } else {
+      // Sem API key ou fornecedor offline — catálogo demo para UI
+      raw = getDemoServices();
+      demoMode = true;
+    }
   }
   const config = await getAppConfig();
   const price = (vnd: number) => emailPriceCentavos(vnd, config);

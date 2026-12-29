@@ -6,13 +6,12 @@ import { formatBRL } from "@/lib/format";
 import { AdminNotifications } from "@/components/admin-notifications";
 import { PushToggle } from "@/components/push-toggle";
 import { AdminSales, type AdminSale } from "@/components/admin-sales";
-import { emailPriceCentavos, smsPriceCentavos } from "@/lib/pricing";
+import { emailPriceCentavos } from "@/lib/pricing";
 
 const PRICE_EXAMPLES = [
   { label: "Instagram Gmail · armazém 1", vnd: 2500, kind: "email" },
   { label: "Instagram Gmail · armazém 4", vnd: 1860, kind: "email" },
   { label: "Discord Gmail · armazém 1", vnd: 250, kind: "email" },
-  { label: "WhatsApp SMS (país mais barato)", vnd: 2760, kind: "sms" },
 ] as const;
 
 type AdminUser = {
@@ -39,9 +38,7 @@ export default function AdminPage() {
   const [minDepositBrl, setMinDepositBrl] = useState(2000);
   const [emailMarkupPercent, setEmailMarkupPercent] = useState(300);
   const [emailMinBrl, setEmailMinBrl] = useState(150);
-  const [smsMarkupPercent, setSmsMarkupPercent] = useState(200);
-  const [smsMinBrl, setSmsMinBrl] = useState(100);
-  const [providerBalance, setProviderBalance] = useState<number | null>(null);
+  const [providerBalance, setProviderBalance] = useState<number | null | undefined>(undefined);
   const [stats, setStats] = useState({
     users: 0,
     sales: 0,
@@ -58,7 +55,17 @@ export default function AdminPage() {
   const [forbidden, setForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // o saldo depende da OTPGmail, então carrega por fora sem segurar o painel
+  async function loadBalance() {
+    setProviderBalance(undefined);
+    const data = await fetch("/api/admin/balance")
+      .then((r) => r.json())
+      .catch(() => null);
+    setProviderBalance(data?.balance ?? null);
+  }
+
   async function load() {
+    void loadBalance();
     const [configRes, overviewRes] = await Promise.all([
       fetch("/api/admin/config"),
       fetch("/api/admin/overview"),
@@ -75,9 +82,6 @@ export default function AdminPage() {
     setMinDepositBrl(configData.config.minDepositBrl);
     setEmailMarkupPercent(configData.config.emailMarkupPercent);
     setEmailMinBrl(configData.config.emailMinBrl);
-    setSmsMarkupPercent(configData.config.smsMarkupPercent);
-    setSmsMinBrl(configData.config.smsMinBrl);
-    setProviderBalance(configData.providerBalance);
     setStats(overview.stats);
     setUsers(overview.users || []);
     setSales(overview.sales || []);
@@ -100,8 +104,6 @@ export default function AdminPage() {
         minDepositBrl,
         emailMarkupPercent,
         emailMinBrl,
-        smsMarkupPercent,
-        smsMinBrl,
       }),
     });
     const data = await res.json();
@@ -273,23 +275,19 @@ export default function AdminPage() {
             <h2 className="font-semibold">Preços de venda</h2>
             <p className="text-sm text-zinc-500">
               Preço = custo do fornecedor ÷ taxa × (1 + margem), arredondado para cima de 10 em 10
-              centavos e nunca abaixo do mínimo. Vale por armazém (e-mail) e por país/operadora (SMS).
+              centavos e nunca abaixo do mínimo. Vale por armazém de e-mail.
             </p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Margem e-mail %" value={emailMarkupPercent} onChange={setEmailMarkupPercent} />
               <Field label="Mínimo e-mail (centavos)" value={emailMinBrl} onChange={setEmailMinBrl} />
-              <Field label="Margem SMS %" value={smsMarkupPercent} onChange={setSmsMarkupPercent} />
-              <Field label="Mínimo SMS (centavos)" value={smsMinBrl} onChange={setSmsMinBrl} />
             </div>
             <div className="grid gap-1 rounded-lg border border-white/10 bg-white/[0.02] p-3 text-xs text-zinc-400 sm:grid-cols-2">
               {PRICE_EXAMPLES.map((ex) => {
-                const cfg = { vndToBrlRate, emailMarkupPercent, emailMinBrl, smsMarkupPercent, smsMinBrl };
+                const cfg = { vndToBrlRate, emailMarkupPercent, emailMinBrl };
                 const cost = Math.ceil((ex.vnd / (vndToBrlRate || 1)) * 100);
                 const sale =
                   vndToBrlRate > 0
-                    ? ex.kind === "email"
-                      ? emailPriceCentavos(ex.vnd, cfg)
-                      : smsPriceCentavos(ex.vnd, cfg)
+                    ? emailPriceCentavos(ex.vnd, cfg)
                     : 0;
                 return (
                   <p key={ex.label}>
@@ -317,7 +315,7 @@ export default function AdminPage() {
             </div>
             <div className="text-sm text-zinc-500">
               Saldo fornecedor OTPGmail:{" "}
-              {providerBalance === null
+              {providerBalance == null
                 ? "não disponível (configure OTPGMAIL_API_KEY)"
                 : `${providerBalance.toLocaleString("pt-BR")} VND`}
             </div>
@@ -359,12 +357,12 @@ export default function AdminPage() {
       <div className="space-y-3 border-t border-[#1E1E26] pt-5">
         <p className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#62626B]">Visão geral da loja</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Usuários" value={String(stats.users)} />
-          <StatCard label="Vendas listadas" value={String(stats.sales)} />
-          <StatCard label="Valor das vendas" value={formatBRL(stats.salesTotal)} />
-          <StatCard label="Depósitos pagos" value={formatBRL(stats.depositsTotal)} />
+          <StatCard label="Usuários" value={loading ? "…" : String(stats.users)} />
+          <StatCard label="Vendas listadas" value={loading ? "…" : String(stats.sales)} />
+          <StatCard label="Valor das vendas" value={loading ? "…" : formatBRL(stats.salesTotal)} />
+          <StatCard label="Depósitos pagos" value={loading ? "…" : formatBRL(stats.depositsTotal)} />
         </div>
-        <ProviderBalanceCard vnd={providerBalance} onRefresh={load} />
+        <ProviderBalanceCard vnd={providerBalance} onRefresh={loadBalance} />
         <PushToggle />
       </div>
     </div>
@@ -374,8 +372,8 @@ export default function AdminPage() {
 const VND_PER_USD = 26195;
 const LOW_BALANCE_USD = 5;
 
-function ProviderBalanceCard({ vnd, onRefresh }: { vnd: number | null; onRefresh: () => void }) {
-  const usd = vnd === null ? null : vnd / VND_PER_USD;
+function ProviderBalanceCard({ vnd, onRefresh }: { vnd: number | null | undefined; onRefresh: () => void }) {
+  const usd = vnd == null ? null : vnd / VND_PER_USD;
   const low = usd !== null && usd < LOW_BALANCE_USD;
   return (
     <div
@@ -385,8 +383,10 @@ function ProviderBalanceCard({ vnd, onRefresh }: { vnd: number | null; onRefresh
     >
       <div>
         <div className="text-xs text-zinc-500">Saldo OTPGmail · visível para os sócios</div>
-        {vnd === null ? (
-          <div className="mt-1 text-sm text-zinc-400">Não disponível (verifique OTPGMAIL_API_KEY)</div>
+        {vnd === undefined ? (
+          <div className="mt-1 text-sm text-zinc-400">Carregando saldo…</div>
+        ) : vnd === null ? (
+          <div className="mt-1 text-sm text-zinc-400">Não disponível (a OTPGmail não respondeu ou falta a chave)</div>
         ) : (
           <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
             <span className="text-2xl font-semibold">≈ US$ {usd!.toFixed(2)}</span>

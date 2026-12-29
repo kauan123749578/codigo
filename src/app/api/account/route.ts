@@ -38,7 +38,6 @@ export async function GET() {
     email: user.email,
     createdAt: user.createdAt.toISOString(),
     gmailCount,
-    numberCount: phones.length,
     codeCount: emailCodes + smsCodes,
   });
 }

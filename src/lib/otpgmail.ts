@@ -97,6 +97,8 @@ export function hasProviderApiKey() {
   return Boolean(process.env.OTPGMAIL_API_KEY);
 }
 
+const READ_TIMEOUT_MS = 8000;
+
 export async function providerRequest<T>(
   path: string,
   options: RequestInit & { idempotencyKey?: string } = {}
@@ -111,12 +113,27 @@ export async function providerRequest<T>(
   // leituras (e POSTs com Idempotency-Key) podem ser repetidas sem efeito duplicado
   const retriable = !options.method || options.method === "GET" || Boolean(options.idempotencyKey) || path === "/v1/orders/status";
 
+  // consultas têm prazo; compras não, para não reembolsar um pedido que o fornecedor criou
+  const isRead = !options.method || options.method === "GET" || path === "/v1/orders/status";
+
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${BASE_URL}${path}`, {
-      ...options,
-      headers,
-      cache: "no-store",
-    });
+    const started = Date.now();
+    let res: Response;
+    try {
+      res = await fetch(`${BASE_URL}${path}`, {
+        ...options,
+        headers,
+        cache: "no-store",
+        signal: options.signal ?? (isRead ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined),
+      });
+    } catch (e) {
+      console.warn(`[otpgmail] ${path} falhou após ${Date.now() - started}ms`);
+      if (!isRead) throw e;
+      throw new OtpGmailError(504, { code: "PROVIDER_TIMEOUT", retryable: true });
+    }
+    if (Date.now() - started > 3000) {
+      console.warn(`[otpgmail] ${path} lento: ${Date.now() - started}ms`);
+    }
 
     const json = await res.json().catch(() => ({}));
     if (res.status === 429 && retriable && attempt < 2) {
